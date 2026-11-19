@@ -208,7 +208,7 @@ Deploy the module using the standard MDAA deployment process:
 4. Run the MDAA deployment:
 
 ```bash
-npx mdaa deploy
+npx @aws-mdaa/cli deploy
 ```
 
 The module will:

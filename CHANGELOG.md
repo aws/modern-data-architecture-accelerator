@@ -95,6 +95,7 @@
 - Fixed custom resource and handler Lambdas that could not write CloudWatch Logs in the QuickSight Account, QuickSight Project, QuickSight Namespace, M2M API, Glue Catalog Settings, Data Lake, Data Science Team and GAIA v2 modules, and, with a custom naming module, in other modules that use MDAA custom resources. `Upgrade impact:` redeploying updates the affected IAM policies in place; no resources are replaced.
 
 - Fixed SMUS/DataZone domain deployments (`@aws-mdaa/datazone`, `@aws-mdaa/sagemaker`) failing on a fresh domain with "Principal provided is not valid" when a domain or domain unit `authorizationPolicies` or `authorizations` principal (including the deprecated `allowedUsers`/`allowedGroups`) refers to a user, group or associated account by name or by a literal identifier managed in the same domain; the policy grant is now created after the matching user or group profile. Existing stacks only gain dependency ordering; no resources are replaced.
+- Fixed the S3 Tables module README and the CLI README using `npx mdaa`, which only resolves inside a project that has `@aws-mdaa/cli` installed. They now use `npx @aws-mdaa/cli`.
 
 ### Deprecations
 

@@ -154,6 +154,32 @@ describe('mdaa init', () => {
     expect(offenders).toEqual([]);
   });
 
+  test('no published README tells the user to run a bare `npx mdaa`', () => {
+    // Outside a project that has @aws-mdaa/cli installed, npx resolves the unscoped `mdaa` package instead
+    const repoRoot = path.resolve(__dirname, '..', '..', '..');
+    const bareNpx = /\bnpx\s+(?:-y\s+|--yes\s+)?mdaa\b(?![-/])/;
+    const skipDirs = new Set(['node_modules', '.git', 'worktrees', 'target', 'dist', 'coverage', 'cdk.out']);
+    const offenders: string[] = [];
+    const check = (full: string): void => {
+      if (bareNpx.test(fs.readFileSync(full, 'utf-8'))) offenders.push(path.relative(repoRoot, full));
+    };
+    const walk = (dir: string): void => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (skipDirs.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.md')) check(full);
+      }
+    };
+    walk(path.join(repoRoot, 'packages'));
+    walk(path.join(repoRoot, 'starter_kits'));
+    fs.readdirSync(repoRoot)
+      .filter(name => name.endsWith('.md') && name !== 'CHANGELOG.md')
+      .forEach(name => check(path.join(repoRoot, name)));
+
+    expect(offenders).toEqual([]);
+  });
+
   test('creates output directory with kit files when --starter-kit and --no-prompt', async () => {
     const outputDir = path.join(tempDir, 'output');
 

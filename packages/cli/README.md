@@ -4,7 +4,7 @@ This package provides the MDAA orchestration layer. Specifically, it provides th
 
 ## Supported Platforms
 
-The MDAA CLI runs on macOS, Linux, and Windows. On POSIX systems, the CLI can be invoked directly via `./bin/mdaa` (bash) or through npm (`npx mdaa`). On Windows, use `npx mdaa` or `node bin/mdaa.js`.
+The MDAA CLI runs on macOS, Linux, and Windows. On POSIX systems, the CLI can be invoked directly via `./bin/mdaa` (bash) or through npm (`npx @aws-mdaa/cli`). On Windows, use `npx @aws-mdaa/cli` or `node bin/mdaa.js`.
 
 ## Usage
 
