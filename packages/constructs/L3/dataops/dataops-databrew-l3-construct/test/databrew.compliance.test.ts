@@ -12,7 +12,7 @@ import {
   RecipeProps,
   DatasetProps,
 } from '../lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { MdaaRoleHelper, MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 
 describe('MDAA Compliance Stack Tests', () => {
@@ -71,6 +71,23 @@ describe('MDAA Compliance Stack Tests', () => {
     dataset: testDataset,
     kmsKeyArn: 'test-kms-key-arn',
     executionRole: role,
+    profileConfiguration: {
+      datasetStatisticsConfiguration: {
+        includedStatistics: ['CORRELATION'],
+        overrides: [{ statistic: 'CORRELATION', parameters: { columnNumber: '20' } }],
+      },
+      columnStatisticsConfigurations: [
+        {
+          selectors: [{ name: 'employee_id' }],
+          statistics: { overrides: [{ statistic: 'VALUE_DISTRIBUTION', parameters: { binNumber: '10' } }] },
+        },
+      ],
+      entityDetectorConfiguration: {
+        entityTypes: ['USA_SSN', 'EMAIL'],
+        allowedStatistics: { statistics: ['MISSING_VALUES_COUNT'] },
+      },
+      profileColumns: [{ name: 'employee_id' }, { regex: '^contact_.*' }],
+    },
   };
 
   const job3: DataBrewJobProps = {
@@ -106,5 +123,36 @@ describe('MDAA Compliance Stack Tests', () => {
 
   test('Validate if job is created', () => {
     template.resourceCountIs('AWS::DataBrew::Job', 3);
+  });
+
+  test('Profile job statistic overrides keep their parameters', () => {
+    template.hasResourceProperties('AWS::DataBrew::Job', {
+      Type: 'PROFILE',
+      ProfileConfiguration: {
+        DatasetStatisticsConfiguration: {
+          IncludedStatistics: ['CORRELATION'],
+          Overrides: [{ Statistic: 'CORRELATION', Parameters: { columnNumber: '20' } }],
+        },
+        ColumnStatisticsConfigurations: [
+          Match.objectLike({
+            Selectors: [{ Name: 'employee_id' }],
+            Statistics: { Overrides: [{ Statistic: 'VALUE_DISTRIBUTION', Parameters: { binNumber: '10' } }] },
+          }),
+        ],
+      },
+    });
+  });
+
+  test('Profile job entity detection and profile columns pass through', () => {
+    template.hasResourceProperties('AWS::DataBrew::Job', {
+      Type: 'PROFILE',
+      ProfileConfiguration: Match.objectLike({
+        EntityDetectorConfiguration: {
+          EntityTypes: ['USA_SSN', 'EMAIL'],
+          AllowedStatistics: { Statistics: ['MISSING_VALUES_COUNT'] },
+        },
+        ProfileColumns: [{ Name: 'employee_id' }, { Regex: '^contact_.*' }],
+      }),
+    });
   });
 });

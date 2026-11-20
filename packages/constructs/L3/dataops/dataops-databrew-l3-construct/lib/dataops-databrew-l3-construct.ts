@@ -23,6 +23,160 @@ export interface DataBrewL3ConstructProps extends MdaaL3ConstructProps {
 }
 
 /**
+ * Override of one evaluation's parameters in a DataBrew profile job.
+ *
+ * Use cases: Correlating more than the default 10 numeric columns; Changing the value distribution bin count
+ *
+ * AWS: AWS::DataBrew::Job StatisticOverride
+ *
+ * Validation: statistic and parameters are required
+ */
+export interface StatisticOverrideProps {
+  /**
+   * Name of the evaluation whose parameters are overridden, for example CORRELATION or VALUE_DISTRIBUTION.
+   *
+   * Use cases: Selecting the evaluation to tune
+   *
+   * AWS: AWS::DataBrew::Job StatisticOverride Statistic
+   *
+   * Validation: Required; String; a DataBrew evaluation name
+   */
+  readonly statistic: string;
+  /**
+   * Evaluation parameters, with every value as a string, for example `columnNumber: '20'` for
+   * CORRELATION or `binNumber: '10'` for VALUE_DISTRIBUTION.
+   *
+   * Use cases: Widening the correlation matrix; Tuning histogram resolution
+   *
+   * AWS: AWS::DataBrew::Job StatisticOverride Parameters
+   *
+   * Validation: Required; map of parameter name to string value
+   */
+  // Keep the index signature. The config schema generator renders Record<string, string> as a
+  // closed object that rejects every key, which is how these parameters were rejected before.
+  readonly parameters: { [name: string]: string };
+}
+
+/**
+ * Evaluations a DataBrew profile job runs, and overrides of their parameters.
+ *
+ * Use cases: Limiting a profile job to the evaluations needed; Tuning evaluation parameters
+ *
+ * AWS: AWS::DataBrew::Job StatisticsConfiguration
+ *
+ * Validation: All properties optional; omitted includedStatistics runs every supported evaluation
+ */
+export interface StatisticsConfigurationProps {
+  /**
+   * Evaluations to run. When omitted, every supported evaluation runs.
+   *
+   * Use cases: Reducing profile job cost and duration
+   *
+   * AWS: AWS::DataBrew::Job StatisticsConfiguration IncludedStatistics
+   *
+   * Validation: Optional; String[]; DataBrew evaluation names
+   */
+  readonly includedStatistics?: string[];
+  /**
+   * Parameter overrides for individual evaluations.
+   *
+   * Use cases: Tuning evaluation parameters
+   *
+   * AWS: AWS::DataBrew::Job StatisticsConfiguration Overrides
+   *
+   * Validation: Optional; StatisticOverrideProps[]
+   */
+  readonly overrides?: StatisticOverrideProps[];
+}
+
+/**
+ * Column evaluations for the columns a set of selectors picks.
+ *
+ * Use cases: Running different evaluations on different columns
+ *
+ * AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration
+ *
+ * Validation: statistics is required
+ */
+export interface ColumnStatisticsConfigurationProps {
+  /**
+   * Columns the evaluations apply to. When omitted, they apply to every supported column.
+   *
+   * Use cases: Targeting columns by name or regular expression
+   *
+   * AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Selectors
+   *
+   * Validation: Optional; each selector sets name or regex
+   */
+  readonly selectors?: CfnJob.ColumnSelectorProperty[];
+  /**
+   * Evaluations to run on the selected columns, and their parameter overrides.
+   *
+   * Use cases: Selecting and tuning column evaluations
+   *
+   * AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Statistics
+   *
+   * Validation: Required; StatisticsConfigurationProps
+   */
+  readonly statistics: StatisticsConfigurationProps;
+}
+
+/**
+ * What a DataBrew profile job evaluates: the columns, the dataset-level and column-level
+ * evaluations, and entity detection.
+ *
+ * Use cases: Data quality assessment; Sensitive data discovery; Statistical profiling
+ *
+ * AWS: AWS::DataBrew::Job ProfileConfiguration
+ *
+ * Validation: All properties optional; omitted properties use the DataBrew defaults
+ */
+export interface ProfileConfigurationProps {
+  /**
+   * Column-level evaluations, per set of selected columns. When omitted, every supported evaluation
+   * runs on every supported column.
+   *
+   * Use cases: Running different evaluations on different columns
+   *
+   * AWS: AWS::DataBrew::Job ProfileConfiguration ColumnStatisticsConfigurations
+   *
+   * Validation: Optional; ColumnStatisticsConfigurationProps[]
+   */
+  readonly columnStatisticsConfigurations?: ColumnStatisticsConfigurationProps[];
+  /**
+   * Inter-column evaluations, such as CORRELATION and DUPLICATE_ROWS_COUNT. When omitted, every
+   * supported inter-column evaluation runs.
+   *
+   * Use cases: Correlation analysis; Duplicate row detection
+   *
+   * AWS: AWS::DataBrew::Job ProfileConfiguration DatasetStatisticsConfiguration
+   *
+   * Validation: Optional; StatisticsConfigurationProps
+   */
+  readonly datasetStatisticsConfiguration?: StatisticsConfigurationProps;
+  /**
+   * Entity detection for the profile job. When omitted, entity detection is off.
+   *
+   * Use cases: Discovering PII columns
+   *
+   * AWS: AWS::DataBrew::Job ProfileConfiguration EntityDetectorConfiguration
+   *
+   * Validation: Optional; entityTypes is required
+   */
+  readonly entityDetectorConfiguration?: CfnJob.EntityDetectorConfigurationProperty;
+  /**
+   * Columns to profile. When omitted, every supported column is profiled.
+   *
+   * Use cases: Limiting profiling to the columns of interest
+   *
+   * AWS: AWS::DataBrew::Job ProfileConfiguration ProfileColumns
+   *
+   * Validation: Optional; each selector sets name or regex
+   */
+  readonly profileColumns?: CfnJob.ColumnSelectorProperty[];
+}
+
+/**
  * Configuration for a DataBrew job defining recipe execution, data profiling, and automated data preparation workflows.
  *
  * Use cases: Data processing jobs; Recipe execution; Data profiling; Automated preparation; Output management
@@ -63,7 +217,7 @@ export interface DataBrewJobProps {
   /** JDBC database output destinations for recipe job results. */
   readonly databaseOutputs?: IResolvable | (IResolvable | CfnJob.DatabaseOutputProperty)[];
   /** Profile configuration for statistical analysis and data quality assessment. */
-  readonly profileConfiguration?: CfnJob.ProfileConfigurationProperty | IResolvable;
+  readonly profileConfiguration?: ProfileConfigurationProps | IResolvable;
   /** Job timeout in minutes controlling maximum execution time. */
   readonly timeout?: number;
   /** Validation configurations for profile job quality assessment. */

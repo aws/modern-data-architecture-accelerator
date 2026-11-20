@@ -921,12 +921,15 @@
               "Statistics": {
                 "IncludedStatistics": [
                   "MEAN",
-                  "STANDARD_DEVIATION"
+                  "STANDARD_DEVIATION",
+                  "VALUE_DISTRIBUTION"
                 ],
                 "Overrides": [
                   {
-                    "Parameters": {},
-                    "Statistic": "MEAN"
+                    "Parameters": {
+                      "binNumber": "10"
+                    },
+                    "Statistic": "VALUE_DISTRIBUTION"
                   }
                 ]
               }
@@ -939,7 +942,9 @@
             ],
             "Overrides": [
               {
-                "Parameters": {},
+                "Parameters": {
+                  "columnNumber": "20"
+                },
                 "Statistic": "CORRELATION"
               }
             ]

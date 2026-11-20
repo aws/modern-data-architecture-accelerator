@@ -1,5 +1,11 @@
 # Change Log
 
+## [NEXT_RELEASE_VERSION] - NEXT_RELEASE_DATE
+
+### Bug Fixes
+
+- Fixed the DataOps DataBrew module rejecting profile job statistic override `parameters` with a config shape error; the parameters now pass through to the job's profile configuration.
+
 ## [1.10.1] - 2026-11-19
 
 ### New Features

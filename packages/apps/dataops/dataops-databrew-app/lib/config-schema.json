@@ -830,48 +830,6 @@
             },
             "type": "object"
         },
-        "CfnJob.ColumnStatisticsConfigurationProperty": {
-            "additionalProperties": false,
-            "description": "Configuration for column evaluations for a profile job.\n\nColumnStatisticsConfiguration can be used to select evaluations and override parameters of evaluations for particular columns.",
-            "properties": {
-                "selectors": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "items": {
-                                "anyOf": [
-                                    {
-                                        "$ref": "#/definitions/IResolvable"
-                                    },
-                                    {
-                                        "$ref": "#/definitions/CfnJob.ColumnSelectorProperty"
-                                    }
-                                ]
-                            },
-                            "type": "array"
-                        }
-                    ],
-                    "description": "List of column selectors.\n\nSelectors can be used to select columns from the dataset. When selectors are undefined, configuration will be applied to all supported columns."
-                },
-                "statistics": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "$ref": "#/definitions/CfnJob.StatisticsConfigurationProperty"
-                        }
-                    ],
-                    "description": "Configuration for evaluations.\n\nStatistics can be used to select evaluations and override parameters of evaluations."
-                }
-            },
-            "required": [
-                "statistics"
-            ],
-            "type": "object"
-        },
         "CfnJob.CsvOutputOptionsProperty": {
             "additionalProperties": false,
             "description": "Represents a set of options that define how DataBrew will write a comma-separated value (CSV) file.",
@@ -1138,77 +1096,6 @@
             ],
             "type": "object"
         },
-        "CfnJob.ProfileConfigurationProperty": {
-            "additionalProperties": false,
-            "description": "Configuration for profile jobs.\n\nConfiguration can be used to select columns, do evaluations, and override default parameters of evaluations. When configuration is undefined, the profile job will apply default settings to all supported columns.",
-            "properties": {
-                "columnStatisticsConfigurations": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "items": {
-                                "anyOf": [
-                                    {
-                                        "$ref": "#/definitions/IResolvable"
-                                    },
-                                    {
-                                        "$ref": "#/definitions/CfnJob.ColumnStatisticsConfigurationProperty"
-                                    }
-                                ]
-                            },
-                            "type": "array"
-                        }
-                    ],
-                    "description": "List of configurations for column evaluations.\n\nColumnStatisticsConfigurations are used to select evaluations and override parameters of evaluations for particular columns. When ColumnStatisticsConfigurations is undefined, the profile job will profile all supported columns and run all supported evaluations."
-                },
-                "datasetStatisticsConfiguration": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "$ref": "#/definitions/CfnJob.StatisticsConfigurationProperty"
-                        }
-                    ],
-                    "description": "Configuration for inter-column evaluations.\n\nConfiguration can be used to select evaluations and override parameters of evaluations. When configuration is undefined, the profile job will run all supported inter-column evaluations."
-                },
-                "entityDetectorConfiguration": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "$ref": "#/definitions/CfnJob.EntityDetectorConfigurationProperty"
-                        }
-                    ],
-                    "description": "Configuration of entity detection for a profile job.\n\nWhen undefined, entity detection is disabled."
-                },
-                "profileColumns": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "items": {
-                                "anyOf": [
-                                    {
-                                        "$ref": "#/definitions/IResolvable"
-                                    },
-                                    {
-                                        "$ref": "#/definitions/CfnJob.ColumnSelectorProperty"
-                                    }
-                                ]
-                            },
-                            "type": "array"
-                        }
-                    ],
-                    "description": "List of column selectors.\n\nProfileColumns can be used to select columns from the dataset. When ProfileColumns is undefined, the profile job will profile all supported columns."
-                }
-            },
-            "type": "object"
-        },
         "CfnJob.RecipeProperty": {
             "additionalProperties": false,
             "description": "Represents one or more actions to be performed on a DataBrew dataset.",
@@ -1268,67 +1155,6 @@
             "required": [
                 "location"
             ],
-            "type": "object"
-        },
-        "CfnJob.StatisticOverrideProperty": {
-            "additionalProperties": false,
-            "description": "Override of a particular evaluation for a profile job.",
-            "properties": {
-                "parameters": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "$ref": "#/definitions/Record%3Cstring%2Cstring%3E"
-                        }
-                    ],
-                    "description": "A map that includes overrides of an evaluation’s parameters."
-                },
-                "statistic": {
-                    "description": "The name of an evaluation.",
-                    "type": "string"
-                }
-            },
-            "required": [
-                "parameters",
-                "statistic"
-            ],
-            "type": "object"
-        },
-        "CfnJob.StatisticsConfigurationProperty": {
-            "additionalProperties": false,
-            "description": "Configuration of evaluations for a profile job.\n\nThis configuration can be used to select evaluations and override the parameters of selected evaluations.",
-            "properties": {
-                "includedStatistics": {
-                    "description": "List of included evaluations.\n\nWhen the list is undefined, all supported evaluations will be included.",
-                    "items": {
-                        "type": "string"
-                    },
-                    "type": "array"
-                },
-                "overrides": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/definitions/IResolvable"
-                        },
-                        {
-                            "items": {
-                                "anyOf": [
-                                    {
-                                        "$ref": "#/definitions/IResolvable"
-                                    },
-                                    {
-                                        "$ref": "#/definitions/CfnJob.StatisticOverrideProperty"
-                                    }
-                                ]
-                            },
-                            "type": "array"
-                        }
-                    ],
-                    "description": "List of overrides for evaluations."
-                }
-            },
             "type": "object"
         },
         "CfnJob.ValidationConfigurationProperty": {
@@ -1572,6 +1398,27 @@
             },
             "type": "object"
         },
+        "ColumnStatisticsConfigurationProps": {
+            "additionalProperties": false,
+            "description": "Column evaluations for the columns a set of selectors picks.\n\nUse cases: Running different evaluations on different columns\n\nAWS: AWS::DataBrew::Job ColumnStatisticsConfiguration\n\nValidation: statistics is required",
+            "properties": {
+                "selectors": {
+                    "description": "Columns the evaluations apply to. When omitted, they apply to every supported column.\n\nUse cases: Targeting columns by name or regular expression\n\nAWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Selectors\n\nValidation: Optional; each selector sets name or regex",
+                    "items": {
+                        "$ref": "#/definitions/CfnJob.ColumnSelectorProperty"
+                    },
+                    "type": "array"
+                },
+                "statistics": {
+                    "$ref": "#/definitions/StatisticsConfigurationProps",
+                    "description": "Evaluations to run on the selected columns, and their parameter overrides.\n\nUse cases: Selecting and tuning column evaluations\n\nAWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Statistics\n\nValidation: Required; StatisticsConfigurationProps"
+                }
+            },
+            "required": [
+                "statistics"
+            ],
+            "type": "object"
+        },
         "Conditions": {
             "additionalProperties": false,
             "description": "Conditions for when an IAM Policy is in effect, specified in the following structure:\n\n`{ \"Operator\": { \"keyInRequestContext\": \"value\" } }`\n\nThe value can be either a single string value or an array of string values.\n\nFor more information, including which operators are supported, see [the IAM\ndocumentation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition.html).",
@@ -1778,7 +1625,7 @@
                             "$ref": "#/definitions/IResolvable"
                         },
                         {
-                            "$ref": "#/definitions/CfnJob.ProfileConfigurationProperty"
+                            "$ref": "#/definitions/ProfileConfigurationProps"
                         }
                     ],
                     "description": "Profile configuration for statistical analysis and data quality assessment."
@@ -3734,6 +3581,35 @@
             ],
             "type": "object"
         },
+        "ProfileConfigurationProps": {
+            "additionalProperties": false,
+            "description": "What a DataBrew profile job evaluates: the columns, the dataset-level and column-level\nevaluations, and entity detection.\n\nUse cases: Data quality assessment; Sensitive data discovery; Statistical profiling\n\nAWS: AWS::DataBrew::Job ProfileConfiguration\n\nValidation: All properties optional; omitted properties use the DataBrew defaults",
+            "properties": {
+                "columnStatisticsConfigurations": {
+                    "description": "Column-level evaluations, per set of selected columns. When omitted, every supported evaluation\nruns on every supported column.\n\nUse cases: Running different evaluations on different columns\n\nAWS: AWS::DataBrew::Job ProfileConfiguration ColumnStatisticsConfigurations\n\nValidation: Optional; ColumnStatisticsConfigurationProps[]",
+                    "items": {
+                        "$ref": "#/definitions/ColumnStatisticsConfigurationProps"
+                    },
+                    "type": "array"
+                },
+                "datasetStatisticsConfiguration": {
+                    "$ref": "#/definitions/StatisticsConfigurationProps",
+                    "description": "Inter-column evaluations, such as CORRELATION and DUPLICATE_ROWS_COUNT. When omitted, every\nsupported inter-column evaluation runs.\n\nUse cases: Correlation analysis; Duplicate row detection\n\nAWS: AWS::DataBrew::Job ProfileConfiguration DatasetStatisticsConfiguration\n\nValidation: Optional; StatisticsConfigurationProps"
+                },
+                "entityDetectorConfiguration": {
+                    "$ref": "#/definitions/CfnJob.EntityDetectorConfigurationProperty",
+                    "description": "Entity detection for the profile job. When omitted, entity detection is off.\n\nUse cases: Discovering PII columns\n\nAWS: AWS::DataBrew::Job ProfileConfiguration EntityDetectorConfiguration\n\nValidation: Optional; entityTypes is required"
+                },
+                "profileColumns": {
+                    "description": "Columns to profile. When omitted, every supported column is profiled.\n\nUse cases: Limiting profiling to the columns of interest\n\nAWS: AWS::DataBrew::Job ProfileConfiguration ProfileColumns\n\nValidation: Optional; each selector sets name or regex",
+                    "items": {
+                        "$ref": "#/definitions/CfnJob.ColumnSelectorProperty"
+                    },
+                    "type": "array"
+                }
+            },
+            "type": "object"
+        },
         "QueueReference": {
             "additionalProperties": false,
             "description": "A reference to a Queue resource.",
@@ -4083,6 +3959,49 @@
                 "terminationProtection",
                 "urlSuffix"
             ],
+            "type": "object"
+        },
+        "StatisticOverrideProps": {
+            "additionalProperties": false,
+            "description": "Override of one evaluation's parameters in a DataBrew profile job.\n\nUse cases: Correlating more than the default 10 numeric columns; Changing the value distribution bin count\n\nAWS: AWS::DataBrew::Job StatisticOverride\n\nValidation: statistic and parameters are required",
+            "properties": {
+                "parameters": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "Evaluation parameters, with every value as a string, for example `columnNumber: '20'` for\nCORRELATION or `binNumber: '10'` for VALUE_DISTRIBUTION.\n\nUse cases: Widening the correlation matrix; Tuning histogram resolution\n\nAWS: AWS::DataBrew::Job StatisticOverride Parameters\n\nValidation: Required; map of parameter name to string value",
+                    "type": "object"
+                },
+                "statistic": {
+                    "description": "Name of the evaluation whose parameters are overridden, for example CORRELATION or VALUE_DISTRIBUTION.\n\nUse cases: Selecting the evaluation to tune\n\nAWS: AWS::DataBrew::Job StatisticOverride Statistic\n\nValidation: Required; String; a DataBrew evaluation name",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "parameters",
+                "statistic"
+            ],
+            "type": "object"
+        },
+        "StatisticsConfigurationProps": {
+            "additionalProperties": false,
+            "description": "Evaluations a DataBrew profile job runs, and overrides of their parameters.\n\nUse cases: Limiting a profile job to the evaluations needed; Tuning evaluation parameters\n\nAWS: AWS::DataBrew::Job StatisticsConfiguration\n\nValidation: All properties optional; omitted includedStatistics runs every supported evaluation",
+            "properties": {
+                "includedStatistics": {
+                    "description": "Evaluations to run. When omitted, every supported evaluation runs.\n\nUse cases: Reducing profile job cost and duration\n\nAWS: AWS::DataBrew::Job StatisticsConfiguration IncludedStatistics\n\nValidation: Optional; String[]; DataBrew evaluation names",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "overrides": {
+                    "description": "Parameter overrides for individual evaluations.\n\nUse cases: Tuning evaluation parameters\n\nAWS: AWS::DataBrew::Job StatisticsConfiguration Overrides\n\nValidation: Optional; StatisticOverrideProps[]",
+                    "items": {
+                        "$ref": "#/definitions/StatisticOverrideProps"
+                    },
+                    "type": "array"
+                }
+            },
             "type": "object"
         },
         "TagManager": {

@@ -324,8 +324,10 @@ jobs:
         overrides:
           - # The name of an evaluation.
             statistic: CORRELATION
-            # A map that includes overrides of an evaluation's parameters.
-            parameters: {}
+            # The evaluation's parameters, each value a string. columnNumber
+            # correlates the first 20 numeric columns instead of the default 10.
+            parameters:
+              columnNumber: '20'
       # List of configurations for column evaluations.
       columnStatisticsConfigurations:
         - # Configuration for evaluations.
@@ -333,9 +335,12 @@ jobs:
             includedStatistics:
               - MEAN
               - STANDARD_DEVIATION
+              - VALUE_DISTRIBUTION
             overrides:
-              - statistic: MEAN
-                parameters: {}
+              - # binNumber groups the column's values into 10 bins.
+                statistic: VALUE_DISTRIBUTION
+                parameters:
+                  binNumber: '10'
           # List of column selectors.
           selectors:
             - name: employee_id

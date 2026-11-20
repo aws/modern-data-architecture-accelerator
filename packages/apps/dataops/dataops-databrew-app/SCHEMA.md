@@ -2783,10 +2783,10 @@ Tokens are special objects that participate in synthesis.
 
 **Description:** Profile configuration for statistical analysis and data quality assessment.
 
-| Any of(Option)                                                                                  |
-| ----------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i0)                         |
-| [CfnJob.ProfileConfigurationProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1) |
+| Any of(Option)                                                                        |
+| ------------------------------------------------------------------------------------- |
+| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i0)               |
+| [ProfileConfigurationProps](#jobs_additionalProperties_profileConfiguration_anyOf_i1) |
 
 ##### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i0"></a>4.1.12.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > IResolvable`
 
@@ -2801,62 +2801,46 @@ Tokens are special objects that participate in synthesis.
 
 Tokens are special objects that participate in synthesis.
 
-##### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1"></a>4.1.12.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > CfnJob.ProfileConfigurationProperty`
+##### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1"></a>4.1.12.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > ProfileConfigurationProps`
 
-|                           |                                                   |
-| ------------------------- | ------------------------------------------------- |
-| **Type**                  | `object`                                          |
-| **Required**              | No                                                |
-| **Additional properties** | Not allowed                                       |
-| **Defined in**            | #/definitions/CfnJob.ProfileConfigurationProperty |
+|                           |                                         |
+| ------------------------- | --------------------------------------- |
+| **Type**                  | `object`                                |
+| **Required**              | No                                      |
+| **Additional properties** | Not allowed                             |
+| **Defined in**            | #/definitions/ProfileConfigurationProps |
 
-**Description:** Configuration for profile jobs.
+**Description:** What a DataBrew profile job evaluates: the columns, the dataset-level and column-level
+evaluations, and entity detection.
 
-Configuration can be used to select columns, do evaluations, and override default parameters of evaluations. When configuration is undefined, the profile job will apply default settings to all supported columns.
+Use cases: Data quality assessment; Sensitive data discovery; Statistical profiling
 
-| Property                                                                                                                     | Pattern | Type        | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                              |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| - [columnStatisticsConfigurations](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations ) | No      | Combination | No         | -          | List of configurations for column evaluations.<br /><br />ColumnStatisticsConfigurations are used to select evaluations and override parameters of evaluations for particular columns. When ColumnStatisticsConfigurations is undefined, the profile job will profile all supported columns and run all supported evaluations. |
-| - [datasetStatisticsConfiguration](#jobs_additionalProperties_profileConfiguration_anyOf_i1_datasetStatisticsConfiguration ) | No      | Combination | No         | -          | Configuration for inter-column evaluations.<br /><br />Configuration can be used to select evaluations and override parameters of evaluations. When configuration is undefined, the profile job will run all supported inter-column evaluations.                                                                               |
-| - [entityDetectorConfiguration](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration )       | No      | Combination | No         | -          | Configuration of entity detection for a profile job.<br /><br />When undefined, entity detection is disabled.                                                                                                                                                                                                                  |
-| - [profileColumns](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns )                                 | No      | Combination | No         | -          | List of column selectors.<br /><br />ProfileColumns can be used to select columns from the dataset. When ProfileColumns is undefined, the profile job will profile all supported columns.                                                                                                                                      |
+AWS: AWS::DataBrew::Job ProfileConfiguration
+
+Validation: All properties optional; omitted properties use the DataBrew defaults
+
+| Property                                                                                                                     | Pattern | Type   | Deprecated | Definition                                                                                                                      | Title/Description                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [columnStatisticsConfigurations](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations ) | No      | array  | No         | -                                                                                                                               | Column-level evaluations, per set of selected columns. When omitted, every supported evaluation<br />runs on every supported column.<br /><br />Use cases: Running different evaluations on different columns<br /><br />AWS: AWS::DataBrew::Job ProfileConfiguration ColumnStatisticsConfigurations<br /><br />Validation: Optional; ColumnStatisticsConfigurationProps[] |
+| - [datasetStatisticsConfiguration](#jobs_additionalProperties_profileConfiguration_anyOf_i1_datasetStatisticsConfiguration ) | No      | object | No         | Same as [statistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics ) | Inter-column evaluations, such as CORRELATION and DUPLICATE_ROWS_COUNT. When omitted, every<br />supported inter-column evaluation runs.<br /><br />Use cases: Correlation analysis; Duplicate row detection<br /><br />AWS: AWS::DataBrew::Job ProfileConfiguration DatasetStatisticsConfiguration<br /><br />Validation: Optional; StatisticsConfigurationProps          |
+| - [entityDetectorConfiguration](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration )       | No      | object | No         | In #/definitions/CfnJob.EntityDetectorConfigurationProperty                                                                     | Entity detection for the profile job. When omitted, entity detection is off.<br /><br />Use cases: Discovering PII columns<br /><br />AWS: AWS::DataBrew::Job ProfileConfiguration EntityDetectorConfiguration<br /><br />Validation: Optional; entityTypes is required                                                                                                    |
+| - [profileColumns](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns )                                 | No      | array  | No         | -                                                                                                                               | Columns to profile. When omitted, every supported column is profiled.<br /><br />Use cases: Limiting profiling to the columns of interest<br /><br />AWS: AWS::DataBrew::Job ProfileConfiguration ProfileColumns<br /><br />Validation: Optional; each selector sets name or regex                                                                                         |
 
 ###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations"></a>4.1.12.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations`
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
-
-**Description:** List of configurations for column evaluations.
-
-ColumnStatisticsConfigurations are used to select evaluations and override parameters of evaluations for particular columns. When ColumnStatisticsConfigurations is undefined, the profile job will profile all supported columns and run all supported evaluations.
-
-| Any of(Option)                                                                                                  |
-| --------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i0) |
-| [item 1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1)      |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i0"></a>4.1.12.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1"></a>4.1.12.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1`
-
 |              |         |
 | ------------ | ------- |
 | **Type**     | `array` |
 | **Required** | No      |
+
+**Description:** Column-level evaluations, per set of selected columns. When omitted, every supported evaluation
+runs on every supported column.
+
+Use cases: Running different evaluations on different columns
+
+AWS: AWS::DataBrew::Job ProfileConfiguration ColumnStatisticsConfigurations
+
+Validation: Optional; ColumnStatisticsConfigurationProps[]
 
 |                      | Array restrictions |
 | -------------------- | ------------------ |
@@ -2866,90 +2850,46 @@ Tokens are special objects that participate in synthesis.
 | **Additional items** | False              |
 | **Tuple validation** | See below          |
 
-| Each item of this array must be                                                                                        | Description |
-| ---------------------------------------------------------------------------------------------------------------------- | ----------- |
-| [item 1 items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items) | -           |
+| Each item of this array must be                                                                                                     | Description                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [ColumnStatisticsConfigurationProps](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items) | Column evaluations for the columns a set of selectors picks. ... |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items"></a>4.1.12.2.1.2.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items"></a>4.1.12.2.1.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > ColumnStatisticsConfigurationProps
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
+|                           |                                                  |
+| ------------------------- | ------------------------------------------------ |
+| **Type**                  | `object`                                         |
+| **Required**              | No                                               |
+| **Additional properties** | Not allowed                                      |
+| **Defined in**            | #/definitions/ColumnStatisticsConfigurationProps |
 
-| Any of(Option)                                                                                                                                                  |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i0)                                  |
-| [CfnJob.ColumnStatisticsConfigurationProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1) |
+**Description:** Column evaluations for the columns a set of selectors picks.
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i0"></a>4.1.12.2.1.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > IResolvable`
+Use cases: Running different evaluations on different columns
 
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
+AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration
 
-**Description:** Interface for values that can be resolvable later
+Validation: statistics is required
 
-Tokens are special objects that participate in synthesis.
+| Property                                                                                                                  | Pattern | Type   | Deprecated | Definition                                    | Title/Description                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [selectors](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors )   | No      | array  | No         | -                                             | Columns the evaluations apply to. When omitted, they apply to every supported column.<br /><br />Use cases: Targeting columns by name or regular expression<br /><br />AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Selectors<br /><br />Validation: Optional; each selector sets name or regex |
+| + [statistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics ) | No      | object | No         | In #/definitions/StatisticsConfigurationProps | Evaluations to run on the selected columns, and their parameter overrides.<br /><br />Use cases: Selecting and tuning column evaluations<br /><br />AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Statistics<br /><br />Validation: Required; StatisticsConfigurationProps                       |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1"></a>4.1.12.2.1.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > CfnJob.ColumnStatisticsConfigurationProperty`
-
-|                           |                                                            |
-| ------------------------- | ---------------------------------------------------------- |
-| **Type**                  | `object`                                                   |
-| **Required**              | No                                                         |
-| **Additional properties** | Not allowed                                                |
-| **Defined in**            | #/definitions/CfnJob.ColumnStatisticsConfigurationProperty |
-
-**Description:** Configuration for column evaluations for a profile job.
-
-ColumnStatisticsConfiguration can be used to select evaluations and override parameters of evaluations for particular columns.
-
-| Property                                                                                                                                    | Pattern | Type        | Deprecated | Definition | Title/Description                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| - [selectors](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors )   | No      | Combination | No         | -          | List of column selectors.<br /><br />Selectors can be used to select columns from the dataset. When selectors are undefined, configuration will be applied to all supported columns. |
-| + [statistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics ) | No      | Combination | No         | -          | Configuration for evaluations.<br /><br />Statistics can be used to select evaluations and override parameters of evaluations.                                                       |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors"></a>4.1.12.2.1.2.1.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors`
-
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
-
-**Description:** List of column selectors.
-
-Selectors can be used to select columns from the dataset. When selectors are undefined, configuration will be applied to all supported columns.
-
-| Any of(Option)                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i0) |
-| [item 1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1)      |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i0"></a>4.1.12.2.1.2.1.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1"></a>4.1.12.2.1.2.1.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors > anyOf > item 1`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors"></a>4.1.12.2.1.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > selectors`
 
 |              |         |
 | ------------ | ------- |
 | **Type**     | `array` |
 | **Required** | No      |
+
+**Description:** Columns the evaluations apply to. When omitted, they apply to every supported column.
+
+Use cases: Targeting columns by name or regular expression
+
+AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Selectors
+
+Validation: Optional; each selector sets name or regex
 
 |                      | Array restrictions |
 | -------------------- | ------------------ |
@@ -2959,37 +2899,11 @@ Tokens are special objects that participate in synthesis.
 | **Additional items** | False              |
 | **Tuple validation** | See below          |
 
-| Each item of this array must be                                                                                                                          | Description |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| [item 1 items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items) | -           |
+| Each item of this array must be                                                                                                                | Description                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [CfnJob.ColumnSelectorProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items) | Selector of a column from a dataset for profile job configuration. ... |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items"></a>4.1.12.2.1.2.1.2.1.2.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors > anyOf > item 1 > item 1 items
-
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
-
-| Any of(Option)                                                                                                                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i0)                   |
-| [CfnJob.ColumnSelectorProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1) |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i0"></a>4.1.12.2.1.2.1.2.1.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors > anyOf > item 1 > item 1 items > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1"></a>4.1.12.2.1.2.1.2.1.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors > anyOf > item 1 > item 1 items > anyOf > CfnJob.ColumnSelectorProperty`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items"></a>4.1.12.2.1.1.1.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > selectors > CfnJob.ColumnSelectorProperty
 
 |                           |                                             |
 | ------------------------- | ------------------------------------------- |
@@ -3002,12 +2916,12 @@ Tokens are special objects that participate in synthesis.
 
 One selector includes either a column name or a regular expression.
 
-| Property                                                                                                                                                            | Pattern | Type   | Deprecated | Definition | Title/Description                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------------------------------------------------- |
-| - [name](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1_name )   | No      | string | No         | -          | The name of a column from a dataset.                        |
-| - [regex](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1_regex ) | No      | string | No         | -          | A regular expression for selecting a column from a dataset. |
+| Property                                                                                                                        | Pattern | Type   | Deprecated | Definition | Title/Description                                           |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------------------------------------------------- |
+| - [name](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items_name )   | No      | string | No         | -          | The name of a column from a dataset.                        |
+| - [regex](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items_regex ) | No      | string | No         | -          | A regular expression for selecting a column from a dataset. |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1_name"></a>4.1.12.2.1.2.1.2.1.2.1.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors > anyOf > item 1 > item 1 items > anyOf > item 1 > name`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items_name"></a>4.1.12.2.1.1.1.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > selectors > selectors items > name`
 
 |              |          |
 | ------------ | -------- |
@@ -3016,7 +2930,7 @@ One selector includes either a column name or a regular expression.
 
 **Description:** The name of a column from a dataset.
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1_regex"></a>4.1.12.2.1.2.1.2.1.2.1.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > selectors > anyOf > item 1 > item 1 items > anyOf > item 1 > regex`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items_regex"></a>4.1.12.2.1.1.1.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > selectors > selectors items > regex`
 
 |              |          |
 | ------------ | -------- |
@@ -3025,64 +2939,42 @@ One selector includes either a column name or a regular expression.
 
 **Description:** A regular expression for selecting a column from a dataset.
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics"></a>4.1.12.2.1.2.1.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics"></a>4.1.12.2.1.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics`
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | Yes              |
-| **Additional properties** | Any type allowed |
+|                           |                                            |
+| ------------------------- | ------------------------------------------ |
+| **Type**                  | `object`                                   |
+| **Required**              | Yes                                        |
+| **Additional properties** | Not allowed                                |
+| **Defined in**            | #/definitions/StatisticsConfigurationProps |
 
-**Description:** Configuration for evaluations.
+**Description:** Evaluations to run on the selected columns, and their parameter overrides.
 
-Statistics can be used to select evaluations and override parameters of evaluations.
+Use cases: Selecting and tuning column evaluations
 
-| Any of(Option)                                                                                                                                                                |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i0)                            |
-| [CfnJob.StatisticsConfigurationProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1) |
+AWS: AWS::DataBrew::Job ColumnStatisticsConfiguration Statistics
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i0"></a>4.1.12.2.1.2.1.2.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > IResolvable`
+Validation: Required; StatisticsConfigurationProps
 
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
+| Property                                                                                                                                             | Pattern | Type            | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [includedStatistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_includedStatistics ) | No      | array of string | No         | -          | Evaluations to run. When omitted, every supported evaluation runs.<br /><br />Use cases: Reducing profile job cost and duration<br /><br />AWS: AWS::DataBrew::Job StatisticsConfiguration IncludedStatistics<br /><br />Validation: Optional; String[]; DataBrew evaluation names |
+| - [overrides](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides )                   | No      | array           | No         | -          | Parameter overrides for individual evaluations.<br /><br />Use cases: Tuning evaluation parameters<br /><br />AWS: AWS::DataBrew::Job StatisticsConfiguration Overrides<br /><br />Validation: Optional; StatisticOverrideProps[]                                                  |
 
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1"></a>4.1.12.2.1.2.1.2.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > CfnJob.StatisticsConfigurationProperty`
-
-|                           |                                                      |
-| ------------------------- | ---------------------------------------------------- |
-| **Type**                  | `object`                                             |
-| **Required**              | No                                                   |
-| **Additional properties** | Not allowed                                          |
-| **Defined in**            | #/definitions/CfnJob.StatisticsConfigurationProperty |
-
-**Description:** Configuration of evaluations for a profile job.
-
-This configuration can be used to select evaluations and override the parameters of selected evaluations.
-
-| Property                                                                                                                                                                        | Pattern | Type            | Deprecated | Definition | Title/Description                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| - [includedStatistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_includedStatistics ) | No      | array of string | No         | -          | List of included evaluations.<br /><br />When the list is undefined, all supported evaluations will be included. |
-| - [overrides](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides )                   | No      | Combination     | No         | -          | List of overrides for evaluations.                                                                               |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_includedStatistics"></a>4.1.12.2.1.2.1.2.2.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > includedStatistics`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_includedStatistics"></a>4.1.12.2.1.1.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics > includedStatistics`
 
 |              |                   |
 | ------------ | ----------------- |
 | **Type**     | `array of string` |
 | **Required** | No                |
 
-**Description:** List of included evaluations.
+**Description:** Evaluations to run. When omitted, every supported evaluation runs.
 
-When the list is undefined, all supported evaluations will be included.
+Use cases: Reducing profile job cost and duration
+
+AWS: AWS::DataBrew::Job StatisticsConfiguration IncludedStatistics
+
+Validation: Optional; String[]; DataBrew evaluation names
 
 |                      | Array restrictions |
 | -------------------- | ------------------ |
@@ -3092,51 +2984,31 @@ When the list is undefined, all supported evaluations will be included.
 | **Additional items** | False              |
 | **Tuple validation** | See below          |
 
-| Each item of this array must be                                                                                                                                                          | Description |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| [includedStatistics items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_includedStatistics_items) | -           |
+| Each item of this array must be                                                                                                                               | Description |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| [includedStatistics items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_includedStatistics_items) | -           |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_includedStatistics_items"></a>4.1.12.2.1.2.1.2.2.2.1.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > includedStatistics > includedStatistics items
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_includedStatistics_items"></a>4.1.12.2.1.1.2.1.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics > includedStatistics > includedStatistics items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides"></a>4.1.12.2.1.2.1.2.2.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides`
-
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
-
-**Description:** List of overrides for evaluations.
-
-| Any of(Option)                                                                                                                                                        |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i0) |
-| [item 1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1)      |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i0"></a>4.1.12.2.1.2.1.2.2.2.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1"></a>4.1.12.2.1.2.1.2.2.2.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides"></a>4.1.12.2.1.1.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics > overrides`
 
 |              |         |
 | ------------ | ------- |
 | **Type**     | `array` |
 | **Required** | No      |
+
+**Description:** Parameter overrides for individual evaluations.
+
+Use cases: Tuning evaluation parameters
+
+AWS: AWS::DataBrew::Job StatisticsConfiguration Overrides
+
+Validation: Optional; StatisticOverrideProps[]
 
 |                      | Array restrictions |
 | -------------------- | ------------------ |
@@ -3146,172 +3018,94 @@ Tokens are special objects that participate in synthesis.
 | **Additional items** | False              |
 | **Tuple validation** | See below          |
 
-| Each item of this array must be                                                                                                                                              | Description |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| [item 1 items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items) | -           |
+| Each item of this array must be                                                                                                                    | Description                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [StatisticOverrideProps](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items) | Override of one evaluation's parameters in a DataBrew profile job. ... |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items"></a>4.1.12.2.1.2.1.2.2.2.2.2.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1 > item 1 items
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items"></a>4.1.12.2.1.1.2.2.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics > overrides > StatisticOverrideProps
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
+|                           |                                      |
+| ------------------------- | ------------------------------------ |
+| **Type**                  | `object`                             |
+| **Required**              | No                                   |
+| **Additional properties** | Not allowed                          |
+| **Defined in**            | #/definitions/StatisticOverrideProps |
 
-| Any of(Option)                                                                                                                                                                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i0)                      |
-| [CfnJob.StatisticOverrideProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1) |
+**Description:** Override of one evaluation's parameters in a DataBrew profile job.
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i0"></a>4.1.12.2.1.2.1.2.2.2.2.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1 > item 1 items > anyOf > IResolvable`
+Use cases: Correlating more than the default 10 numeric columns; Changing the value distribution bin count
 
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
+AWS: AWS::DataBrew::Job StatisticOverride
 
-**Description:** Interface for values that can be resolvable later
+Validation: statistic and parameters are required
 
-Tokens are special objects that participate in synthesis.
+| Property                                                                                                                                             | Pattern | Type   | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| + [parameters](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items_parameters ) | No      | object | No         | -          | Evaluation parameters, with every value as a string, for example \`columnNumber: '20'\` for<br />CORRELATION or \`binNumber: '10'\` for VALUE_DISTRIBUTION.<br /><br />Use cases: Widening the correlation matrix; Tuning histogram resolution<br /><br />AWS: AWS::DataBrew::Job StatisticOverride Parameters<br /><br />Validation: Required; map of parameter name to string value |
+| + [statistic](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items_statistic )   | No      | string | No         | -          | Name of the evaluation whose parameters are overridden, for example CORRELATION or VALUE_DISTRIBUTION.<br /><br />Use cases: Selecting the evaluation to tune<br /><br />AWS: AWS::DataBrew::Job StatisticOverride Statistic<br /><br />Validation: Required; String; a DataBrew evaluation name                                                                                      |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1"></a>4.1.12.2.1.2.1.2.2.2.2.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1 > item 1 items > anyOf > CfnJob.StatisticOverrideProperty`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items_parameters"></a>4.1.12.2.1.1.2.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics > overrides > overrides items > parameters`
 
-|                           |                                                |
-| ------------------------- | ---------------------------------------------- |
-| **Type**                  | `object`                                       |
-| **Required**              | No                                             |
-| **Additional properties** | Not allowed                                    |
-| **Defined in**            | #/definitions/CfnJob.StatisticOverrideProperty |
+|                           |                                                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                                                                                                                        |
+| **Required**              | Yes                                                                                                                                                                                                             |
+| **Additional properties** | [Each additional property must conform to the schema](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items_parameters_additionalProperties) |
 
-**Description:** Override of a particular evaluation for a profile job.
+**Description:** Evaluation parameters, with every value as a string, for example `columnNumber: '20'` for
+CORRELATION or `binNumber: '10'` for VALUE_DISTRIBUTION.
 
-| Property                                                                                                                                                                                          | Pattern | Type        | Deprecated | Definition | Title/Description                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | ------------------------------------------------------------ |
-| + [parameters](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters ) | No      | Combination | No         | -          | A map that includes overrides of an evaluation’s parameters. |
-| + [statistic](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_statistic )   | No      | string      | No         | -          | The name of an evaluation.                                   |
+Use cases: Widening the correlation matrix; Tuning histogram resolution
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters"></a>4.1.12.2.1.2.1.2.2.2.2.2.1.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1 > item 1 items > anyOf > item 1 > parameters`
+AWS: AWS::DataBrew::Job StatisticOverride Parameters
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | Yes              |
-| **Additional properties** | Any type allowed |
+Validation: Required; map of parameter name to string value
 
-**Description:** A map that includes overrides of an evaluation’s parameters.
+| Property                                                                                                                                                        | Pattern | Type   | Deprecated | Definition | Title/Description |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items_parameters_additionalProperties ) | No      | string | No         | -          | -                 |
 
-| Any of(Option)                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i0)                 |
-| [Record%3Cstring%2Cstring%3E](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i1) |
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items_parameters_additionalProperties"></a>4.1.12.2.1.1.2.2.1.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics > overrides > overrides items > parameters > additionalProperties`
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i0"></a>4.1.12.2.1.2.1.2.2.2.2.2.1.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1 > item 1 items > anyOf > item 1 > parameters > anyOf > IResolvable`
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
 
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i1"></a>4.1.12.2.1.2.1.2.2.2.2.2.1.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1 > item 1 items > anyOf > item 1 > parameters > anyOf > Record%3Cstring%2Cstring%3E`
-
-|                           |                                           |
-| ------------------------- | ----------------------------------------- |
-| **Type**                  | `object`                                  |
-| **Required**              | No                                        |
-| **Additional properties** | Any type allowed                          |
-| **Defined in**            | #/definitions/Record%3Cstring%2Cstring%3E |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_statistic"></a>4.1.12.2.1.2.1.2.2.2.2.2.1.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > anyOf > item 1 > item 1 items > anyOf > item 1 > statistics > anyOf > item 1 > overrides > anyOf > item 1 > item 1 items > anyOf > item 1 > statistic`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics_overrides_items_statistic"></a>4.1.12.2.1.1.2.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > columnStatisticsConfigurations > columnStatisticsConfigurations items > statistics > overrides > overrides items > statistic`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | Yes      |
 
-**Description:** The name of an evaluation.
+**Description:** Name of the evaluation whose parameters are overridden, for example CORRELATION or VALUE_DISTRIBUTION.
+
+Use cases: Selecting the evaluation to tune
+
+AWS: AWS::DataBrew::Job StatisticOverride Statistic
+
+Validation: Required; String; a DataBrew evaluation name
 
 ###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_datasetStatisticsConfiguration"></a>4.1.12.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > datasetStatisticsConfiguration`
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
+|                           |                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                               |
+| **Required**              | No                                                                                                                     |
+| **Additional properties** | Not allowed                                                                                                            |
+| **Same definition as**    | [statistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_statistics) |
 
-**Description:** Configuration for inter-column evaluations.
+**Description:** Inter-column evaluations, such as CORRELATION and DUPLICATE_ROWS_COUNT. When omitted, every
+supported inter-column evaluation runs.
 
-Configuration can be used to select evaluations and override parameters of evaluations. When configuration is undefined, the profile job will run all supported inter-column evaluations.
+Use cases: Correlation analysis; Duplicate row detection
 
-| Any of(Option)                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------ |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_datasetStatisticsConfiguration_anyOf_i0)                            |
-| [CfnJob.StatisticsConfigurationProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_datasetStatisticsConfiguration_anyOf_i1) |
+AWS: AWS::DataBrew::Job ProfileConfiguration DatasetStatisticsConfiguration
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_datasetStatisticsConfiguration_anyOf_i0"></a>4.1.12.2.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > datasetStatisticsConfiguration > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_datasetStatisticsConfiguration_anyOf_i1"></a>4.1.12.2.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > datasetStatisticsConfiguration > anyOf > CfnJob.StatisticsConfigurationProperty`
-
-|                           |                                                                                                                                                                                                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                                                                                                                                                                                  |
-| **Required**              | No                                                                                                                                                                                                                                                                        |
-| **Additional properties** | Not allowed                                                                                                                                                                                                                                                               |
-| **Same definition as**    | [jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1) |
-
-**Description:** Configuration of evaluations for a profile job.
-
-This configuration can be used to select evaluations and override the parameters of selected evaluations.
+Validation: Optional; StatisticsConfigurationProps
 
 ###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration"></a>4.1.12.2.3. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration`
-
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
-
-**Description:** Configuration of entity detection for a profile job.
-
-When undefined, entity detection is disabled.
-
-| Any of(Option)                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i0)                                |
-| [CfnJob.EntityDetectorConfigurationProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1) |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i0"></a>4.1.12.2.3.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1"></a>4.1.12.2.3.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > CfnJob.EntityDetectorConfigurationProperty`
 
 |                           |                                                          |
 | ------------------------- | -------------------------------------------------------- |
@@ -3320,16 +3114,20 @@ Tokens are special objects that participate in synthesis.
 | **Additional properties** | Not allowed                                              |
 | **Defined in**            | #/definitions/CfnJob.EntityDetectorConfigurationProperty |
 
-**Description:** Configuration of entity detection for a profile job.
+**Description:** Entity detection for the profile job. When omitted, entity detection is off.
 
-When undefined, entity detection is disabled.
+Use cases: Discovering PII columns
 
-| Property                                                                                                                                | Pattern | Type            | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [allowedStatistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics ) | No      | Combination     | No         | -          | Configuration of statistics that are allowed to be run on columns that contain detected entities.<br /><br />When undefined, no statistics will be computed on columns that contain detected entities.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| + [entityTypes](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_entityTypes )             | No      | array of string | No         | -          | Entity types to detect. Can be any of the following:.<br /><br />- USA_SSN<br />- EMAIL<br />- USA_ITIN<br />- USA_PASSPORT_NUMBER<br />- PHONE_NUMBER<br />- USA_DRIVING_LICENSE<br />- BANK_ACCOUNT<br />- CREDIT_CARD<br />- IP_ADDRESS<br />- MAC_ADDRESS<br />- USA_DEA_NUMBER<br />- USA_HCPCS_CODE<br />- USA_NATIONAL_PROVIDER_IDENTIFIER<br />- USA_NATIONAL_DRUG_CODE<br />- USA_HEALTH_INSURANCE_CLAIM_NUMBER<br />- USA_MEDICARE_BENEFICIARY_IDENTIFIER<br />- USA_CPT_CODE<br />- PERSON_NAME<br />- DATE<br /><br />The Entity type group USA_ALL is also supported, and includes all of the above entity types except PERSON_NAME and DATE. |
+AWS: AWS::DataBrew::Job ProfileConfiguration EntityDetectorConfiguration
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics"></a>4.1.12.2.3.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > item 1 > allowedStatistics`
+Validation: Optional; entityTypes is required
+
+| Property                                                                                                                       | Pattern | Type            | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------- | --------------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [allowedStatistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics ) | No      | Combination     | No         | -          | Configuration of statistics that are allowed to be run on columns that contain detected entities.<br /><br />When undefined, no statistics will be computed on columns that contain detected entities.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| + [entityTypes](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_entityTypes )             | No      | array of string | No         | -          | Entity types to detect. Can be any of the following:.<br /><br />- USA_SSN<br />- EMAIL<br />- USA_ITIN<br />- USA_PASSPORT_NUMBER<br />- PHONE_NUMBER<br />- USA_DRIVING_LICENSE<br />- BANK_ACCOUNT<br />- CREDIT_CARD<br />- IP_ADDRESS<br />- MAC_ADDRESS<br />- USA_DEA_NUMBER<br />- USA_HCPCS_CODE<br />- USA_NATIONAL_PROVIDER_IDENTIFIER<br />- USA_NATIONAL_DRUG_CODE<br />- USA_HEALTH_INSURANCE_CLAIM_NUMBER<br />- USA_MEDICARE_BENEFICIARY_IDENTIFIER<br />- USA_CPT_CODE<br />- PERSON_NAME<br />- DATE<br /><br />The Entity type group USA_ALL is also supported, and includes all of the above entity types except PERSON_NAME and DATE. |
+
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics"></a>4.1.12.2.3.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > allowedStatistics`
 
 |                           |                  |
 | ------------------------- | ---------------- |
@@ -3341,12 +3139,12 @@ When undefined, entity detection is disabled.
 
 When undefined, no statistics will be computed on columns that contain detected entities.
 
-| Any of(Option)                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i0)                      |
-| [CfnJob.AllowedStatisticsProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i1) |
+| Any of(Option)                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i0)                      |
+| [CfnJob.AllowedStatisticsProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i1) |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i0"></a>4.1.12.2.3.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > item 1 > allowedStatistics > anyOf > IResolvable`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i0"></a>4.1.12.2.3.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > allowedStatistics > anyOf > IResolvable`
 
 |                           |                                                                                                               |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -3359,7 +3157,7 @@ When undefined, no statistics will be computed on columns that contain detected 
 
 Tokens are special objects that participate in synthesis.
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i1"></a>4.1.12.2.3.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > item 1 > allowedStatistics > anyOf > CfnJob.AllowedStatisticsProperty`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i1"></a>4.1.12.2.3.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > allowedStatistics > anyOf > CfnJob.AllowedStatisticsProperty`
 
 |                           |                                                |
 | ------------------------- | ---------------------------------------------- |
@@ -3372,11 +3170,11 @@ Tokens are special objects that participate in synthesis.
 
 When undefined, no statistics will be computed on columns that contain detected entities.
 
-| Property                                                                                                                                             | Pattern | Type            | Deprecated | Definition | Title/Description                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------- | ---------------------------------------------------------------------------------- |
-| + [statistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i1_statistics ) | No      | array of string | No         | -          | One or more column statistics to allow for columns that contain detected entities. |
+| Property                                                                                                                                    | Pattern | Type            | Deprecated | Definition | Title/Description                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------- | ---------------------------------------------------------------------------------- |
+| + [statistics](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i1_statistics ) | No      | array of string | No         | -          | One or more column statistics to allow for columns that contain detected entities. |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i1_statistics"></a>4.1.12.2.3.2.1.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > item 1 > allowedStatistics > anyOf > item 1 > statistics`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i1_statistics"></a>4.1.12.2.3.1.2.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > allowedStatistics > anyOf > item 1 > statistics`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -3393,18 +3191,18 @@ When undefined, no statistics will be computed on columns that contain detected 
 | **Additional items** | False              |
 | **Tuple validation** | See below          |
 
-| Each item of this array must be                                                                                                                               | Description |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| [statistics items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i1_statistics_items) | -           |
+| Each item of this array must be                                                                                                                      | Description |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| [statistics items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i1_statistics_items) | -           |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_allowedStatistics_anyOf_i1_statistics_items"></a>4.1.12.2.3.2.1.2.1.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > item 1 > allowedStatistics > anyOf > item 1 > statistics > statistics items
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_allowedStatistics_anyOf_i1_statistics_items"></a>4.1.12.2.3.1.2.1.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > allowedStatistics > anyOf > item 1 > statistics > statistics items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_entityTypes"></a>4.1.12.2.3.2.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > item 1 > entityTypes`
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_entityTypes"></a>4.1.12.2.3.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > entityTypes`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -3443,11 +3241,11 @@ The Entity type group USA_ALL is also supported, and includes all of the above e
 | **Additional items** | False              |
 | **Tuple validation** | See below          |
 
-| Each item of this array must be                                                                                                      | Description |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| [entityTypes items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_entityTypes_items) | -           |
+| Each item of this array must be                                                                                             | Description |
+| --------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| [entityTypes items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_entityTypes_items) | -           |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_anyOf_i1_entityTypes_items"></a>4.1.12.2.3.2.2.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > anyOf > item 1 > entityTypes > entityTypes items
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_entityDetectorConfiguration_entityTypes_items"></a>4.1.12.2.3.2.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > entityDetectorConfiguration > entityTypes > entityTypes items
 
 |              |          |
 | ------------ | -------- |
@@ -3456,40 +3254,18 @@ The Entity type group USA_ALL is also supported, and includes all of the above e
 
 ###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns"></a>4.1.12.2.4. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > profileColumns`
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
-
-**Description:** List of column selectors.
-
-ProfileColumns can be used to select columns from the dataset. When ProfileColumns is undefined, the profile job will profile all supported columns.
-
-| Any of(Option)                                                                                  |
-| ----------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i0) |
-| [item 1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1)      |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i0"></a>4.1.12.2.4.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > profileColumns > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1"></a>4.1.12.2.4.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > profileColumns > anyOf > item 1`
-
 |              |         |
 | ------------ | ------- |
 | **Type**     | `array` |
 | **Required** | No      |
+
+**Description:** Columns to profile. When omitted, every supported column is profiled.
+
+Use cases: Limiting profiling to the columns of interest
+
+AWS: AWS::DataBrew::Job ProfileConfiguration ProfileColumns
+
+Validation: Optional; each selector sets name or regex
 
 |                      | Array restrictions |
 | -------------------- | ------------------ |
@@ -3499,44 +3275,18 @@ Tokens are special objects that participate in synthesis.
 | **Additional items** | False              |
 | **Tuple validation** | See below          |
 
-| Each item of this array must be                                                                        | Description |
-| ------------------------------------------------------------------------------------------------------ | ----------- |
-| [item 1 items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1_items) | -           |
+| Each item of this array must be                                                                                | Description                                                            |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [CfnJob.ColumnSelectorProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_items) | Selector of a column from a dataset for profile job configuration. ... |
 
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1_items"></a>4.1.12.2.4.2.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > profileColumns > anyOf > item 1 > item 1 items
+###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_items"></a>4.1.12.2.4.1. root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > profileColumns > CfnJob.ColumnSelectorProperty
 
-|                           |                  |
-| ------------------------- | ---------------- |
-| **Type**                  | `combining`      |
-| **Required**              | No               |
-| **Additional properties** | Any type allowed |
-
-| Any of(Option)                                                                                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------- |
-| [IResolvable](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1_items_anyOf_i0)                   |
-| [CfnJob.ColumnSelectorProperty](#jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1_items_anyOf_i1) |
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1_items_anyOf_i0"></a>4.1.12.2.4.2.1.1. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > profileColumns > anyOf > item 1 > item 1 items > anyOf > IResolvable`
-
-|                           |                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                      |
-| **Required**              | No                                                                                                            |
-| **Additional properties** | Not allowed                                                                                                   |
-| **Same definition as**    | [datasets_additionalProperties_formatOptions_anyOf_i0](#datasets_additionalProperties_formatOptions_anyOf_i0) |
-
-**Description:** Interface for values that can be resolvable later
-
-Tokens are special objects that participate in synthesis.
-
-###### <a name="jobs_additionalProperties_profileConfiguration_anyOf_i1_profileColumns_anyOf_i1_items_anyOf_i1"></a>4.1.12.2.4.2.1.2. Property `root > jobs > additionalProperties > profileConfiguration > anyOf > item 1 > profileColumns > anyOf > item 1 > item 1 items > anyOf > CfnJob.ColumnSelectorProperty`
-
-|                           |                                                                                                                                                                                                                                                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                                                                                                                                                                                                              |
-| **Required**              | No                                                                                                                                                                                                                                                                                                    |
-| **Additional properties** | Not allowed                                                                                                                                                                                                                                                                                           |
-| **Same definition as**    | [jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_selectors_anyOf_i1_items_anyOf_i1) |
+|                           |                                                                                                                                                                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                                                                                                                                      |
+| **Required**              | No                                                                                                                                                                                                                            |
+| **Additional properties** | Not allowed                                                                                                                                                                                                                   |
+| **Same definition as**    | [jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_items_selectors_items) |
 
 **Description:** Selector of a column from a dataset for profile job configuration.
 
@@ -5814,27 +5564,27 @@ Set to 0 to mean "unlimited".
 **Description:** If this is a nested stack, this represents its `AWS::CloudFormation::Stack`
 resource. `undefined` for top-level (non-nested) stacks.
 
-| Property                                                                                                                                                                                                    | Pattern | Type             | Deprecated | Definition                                                                                                                                                                                                                                                                                                                                                                                     | Title/Description                                                                                                                                                                                                                                                        |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| + [_cfnProperties](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__cfnProperties )                                             | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | AWS CloudFormation resource properties.<br /><br />This object is returned via cfnProperties                                                                                                                                                                             |
-| - [_crossStackReferenceStrength](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__crossStackReferenceStrength )                 | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                                                                                                                                                                                                                        |
-| + [_crossStackReferenceStrengthOverride](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__crossStackReferenceStrengthOverride ) | No      | enum (of string) | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                                                                                                                                                                                                                        |
-| - [_logicalIdLocked](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__logicalIdLocked )                                         | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | If the logicalId is locked then it can no longer be overridden.<br />This is needed for cases where the logicalId is consumed prior to synthesis<br />(i.e. Stack.exportValue).                                                                                          |
-| - [_logicalIdOverride](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__logicalIdOverride )                                     | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | An explicit logical ID provided by \`overrideLogicalId\`.                                                                                                                                                                                                                |
-| + [cfnOptions](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnOptions )                                                     | No      | object           | No         | In #/definitions/ICfnResourceOptions                                                                                                                                                                                                                                                                                                                                                           | Options for this resource, such as condition, update policy etc.                                                                                                                                                                                                         |
-| + [cfnProperties](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnProperties )                                               | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                                                                                                                                                                                                                        |
-| + [cfnPropertyNames](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnPropertyNames )                                         | No      | object           | No         | Same as [jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i1 ) | -                                                                                                                                                                                                                                                                        |
-| + [cfnResourceType](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnResourceType )                                           | No      | string           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | AWS resource type.                                                                                                                                                                                                                                                       |
-| + [creationStack](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_creationStack )                                               | No      | array of string  | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                                                                                                                                                                                                                        |
-| + [dependsOn](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_dependsOn )                                                       | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | Logical IDs of dependencies.<br /><br />Is filled during prepare().                                                                                                                                                                                                      |
-| + [env](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_env )                                                                   | No      | object           | No         | Same as [env](#sagemakerBlueprint_domainConfig_domainConfigCr_env )                                                                                                                                                                                                                                                                                                                            | Represents the environment a given resource lives in.<br /><br />Used as the return value for the \`IEnvironmentAware.env\` property.                                                                                                                                    |
-| + [logicalId](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_logicalId )                                                       | No      | string           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | The logical ID for this CloudFormation stack element. The logical ID of the element<br />is calculated from the path of the resource node in the construct tree.<br /><br />To override this value, use \`overrideLogicalId(newLogicalId)\`.                             |
-| + [node](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_node )                                                                 | No      | object           | No         | Same as [node](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_node )                                                                                                                                                                                                                                                                        | The tree node.                                                                                                                                                                                                                                                           |
-| + [rawOverrides](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_rawOverrides )                                                 | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | An object to be merged on top of the entire resource definition.                                                                                                                                                                                                         |
-| + [ref](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_ref )                                                                   | No      | string           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | Return a string that will be resolved to a CloudFormation \`{ Ref }\` for this element.<br /><br />If, by any chance, the intrinsic reference of a resource is not a string, you could<br />coerce it to an IResolvable through \`Lazy.any({ produce: resource.ref })\`. |
-| + [stack](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_stack )                                                               | No      | object           | No         | Same as [stack](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack )                                                                                                                                                                                                                                                                      | The stack in which this element is defined. CfnElements must be defined within a stack scope (directly or indirectly).                                                                                                                                                   |
-| + [updatedProperites](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_updatedProperites )                                       | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | Deprecated                                                                                                                                                                                                                                                               |
-| + [updatedProperties](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_updatedProperties )                                       | No      | object           | No         | -                                                                                                                                                                                                                                                                                                                                                                                              | Return properties modified after initiation<br /><br />Resources that expose mutable properties should override this function to<br />collect and return the properties object for this resource.                                                                        |
+| Property                                                                                                                                                                                                    | Pattern | Type             | Deprecated | Definition                                                                                                                | Title/Description                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| + [_cfnProperties](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__cfnProperties )                                             | No      | object           | No         | -                                                                                                                         | AWS CloudFormation resource properties.<br /><br />This object is returned via cfnProperties                                                                                                                                                                             |
+| - [_crossStackReferenceStrength](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__crossStackReferenceStrength )                 | No      | object           | No         | -                                                                                                                         | -                                                                                                                                                                                                                                                                        |
+| + [_crossStackReferenceStrengthOverride](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__crossStackReferenceStrengthOverride ) | No      | enum (of string) | No         | -                                                                                                                         | -                                                                                                                                                                                                                                                                        |
+| - [_logicalIdLocked](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__logicalIdLocked )                                         | No      | object           | No         | -                                                                                                                         | If the logicalId is locked then it can no longer be overridden.<br />This is needed for cases where the logicalId is consumed prior to synthesis<br />(i.e. Stack.exportValue).                                                                                          |
+| - [_logicalIdOverride](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__logicalIdOverride )                                     | No      | object           | No         | -                                                                                                                         | An explicit logical ID provided by \`overrideLogicalId\`.                                                                                                                                                                                                                |
+| + [cfnOptions](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnOptions )                                                     | No      | object           | No         | In #/definitions/ICfnResourceOptions                                                                                      | Options for this resource, such as condition, update policy etc.                                                                                                                                                                                                         |
+| + [cfnProperties](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnProperties )                                               | No      | object           | No         | -                                                                                                                         | -                                                                                                                                                                                                                                                                        |
+| + [cfnPropertyNames](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnPropertyNames )                                         | No      | object           | No         | In #/definitions/Record%3Cstring%2Cstring%3E                                                                              | -                                                                                                                                                                                                                                                                        |
+| + [cfnResourceType](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnResourceType )                                           | No      | string           | No         | -                                                                                                                         | AWS resource type.                                                                                                                                                                                                                                                       |
+| + [creationStack](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_creationStack )                                               | No      | array of string  | No         | -                                                                                                                         | -                                                                                                                                                                                                                                                                        |
+| + [dependsOn](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_dependsOn )                                                       | No      | object           | No         | -                                                                                                                         | Logical IDs of dependencies.<br /><br />Is filled during prepare().                                                                                                                                                                                                      |
+| + [env](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_env )                                                                   | No      | object           | No         | Same as [env](#sagemakerBlueprint_domainConfig_domainConfigCr_env )                                                       | Represents the environment a given resource lives in.<br /><br />Used as the return value for the \`IEnvironmentAware.env\` property.                                                                                                                                    |
+| + [logicalId](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_logicalId )                                                       | No      | string           | No         | -                                                                                                                         | The logical ID for this CloudFormation stack element. The logical ID of the element<br />is calculated from the path of the resource node in the construct tree.<br /><br />To override this value, use \`overrideLogicalId(newLogicalId)\`.                             |
+| + [node](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_node )                                                                 | No      | object           | No         | Same as [node](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_node )   | The tree node.                                                                                                                                                                                                                                                           |
+| + [rawOverrides](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_rawOverrides )                                                 | No      | object           | No         | -                                                                                                                         | An object to be merged on top of the entire resource definition.                                                                                                                                                                                                         |
+| + [ref](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_ref )                                                                   | No      | string           | No         | -                                                                                                                         | Return a string that will be resolved to a CloudFormation \`{ Ref }\` for this element.<br /><br />If, by any chance, the intrinsic reference of a resource is not a string, you could<br />coerce it to an IResolvable through \`Lazy.any({ produce: resource.ref })\`. |
+| + [stack](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_stack )                                                               | No      | object           | No         | Same as [stack](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack ) | The stack in which this element is defined. CfnElements must be defined within a stack scope (directly or indirectly).                                                                                                                                                   |
+| + [updatedProperites](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_updatedProperites )                                       | No      | object           | No         | -                                                                                                                         | Deprecated                                                                                                                                                                                                                                                               |
+| + [updatedProperties](#sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_updatedProperties )                                       | No      | object           | No         | -                                                                                                                         | Return properties modified after initiation<br /><br />Resources that expose mutable properties should override this function to<br />collect and return the properties object for this resource.                                                                        |
 
 ###### <a name="sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource__cfnProperties"></a>10.6.7.8.3.6.1.8.25.1. Property `root > sagemakerBlueprint > domainConfig > domainConfigCr > handlerFunction > _connections > securityGroups > securityGroups items > stack > nestedStackResource > _cfnProperties`
 
@@ -6773,12 +6523,12 @@ Used only for custom CloudFormation resources.
 
 ###### <a name="sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnPropertyNames"></a>10.6.7.8.3.6.1.8.25.8. Property `root > sagemakerBlueprint > domainConfig > domainConfigCr > handlerFunction > _connections > securityGroups > securityGroups items > stack > nestedStackResource > cfnPropertyNames`
 
-|                           |                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Type**                  | `object`                                                                                                                                                                                                                                                                                                                                                                              |
-| **Required**              | Yes                                                                                                                                                                                                                                                                                                                                                                                   |
-| **Additional properties** | Any type allowed                                                                                                                                                                                                                                                                                                                                                                      |
-| **Same definition as**    | [jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i1](#jobs_additionalProperties_profileConfiguration_anyOf_i1_columnStatisticsConfigurations_anyOf_i1_items_anyOf_i1_statistics_anyOf_i1_overrides_anyOf_i1_items_anyOf_i1_parameters_anyOf_i1) |
+|                           |                                           |
+| ------------------------- | ----------------------------------------- |
+| **Type**                  | `object`                                  |
+| **Required**              | Yes                                       |
+| **Additional properties** | Any type allowed                          |
+| **Defined in**            | #/definitions/Record%3Cstring%2Cstring%3E |
 
 ###### <a name="sagemakerBlueprint_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_stack_nestedStackResource_cfnResourceType"></a>10.6.7.8.3.6.1.8.25.9. Property `root > sagemakerBlueprint > domainConfig > domainConfigCr > handlerFunction > _connections > securityGroups > securityGroups items > stack > nestedStackResource > cfnResourceType`
 
