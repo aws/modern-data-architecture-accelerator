@@ -1,8 +1,15 @@
 #!/bin/bash
 # Script to delete all packages of a specific version from CodeArtifact
 # Usage: ./delete_codeartifact_version.sh <version> <repo> <domain> <account> <region> <namespace> [--dryrun]
+#
+# The packages come from the tarballs in target/package-build, the same set publish_npm.sh
+# publishes, so every package the pipeline publishes is also the one it deletes. Build the
+# tarballs first (scripts/build/package_repo.sh) when running this outside CI.
 
 set -euo pipefail
+
+PROJECT_DIR="${CI_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+TARBALL_DIR="$PROJECT_DIR/target/package-build"
 
 # Global variables
 VERSION=""
@@ -65,21 +72,28 @@ show_configuration() {
     echo ""
 }
 
-# Get list of local packages from monorepo
-get_local_packages() {
-    local project_dir="${CI_PROJECT_DIR:-$(dirname "$0")/..}"
-    
-    {
-        # Find all package.json files in packages/ directory
-        find "$project_dir/packages" -name "package.json" -not -path "*/node_modules/*" -exec jq -r '.name' {} \;
-        
-        # Also check for schemas package at root level
-        if [ -f "$project_dir/schemas/package.json" ]; then
-            jq -r '.name' "$project_dir/schemas/package.json"
+# List the packages in the namespace that have a tarball in target/package-build
+get_published_packages() {
+    local tarballs tgz name
+
+    shopt -s nullglob
+    tarballs=("$TARBALL_DIR"/*.tgz)
+    shopt -u nullglob
+
+    if [ ${#tarballs[@]} -eq 0 ]; then
+        echo "ERROR: No package tarballs found in $TARBALL_DIR" >&2
+        return 1
+    fi
+
+    for tgz in "${tarballs[@]}"; do
+        if ! name=$(tar -xzOf "$tgz" package/package.json | jq -r '.name'); then
+            echo "ERROR: Could not read the package name from $tgz" >&2
+            return 1
         fi
-    } | grep "^${NPM_NAMESPACE}/" | \
-        sed "s|^${NPM_NAMESPACE}/||" | \
-        sort -u
+        case "$name" in
+            "$NPM_NAMESPACE"/*) echo "${name#"$NPM_NAMESPACE"/}" ;;
+        esac
+    done | sort -u
 }
 
 # Delete a package version from CodeArtifact
@@ -122,7 +136,8 @@ delete_package_version() {
     
     # Delete it
     echo "  🗑️  Deleting version..."
-    if aws codeartifact delete-package-versions \
+    local delete_output
+    if ! delete_output=$(aws codeartifact delete-package-versions \
         --domain "$CODEARTIFACT_DOMAIN" \
         --domain-owner "$CODEARTIFACT_ACCOUNT" \
         --repository "$CODEARTIFACT_REPO" \
@@ -131,35 +146,45 @@ delete_package_version() {
         --package "$package_name" \
         --versions "$VERSION" \
         --region "$CODEARTIFACT_REGION" \
-        >/dev/null 2>&1; then
-        
-        echo "  ✅ Deleted successfully"
-        deleted_count=$((deleted_count + 1))
-        return 0
-    else
-        echo "  ❌ Failed to delete"
+        --output json \
+        2>&1); then
+
+        echo "  ❌ Failed to delete: $delete_output"
         failed_count=$((failed_count + 1))
         return 1
     fi
+
+    # The call succeeds even when a version is not deleted; those are listed in failedVersions.
+    if ! jq -e '(.failedVersions // {}) | length == 0' <<< "$delete_output" >/dev/null 2>&1; then
+        echo "  ❌ Failed to delete: $delete_output"
+        failed_count=$((failed_count + 1))
+        return 1
+    fi
+
+    echo "  ✅ Deleted successfully"
+    deleted_count=$((deleted_count + 1))
+    return 0
 }
 
 # Process all packages
 process_packages() {
     local expected_packages
-    expected_packages=$(get_local_packages)
-    
+    expected_packages=$(get_published_packages)
+
     if [ -z "$expected_packages" ]; then
-        echo "ERROR: No ${NPM_NAMESPACE} packages found in repository"
+        echo "ERROR: No ${NPM_NAMESPACE} package tarballs found in $TARBALL_DIR" >&2
         exit 1
     fi
-    
+
     echo "Found packages to process:"
     echo "$expected_packages" | sed 's/^/  - /'
     echo ""
-    
+
     while IFS= read -r pkg; do
         if [ -n "$pkg" ] && [ "$pkg" != "None" ]; then
-            delete_package_version "$pkg"
+            # Keep going after a failure so every package is attempted and reported;
+            # failed_count makes show_summary exit 1.
+            delete_package_version "$pkg" || true
         fi
     done <<< "$expected_packages"
 }
