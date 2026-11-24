@@ -2,6 +2,12 @@
 
 ## [NEXT_RELEASE_VERSION] - NEXT_RELEASE_DATE
 
+### New Features
+
+#### DataOps Project and SageMaker Project Modules
+
+- Each project's user role is now published to SSM, so other modules can reference it with `arn: ssm:...` and keep the same config when the project is recreated. This includes the DataOps Project module's `sagemaker` path. `Upgrade impact:` delete any parameter already at the new paths before upgrading. See [Deployed Resources](packages/apps/governance/sagemaker-project-app/README.md#deployed-resources).
+
 ### Bug Fixes
 
 - Fixed the DataOps DataBrew module rejecting profile job statistic override `parameters` with a config shape error; the parameters now pass through to the job's profile configuration.

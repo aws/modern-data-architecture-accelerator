@@ -312,6 +312,66 @@
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete"
     },
+    "sagemakerprojectprojectmyprojectprojectmyprojectuserrolearnssm87F98FB2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-minimal/project/my-project/user-role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojectmyprojectenvdeploymentmonitor3CC028FF",
+            "userRoleArn"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojectmyprojectprojectmyprojectuserrolenamessmB8F6C30C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-minimal/project/my-project/user-role-name",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Fn::GetAtt": [
+                            "sagemakerprojectprojectmyprojectenvdeploymentmonitor3CC028FF",
+                            "userRoleArn"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
     "customDomainConfighandlerrole74F440EA": {
       "Type": "AWS::IAM::Role",
       "Properties": {
@@ -2189,6 +2249,48 @@
       "Value": "test-org-test-env-test-domain-test-sagemaker-project-m--3e587f1d",
       "Export": {
         "Name": "test-org:test-domain:test-sagemaker-project-minimal:project:myproject:my-project"
+      }
+    },
+    "sagemakerprojectprojectmyprojectprojectmyprojectuserrolearnoutD6FF4F87": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojectmyprojectenvdeploymentmonitor3CC028FF",
+          "userRoleArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-minimal:project:myproject:user-role-arn"
+      }
+    },
+    "sagemakerprojectprojectmyprojectprojectmyprojectuserrolenameoutE8D35ADC": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Fn::GetAtt": [
+                          "sagemakerprojectprojectmyprojectenvdeploymentmonitor3CC028FF",
+                          "userRoleArn"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-minimal:project:myproject:user-role-name"
       }
     },
     "customDomainConfighandlerfunctionlambdaDomainConfighandlernameout4B81B055": {

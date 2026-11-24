@@ -205,6 +205,66 @@
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete"
     },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolearnssm17317E3E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-dataops-project-sagemaker/project/dataops/user-role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-dataops-project-sagemaker",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+            "userRoleArn"
+          ]
+        }
+      }
+    },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolenamessm3196D91C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-dataops-project-sagemaker/project/dataops/user-role-name",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-dataops-project-sagemaker",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Fn::GetAtt": [
+                            "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+                            "userRoleArn"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
     "constructsagemakerprojectdataopstests3sources3connection44D0832F": {
       "Type": "AWS::DataZone::Connection",
       "Properties": {
@@ -4733,6 +4793,48 @@
       "Value": "test-org-test-env-test-domain-test-dataops-project-sage-51f80224",
       "Export": {
         "Name": "test-org:test-domain:test-dataops-project-sagemaker:project:dataops:dataops"
+      }
+    },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolearnout3B025338": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+          "userRoleArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-dataops-project-sagemaker:project:dataops:user-role-arn"
+      }
+    },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolenameout0C5397C7": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Fn::GetAtt": [
+                          "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+                          "userRoleArn"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-dataops-project-sagemaker:project:dataops:user-role-name"
       }
     },
     "constructathenaworkgroupworkgroupnameout1BA3E2CE": {

@@ -344,6 +344,72 @@
         "aws:cdk:path": "test-org-dev-team2-data-proj1/sagemaker-project/project-team2/env-deployment-monitor/Default"
       }
     },
+    "sagemakerprojectprojectteam2projectteam2userrolearnssmC4B4A6BF": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/team2-data/proj1/project/team2/user-role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "team2-data",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "proj1",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojectteam2envdeploymentmonitor8135EFD2",
+            "userRoleArn"
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-team2-data-proj1/sagemaker-project/project-team2/project-team2-user-role-arn/ssm/Resource"
+      }
+    },
+    "sagemakerprojectprojectteam2projectteam2userrolenamessm070329AB": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/team2-data/proj1/project/team2/user-role-name",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "team2-data",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "proj1",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Fn::GetAtt": [
+                            "sagemakerprojectprojectteam2envdeploymentmonitor8135EFD2",
+                            "userRoleArn"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-team2-data-proj1/sagemaker-project/project-team2/project-team2-user-role-name/ssm/Resource"
+      }
+    },
     "sagemakerprojectprojectteam2formTeam2CustomerFormformtypeEABA97B2": {
       "Type": "Custom::DataZoneFormType",
       "Properties": {
@@ -3512,6 +3578,48 @@
       "Value": "test-org-dev-team2-data-proj1-team2",
       "Export": {
         "Name": "test-org:team2-data:proj1:project:team2:team2"
+      }
+    },
+    "sagemakerprojectprojectteam2projectteam2userrolearnout6A4D7CB3": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojectteam2envdeploymentmonitor8135EFD2",
+          "userRoleArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:team2-data:proj1:project:team2:user-role-arn"
+      }
+    },
+    "sagemakerprojectprojectteam2projectteam2userrolenameoutB5990592": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Fn::GetAtt": [
+                          "sagemakerprojectprojectteam2envdeploymentmonitor8135EFD2",
+                          "userRoleArn"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:team2-data:proj1:project:team2:user-role-name"
       }
     },
     "customDomainConfighandlerfunctionlambdaDomainConfighandlernameout4B81B055": {

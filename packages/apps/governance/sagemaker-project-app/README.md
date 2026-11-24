@@ -24,6 +24,16 @@ This module deploys and integrates the following resources:
 
 **Environment ID Resolution** - For each `environmentConfigs` entry, a Lambda-backed custom resource (`Custom::EnvironmentIdResolver`) resolves the environment's live ID and publishes it to an SSM parameter at `<ssmPath>/project/<key>-env-<configKey>/environment-id` on every deploy, for use with the optional `environmentId` property. Setting `environmentId` is required to rename a project (or make any other change) once its environments are already `ACTIVE` - DataZone rejects such updates addressed by configuration name. See [RENAMING_PROJECTS.md](../../../constructs/L2/datazone-constructs/RENAMING_PROJECTS.md) for details.
 
+**Project User Role** - For each project, the IAM role that DataZone creates for the project's Tooling environment (`datazone_usr_role_<projectId>_<environmentId>`) is published to SSM at `<ssmPath>/project/<key>/user-role-arn` and `<ssmPath>/project/<key>/user-role-name`, with matching stack outputs. `<key>` is the project's key under `projects`, with any character outside `[a-zA-Z0-9_.-]` replaced by `-`. Other modules can reference the role by the parameter instead of hard-coding a name that changes whenever the project is recreated:
+
+```yaml
+# For example, in a dataops-project config
+projectExecutionRoles:
+  - arn: ssm:/<org>/<domain>/<module>/project/<key>/user-role-arn
+```
+
+After a project is recreated, redeploy this module and then the consumer to pick up the new role; the consumer config stays the same. The parameters are standard-tier and can only be read in the account that deploys this module: Parameter Store shares only advanced-tier parameters across accounts. If a parameter already exists at either path, for example one written by a customization, delete it before upgrading; otherwise the stack update fails because CloudFormation can't create a parameter that already exists.
+
 ![datazone](../../../constructs/L3/governance/sagemaker-project-l3-construct/docs/SageMaker-Project.png)
 
 ---

@@ -388,6 +388,72 @@
         "aws:cdk:path": "test-org-dev-ent-data-proj1/construct/sagemaker/project-dataops/env-deployment-monitor/Default"
       }
     },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolearnssm17317E3E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/ent-data/proj1/project/dataops/user-role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-project",
+          "mdaa_domain": "ent-data",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "proj1",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+            "userRoleArn"
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-ent-data-proj1/construct/sagemaker/project-dataops/project-dataops-user-role-arn/ssm/Resource"
+      }
+    },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolenamessm3196D91C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/ent-data/proj1/project/dataops/user-role-name",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-project",
+          "mdaa_domain": "ent-data",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "proj1",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Fn::GetAtt": [
+                            "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+                            "userRoleArn"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-ent-data-proj1/construct/sagemaker/project-dataops/project-dataops-user-role-name/ssm/Resource"
+      }
+    },
     "constructathenaworkgroupE449636D": {
       "Type": "AWS::Athena::WorkGroup",
       "Properties": {
@@ -5910,6 +5976,48 @@
       "Value": "test-org-dev-ent-data-proj1-dataops",
       "Export": {
         "Name": "test-org:ent-data:proj1:project:dataops:dataops"
+      }
+    },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolearnout3B025338": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+          "userRoleArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:ent-data:proj1:project:dataops:user-role-arn"
+      }
+    },
+    "constructsagemakerprojectdataopsprojectdataopsuserrolenameout0C5397C7": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Fn::GetAtt": [
+                          "constructsagemakerprojectdataopsenvdeploymentmonitor3D944211",
+                          "userRoleArn"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:ent-data:proj1:project:dataops:user-role-name"
       }
     },
     "constructathenaworkgroupworkgroupnameout1BA3E2CE": {

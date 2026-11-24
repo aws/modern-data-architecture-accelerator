@@ -6,7 +6,7 @@
 import { MdaaConstructProps, MdaaParamAndOutput } from '@aws-mdaa/construct'; //NOSONAR
 import { MdaaResourceType } from '@aws-mdaa/naming';
 import { MdaaCustomResource, MdaaCustomResourceProps } from '@aws-mdaa/custom-constructs';
-import { Duration, Token } from 'aws-cdk-lib';
+import { Duration, Fn, Token } from 'aws-cdk-lib';
 import { CfnProject, CfnProjectMembership, CfnProjectMembershipProps, CfnProjectProps } from 'aws-cdk-lib/aws-datazone';
 import { IManagedPolicy, IRole, ManagedPolicy, Role } from 'aws-cdk-lib/aws-iam';
 import { Code, Runtime } from 'aws-cdk-lib/aws-lambda';
@@ -122,6 +122,15 @@ export class MdaaDatazoneProject extends Construct {
    */
   private static sanitizeForSsmPath(value: string): string {
     return value.replace(MdaaDatazoneProject.SSM_PATH_UNSAFE_CHARS, '-');
+  }
+  /**
+   * The SSM-safe key this project's published parameters are grouped under
+   * (`<ssmPath>/project/<key>/...`). `name` is the SSM-safe identifier by convention;
+   * nameOverride/generatedProjectName may contain spaces or mixed case, which are invalid
+   * in an SSM parameter name.
+   */
+  protected get ssmProjectKey(): string {
+    return MdaaDatazoneProject.sanitizeForSsmPath(this.props.name ?? this.generatedProjectName);
   }
   /**
    * Returns the verbatim DataZone project name for a `nameOverride`, after checking it
@@ -358,17 +367,14 @@ export class MdaaDatazoneProject extends Construct {
     const resolver = new MdaaCustomResource(this, `env-id-resolver-${envConfigName}`, crProps);
     resolver.node.addDependency(this.project);
 
-    // `name` is the SSM-safe identifier by convention; nameOverride/generatedProjectName
-    // may contain spaces or mixed case, which are invalid in an SSM parameter name.
-    // envConfigName is an arbitrary user-chosen map key with no such convention, so it
-    // needs the same sanitization.
-    const projectKey = MdaaDatazoneProject.sanitizeForSsmPath(this.props.name ?? this.generatedProjectName);
+    // envConfigName is an arbitrary user-chosen map key, so it needs the same
+    // sanitization as the project key.
     new MdaaParamAndOutput(
       this,
       {
         ...this.props,
         resourceType: 'project',
-        resourceId: `${projectKey}-env-${MdaaDatazoneProject.sanitizeForSsmPath(envConfigName)}`,
+        resourceId: `${this.ssmProjectKey}-env-${MdaaDatazoneProject.sanitizeForSsmPath(envConfigName)}`,
         name: 'environment-id',
         value: resolver.getAttString('environmentId'),
       },
@@ -410,6 +416,42 @@ export class MdaaSageMakerProject extends MdaaDatazoneProject {
     this.toolingEnvId = envDeploymentMonitor.getAttString('environmentId');
     this.glueConnectionId = envDeploymentMonitor.getAttString('connectionId');
     this.envUserArn = envDeploymentMonitor.getAttString('userRoleArn');
+    this.publishUserRole();
+  }
+
+  /**
+   * Publishes the Tooling environment's user role (`datazone_usr_role_<projectId>_<envId>`,
+   * created by DataZone) to SSM, so other modules can reference it by a stable
+   * `ssm:<ssmPath>/project/<key>/user-role-arn` instead of a name that changes whenever
+   * the project is recreated.
+   *
+   * The name is derived from the ARN in the template. That is safe because the role has
+   * no IAM path: the monitor attaches the KMS policy to it in the same invocation that
+   * returns this ARN, and the domain custom-resource role can only do that for
+   * `role/datazone_usr_role_*`, which matches only path-less roles.
+   */
+  private publishUserRole(): void {
+    // arn:<partition>:iam::<account>:role/<name> -> <name>. envUserArn is always a deploy-time
+    // token, so this is the expression Arn.split(SLASH_RESOURCE_NAME) would emit, written out
+    // so its type is a plain string rather than an optional resourceName.
+    const userRoleName = Fn.select(1, Fn.split('/', Fn.select(5, Fn.split(':', this.envUserArn))));
+    const roleParams: [string, string][] = [
+      ['user-role-arn', this.envUserArn],
+      ['user-role-name', userRoleName],
+    ];
+    roleParams.forEach(([name, value]) => {
+      new MdaaParamAndOutput(
+        this,
+        {
+          ...this.props,
+          resourceType: 'project',
+          resourceId: this.ssmProjectKey,
+          name: name,
+          value: value,
+        },
+        this.node.scope,
+      );
+    });
   }
 
   private createCrRoleProjectMembership(): CfnProjectMembership {

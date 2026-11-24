@@ -576,4 +576,101 @@ describe('MdaaSageMakerProject', () => {
 
     expect(construct.glueConnectionId).toBeDefined();
   });
+
+  describe('user role publication', () => {
+    const monitorLogicalId = (template: Template): string => {
+      const monitors = template.findResources('Custom::EnvDeploymentMonitor');
+      const ids = Object.keys(monitors);
+      expect(ids).toHaveLength(1);
+      return ids[0];
+    };
+
+    it('publishes the user role ARN from the environment deployment monitor', () => {
+      const construct = new MdaaSageMakerProject(testApp.testStack, 'test-sm-project', {
+        naming: testApp.naming,
+        name: 'admin',
+        domainConfig: testDomainConfig,
+      });
+
+      const template = Template.fromStack(testApp.testStack);
+      const userRoleArn = { 'Fn::GetAtt': [monitorLogicalId(template), 'userRoleArn'] };
+      template.hasResourceProperties('AWS::SSM::Parameter', {
+        Name: testApp.naming.ssmPath('project/admin/user-role-arn'),
+        Value: userRoleArn,
+      });
+      template.hasOutput('*', {
+        Value: userRoleArn,
+        Export: { Name: testApp.naming.exportName('project:admin:user-role-arn') },
+      });
+      expect(construct.envUserArn).toBeDefined();
+    });
+
+    it('publishes the user role name derived from the published ARN', () => {
+      new MdaaSageMakerProject(testApp.testStack, 'test-sm-project', {
+        naming: testApp.naming,
+        name: 'admin',
+        domainConfig: testDomainConfig,
+      });
+
+      const template = Template.fromStack(testApp.testStack);
+      // role/<name> -> <name>: the resource segment of the ARN, split on '/'.
+      const userRoleName = {
+        'Fn::Select': [
+          1,
+          {
+            'Fn::Split': [
+              '/',
+              {
+                'Fn::Select': [
+                  5,
+                  { 'Fn::Split': [':', { 'Fn::GetAtt': [monitorLogicalId(template), 'userRoleArn'] }] },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      template.hasResourceProperties('AWS::SSM::Parameter', {
+        Name: testApp.naming.ssmPath('project/admin/user-role-name'),
+        Value: userRoleName,
+      });
+      template.hasOutput('*', {
+        Value: userRoleName,
+        Export: { Name: testApp.naming.exportName('project:admin:user-role-name') },
+      });
+    });
+
+    it('uses the same sanitized project key as the environment-id parameter', () => {
+      new MdaaSageMakerProject(testApp.testStack, 'test-sm-project', {
+        naming: testApp.naming,
+        domainConfig: testDomainConfig,
+        nameOverride: 'Customer 360 Analytics',
+        environmentConfigurations: {
+          Tooling: { parameters: { glueDbName: 'my_db' } },
+        },
+      });
+
+      const template = Template.fromStack(testApp.testStack);
+      ['-env-tooling/environment-id', '/user-role-arn', '/user-role-name'].forEach(suffix => {
+        template.hasResourceProperties('AWS::SSM::Parameter', {
+          Name: Match.stringLikeRegexp(`project/customer-360-analytics${suffix}$`),
+        });
+      });
+    });
+
+    it('is not published by a project without an environment deployment monitor', () => {
+      new MdaaDatazoneProject(testApp.testStack, 'test-project', {
+        naming: testApp.naming,
+        name: 'admin',
+        domainConfig: testDomainConfig,
+      });
+
+      const template = Template.fromStack(testApp.testStack);
+      expect(
+        Object.values(template.findResources('AWS::SSM::Parameter')).filter(param =>
+          String(param.Properties.Name).includes('user-role'),
+        ),
+      ).toHaveLength(0);
+    });
+  });
 });

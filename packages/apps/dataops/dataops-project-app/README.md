@@ -32,6 +32,8 @@ This module deploys and integrates the following resources:
 
 **Environment ID Resolution** - For each `sagemaker.project.environmentConfigs` entry (SageMaker path), a Lambda-backed custom resource (`Custom::EnvironmentIdResolver`) resolves the environment's live ID and publishes it to an SSM parameter at `<ssmPath>/project/dataops-env-<configKey>/environment-id` on every deploy, for use with the optional `environmentId` property. Setting `environmentId` is required to rename a project (or make any other change) once its environments are already `ACTIVE` - DataZone rejects such updates addressed by configuration name. See [RENAMING_PROJECTS.md](../../../constructs/L2/datazone-constructs/RENAMING_PROJECTS.md) for details.
 
+**Project User Role** (SageMaker path) - The IAM role that DataZone creates for the project's Tooling environment is published to SSM at `<ssmPath>/project/dataops/user-role-arn` and `<ssmPath>/project/dataops/user-role-name`, with matching stack outputs, so other modules can reference it with `arn: ssm:<ssmPath>/project/dataops/user-role-arn` instead of a name that changes whenever the project is recreated. See the SageMaker Project module's [Deployed Resources](../../governance/sagemaker-project-app/README.md#deployed-resources).
+
 **SNS Failure Notification Topic** - SNS topic for publishing DataOps pipeline failure events, with optional email subscriptions.
 
 ![dataops-project](../../../constructs/L3/dataops/dataops-project-l3-construct/docs/dataops-project.png)
