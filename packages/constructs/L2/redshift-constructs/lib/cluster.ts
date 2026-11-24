@@ -11,19 +11,28 @@ import {
   ClusterProps,
   ClusterSubnetGroup,
   ClusterType,
-  LoggingProperties,
+  ClusterLogging,
   NodeType,
 } from '@aws-cdk/aws-redshift-alpha';
 import { ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { ISecurityGroup, IVpc, SecurityGroup, SubnetSelection } from 'aws-cdk-lib/aws-ec2';
 import { IRole, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { CfnCluster } from 'aws-cdk-lib/aws-redshift';
+import { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { MdaaRedshiftClusterParameterGroup } from './parameter-group';
 import { ISecret, Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { MultiAzValidationError, sanitizeClusterName } from './utils';
 import { MdaaCustomResource, MdaaCustomResourceProps } from '@aws-mdaa/custom-constructs';
 import { Code, Runtime } from 'aws-cdk-lib/aws-lambda';
+
+/** S3 audit logging settings for the Redshift cluster */
+export interface LoggingProperties {
+  /** S3 bucket where the cluster audit log files are stored */
+  readonly loggingBucket: IBucket;
+  /** Prefix applied to the audit log file names */
+  readonly loggingKeyPrefix?: string;
+}
 
 export interface MdaaRedshiftClusterProps extends MdaaConstructProps {
   /** VPC security group for controlling network access to the Redshift cluster */
@@ -100,6 +109,12 @@ export class MdaaRedshiftCluster extends Cluster {
       removalPolicy: RemovalPolicy.RETAIN,
       securityGroups: [props.securityGroup, ...(props.securityGroups || [])],
       loggingKeyPrefix: 'logging/',
+      logging: props.loggingProperties
+        ? ClusterLogging.s3({
+            bucket: props.loggingProperties.loggingBucket,
+            keyPrefix: props.loggingProperties.loggingKeyPrefix,
+          })
+        : undefined,
       masterUser: {
         /** The master/admin username to be configured on the cluster */
         masterUsername: props.masterUsername,

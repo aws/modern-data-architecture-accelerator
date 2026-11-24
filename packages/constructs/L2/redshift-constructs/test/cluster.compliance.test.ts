@@ -268,3 +268,60 @@ describe('MDAA Construct Compliance Tests 2', () => {
     });
   });
 });
+
+describe('MDAA Construct Logging Tests', () => {
+  type LoggingFor = (testApp: MdaaTestApp) => NonNullable<MdaaRedshiftClusterProps['loggingProperties']>;
+
+  function clusterTemplate(loggingProperties?: LoggingFor): Template {
+    const testApp = new MdaaTestApp();
+    const testVpc = Vpc.fromVpcAttributes(testApp.testStack, 'test-vpc', {
+      vpcId: 'test-vpc-id',
+      availabilityZones: ['test-az'],
+      privateSubnetIds: ['test-subnet-id'],
+    });
+    new MdaaRedshiftCluster(testApp.testStack, 'test-construct', {
+      naming: testApp.naming,
+      clusterName: 'test-cluster',
+      masterUsername: 'admin',
+      encryptionKey: MdaaKmsKey.fromKeyArn(
+        testApp.testStack,
+        'test-key',
+        'arn:test-partition:kms:test-region:test-account:key/test-key',
+      ),
+      port: 5440,
+      vpc: testVpc,
+      preferredMaintenanceWindow: 'Sun:23:45-Mon:00:15',
+      subnetGroup: new ClusterSubnetGroup(testApp.testStack, 'test-subnet-group', {
+        vpc: testVpc,
+        description: 'test-vpc-description',
+        vpcSubnets: {
+          subnets: [Subnet.fromSubnetId(testApp.testStack, 'test-subnet-id', 'test-subnet-id')],
+        },
+      }),
+      securityGroup: new SecurityGroup(testApp.testStack, 'test-security-group', { vpc: testVpc }),
+      parameterGroup: new MdaaRedshiftClusterParameterGroup(testApp.testStack, 'test-param-group', {
+        naming: testApp.naming,
+        parameters: {},
+      }),
+      loggingProperties: loggingProperties?.(testApp),
+    });
+    return Template.fromStack(testApp.testStack);
+  }
+
+  test('No LoggingProperties without loggingProperties', () => {
+    clusterTemplate().hasResourceProperties('AWS::Redshift::Cluster', {
+      LoggingProperties: Match.absent(),
+    });
+  });
+
+  test('LoggingProperties without a key prefix', () => {
+    clusterTemplate(testApp => ({
+      loggingBucket: Bucket.fromBucketName(testApp.testStack, 'test-logging-bucket', 'test-logging-bucket'),
+    })).hasResourceProperties('AWS::Redshift::Cluster', {
+      LoggingProperties: {
+        BucketName: 'test-logging-bucket',
+        S3KeyPrefix: Match.absent(),
+      },
+    });
+  });
+});

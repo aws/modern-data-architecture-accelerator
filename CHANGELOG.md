@@ -14,6 +14,10 @@
 
 - Fixed `AlreadyExists` failure when re-associating an AWS account to a SMUS/DataZone domain (`@aws-mdaa/datazone`, `@aws-mdaa/sagemaker`). DataZone has no DeleteUserProfile API, so a disassociated account's `AWS::DataZone::UserProfile` outlives the stack and is left in a status family (`NOT_ASSIGNED`/`DEACTIVATED`) the native resource's always-`ACTIVATED` request cannot adopt. A new `Custom::UserProfileAdoption` resource now runs before each associated-account CDK user and custom-resource role `AWS::DataZone::UserProfile`, resolving the existing profile's status family and overriding the native resource's requested status accordingly. Existing `AWS::DataZone::UserProfile` resources and logical ids are unchanged, so upgrading existing stacks does not replace or deactivate profiles.
 
+### General Changes
+
+- Updated `@aws-cdk/aws-redshift-alpha` to 2.274.0-alpha.0 to address CVE-2026-115418, along with `aws-cdk-lib` 2.274.0 and the `aws-cdk` CLI 2.1145.0; a globally installed `aws-cdk` CLI must be 2.1145.0 or later. `Upgrade impact:` redeploying updates Data Warehouse audit logging and the default Step Functions roles of the SageMaker Ground Truth and SageMaker Model Monitoring modules in place; no resources are replaced.
+
 ## [1.10.1] - 2026-11-19
 
 ### New Features

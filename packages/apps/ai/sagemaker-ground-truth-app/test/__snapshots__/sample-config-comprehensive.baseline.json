@@ -5091,6 +5091,14 @@
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:states:test-region:test-account:stateMachine:*"
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                }
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "states.amazonaws.com"
@@ -11717,6 +11725,14 @@
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:states:test-region:test-account:stateMachine:*"
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                }
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "states.amazonaws.com"

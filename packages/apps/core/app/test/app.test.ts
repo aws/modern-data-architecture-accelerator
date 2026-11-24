@@ -7,6 +7,8 @@ import { MdaaAppProps, MdaaCdkApp } from '../lib/app';
 import { MdaaL3ConstructProps } from '@aws-mdaa/l3-construct';
 import { MdaaAppConfigParserProps, MdaaSageMakerCustomBluePrintConfig } from '../lib/app_config';
 import { Aspects, Stack } from 'aws-cdk-lib';
+import { AttributeType, Table } from 'aws-cdk-lib/aws-dynamodb';
+import { ProductStack } from 'aws-cdk-lib/aws-servicecatalog';
 import { InlinePolicyNamingAspect } from '@aws-mdaa/construct'; //NOSONAR
 
 class TestApp extends MdaaCdkApp {
@@ -401,5 +403,51 @@ describe('MdaaCdkApp', () => {
       const stack = app.generateStack();
       expect(stack).toBeDefined();
     });
+  });
+});
+
+class TableBlueprintApp extends TestApp {
+  protected subGenerateResources(stack: Stack, l3Props: MdaaL3ConstructProps, _parserProps: MdaaAppConfigParserProps) {
+    new Table(stack, 'table', {
+      tableName: l3Props.naming.resourceName('table'),
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+    });
+  }
+}
+
+describe('SageMaker Blueprint synthesis', () => {
+  const deployAccount = process.env.CDK_DEPLOY_ACCOUNT;
+
+  beforeEach(() => {
+    process.env.CDK_DEPLOY_ACCOUNT = '111111111111';
+  });
+
+  afterEach(() => {
+    if (deployAccount === undefined) {
+      delete process.env.CDK_DEPLOY_ACCOUNT;
+    } else {
+      process.env.CDK_DEPLOY_ACCOUNT = deployAccount;
+    }
+  });
+
+  // aws-cdk-lib 2.274.0 has the parent stack resolve a ProductStack's construct metadata. A
+  // table named from the blueprint's parameters then failed synth with CannotUseCrossEnvironment.
+  test('synthesizes a blueprint whose resources are named from its parameters', () => {
+    const app = new TableBlueprintApp({
+      context: { org: 'test-org', env: 'dev', domain: 'test-domain', module_name: 'test-module' },
+      appConfigRaw: {
+        sagemakerBlueprint: {
+          domainBucketName: 'test-domain-bucket',
+          domainConfigSSMParam: '/test/domain/config',
+          description: 'Test Blueprint',
+          provisioningRole: { arn: 'arn:aws:iam::111111111111:role/test-provisioning-role' },
+        },
+      },
+    });
+    app.generateStack();
+
+    expect(() => app.synth()).not.toThrow();
+    const blueprint = app.node.findAll().find((c): c is ProductStack => c instanceof ProductStack);
+    expect(blueprint?._isTopLevelStack).toBe(true);
   });
 });

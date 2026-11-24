@@ -29,20 +29,6 @@
         "Value": "(SO0320-datawarehouse) Modern Data Architecture Accelerator. Version VERSION"
       }
     },
-    "RoleResDataAdmin0": {
-      "Type": "AWS::CloudFormation::CustomResource",
-      "Properties": {
-        "ServiceToken": {
-          "Ref": "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter"
-        },
-        "roleRef": {
-          "refId": "DataAdmin-0",
-          "arn": "arn:test-partition:iam::test-account:role/Admin"
-        }
-      },
-      "UpdateReplacePolicy": "Delete",
-      "DeletionPolicy": "Delete"
-    },
     "warehousekey618891EF": {
       "Type": "AWS::KMS::Key",
       "Properties": {
@@ -251,6 +237,20 @@
           "Ref": "warehousekey618891EF"
         }
       }
+    },
+    "RoleResDataAdmin0": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "roleRef": {
+          "refId": "DataAdmin-0",
+          "arn": "arn:test-partition:iam::test-account:role/Admin"
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
     },
     "warehousebucketCCD22B80": {
       "Type": "AWS::S3::Bucket",
@@ -849,6 +849,11 @@
                 "s3:GetBucketAcl",
                 "s3:PutObject"
               ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                }
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "redshift.amazonaws.com"
@@ -1247,6 +1252,7 @@
           "BucketName": {
             "Ref": "testorgtestenvtestdomaintestdatawarehouseminim5d0bd54993180EEF"
           },
+          "LogDestinationType": "s3",
           "S3KeyPrefix": "logging/"
         },
         "MasterUserPassword": {
@@ -1309,6 +1315,9 @@
           }
         ]
       },
+      "DependsOn": [
+        "testorgtestenvtestdomaintestdatawarehouseminim5d0bd549Policy5A5ED658"
+      ],
       "UpdateReplacePolicy": "Retain",
       "DeletionPolicy": "Retain",
       "Metadata": {
@@ -1735,7 +1744,7 @@
       },
       "aws-us-gov": {
         "applicationId": "arn:aws-us-gov:serverlessrepo:us-gov-west-1:023102451235:applications/SecretsManagerRedshiftRotationSingleUser",
-        "semanticVersion": "1.1.398"
+        "semanticVersion": "1.1.383"
       }
     }
   },

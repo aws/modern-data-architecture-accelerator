@@ -58,6 +58,20 @@ abstract class MdaaBaseProductBlueprintStack extends ProductStack {
   protected constructor(scope: Construct, id: string, props: MdaaBaseProductStackProps) {
     super(scope, id, props);
   }
+
+  /**
+   * From aws-cdk-lib 2.274.0 a ProductStack is not a top-level stack, so the
+   * parent stack collects this stack's construct metadata and resolves it in
+   * the parent's environment. A blueprint is environment-agnostic and names its
+   * resources from deploy-time parameters, so resolving, for example, a DynamoDB
+   * table's `aws:cdk:hasPhysicalName` there fails with CannotUseCrossEnvironment.
+   * Keep the behaviour of earlier releases: the parent does not collect it.
+   *
+   * @internal
+   */
+  public get _isTopLevelStack(): boolean {
+    return true;
+  }
 }
 
 export interface MdaaProductStackProps extends MdaaStackProps {

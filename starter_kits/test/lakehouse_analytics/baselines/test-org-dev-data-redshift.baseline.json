@@ -882,6 +882,11 @@
                 "s3:GetBucketAcl",
                 "s3:PutObject"
               ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "111111111111"
+                }
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "redshift.amazonaws.com"
@@ -1349,6 +1354,7 @@
           "BucketName": {
             "Ref": "testorgdevdataredshiftloggingA172C116"
           },
+          "LogDestinationType": "s3",
           "S3KeyPrefix": "logging/"
         },
         "MasterUserPassword": {
@@ -1420,6 +1426,9 @@
           }
         ]
       },
+      "DependsOn": [
+        "testorgdevdataredshiftloggingPolicy521ECC90"
+      ],
       "UpdateReplacePolicy": "Retain",
       "DeletionPolicy": "Retain",
       "Metadata": {

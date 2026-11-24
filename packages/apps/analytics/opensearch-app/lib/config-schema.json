@@ -2866,6 +2866,10 @@
                     "description": "Whether cross region references are enabled for this stack",
                     "type": "boolean"
                 },
+                "_isTopLevelStack": {
+                    "description": "Returns `true` if this stack is a top-level stack (i.e., not a nested stack).\n\nFor better or worse, `Stack` is being subclassed by other constructs to mean \"template producer\".\nFor example, `NestedStack` is a subclass of `Stack` but is not a top-level stack, and so\nis `CloudFormationProduct`.\n\nThis indicates whether the current class represents a top-level stack\n(should only be true for instances of the main `Stack` class), or false for\na construct that simply produces a template and happens to reuse `Stack`\nfor that purpose.\n\nHere is the class hierarchy we should have had:\n\n```\nTemplateProducer\n├── Stack\n├── NestedStack\n└── CloudFormationProduct\n```\n\nHere is the class hierarchy we actually have:\n\n```\nStack\n├── NestedStack\n└── CloudFormationProduct\n```",
+                    "type": "boolean"
+                },
                 "_logicalIds": {
                     "description": "Logical ID generation strategy"
                 },
@@ -3020,6 +3024,7 @@
             },
             "required": [
                 "_crossRegionReferences",
+                "_isTopLevelStack",
                 "_logicalIds",
                 "_missingContext",
                 "_stackDependencies",

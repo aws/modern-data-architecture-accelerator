@@ -67,7 +67,7 @@
     "@nx/nx-win32-x64-msvc": "23.3.1"
   },
   "dependencies": {
-    "aws-cdk": "2.1127.0",
+    "aws-cdk": "2.1145.0",
     "nx": "23.3.1",
     "typescript": "5.9.3"
   },
