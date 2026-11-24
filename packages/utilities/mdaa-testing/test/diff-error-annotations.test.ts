@@ -97,3 +97,34 @@ describe('runBaselineDiff with a drifted baseline', () => {
     expect(fs.readFileSync(baselineFile, 'utf-8')).toBe(stale);
   });
 });
+
+describe('runBaselineDiff with a stack whose stackName differs from its construct id', () => {
+  // toolkit.diff()'s result is keyed by the stack's displayName (hierarchicalId, or
+  // "hierarchicalId (stackName)" when the two differ) rather than by the plain stackName.
+  // This stack's id ('MyStack') and stackName ('custom-stack-name') differ on purpose, so a
+  // regression back to keying the lookup by stack.stackName would make this diff go
+  // undetected (the baseline would silently never get rewritten) instead of failing here.
+  const displaynameConfigName = 'displayname-drift';
+  const displaynameBaselineFile = path.join(snapshotsDir, `${displaynameConfigName}.baseline.json`);
+
+  afterEach(() => {
+    fs.rmSync(displaynameBaselineFile, { force: true });
+  });
+
+  it('still detects the difference and leaves the baseline untouched', async () => {
+    const stale = JSON.stringify({ Resources: { Stale: { Type: 'AWS::CloudFormation::WaitConditionHandle' } } });
+    fs.mkdirSync(snapshotsDir, { recursive: true });
+    fs.writeFileSync(displaynameBaselineFile, stale);
+
+    const result = runBaselineDiff('Displayname Drift', () => {
+      const app = new cdk.App({ context: { module_configs: `${displaynameConfigName}.yaml` } });
+      new cdk.Stack(app, 'MyStack', { stackName: 'custom-stack-name' });
+      return app;
+    });
+
+    await expect(result).rejects.toThrow(
+      '[Displayname Drift] Stack "custom-stack-name" has 1 resource and 0 output difference(s). Run npm run test:update-baselines to accept.',
+    );
+    expect(fs.readFileSync(displaynameBaselineFile, 'utf-8')).toBe(stale);
+  });
+});

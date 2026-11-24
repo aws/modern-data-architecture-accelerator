@@ -24,7 +24,7 @@ import { MdaaResolvableRole, MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { MdaaKmsKey, USER_ACTIONS } from '@aws-mdaa/kms-constructs';
 import { LakeFormationSettingsL3Construct } from '@aws-mdaa/lakeformation-settings-l3-construct';
 import { MdaaL3Construct } from '@aws-mdaa/l3-construct';
-import { Annotations, Duration, Token } from 'aws-cdk-lib';
+import { Annotations, Duration, Stack, Token } from 'aws-cdk-lib';
 
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper/lib/rolehelper';
 import { IMdaaResourceNaming } from '@aws-mdaa/naming/lib/resource-naming';
@@ -36,14 +36,13 @@ import {
   CfnOwner,
   CfnOwnerProps,
   CfnUserProfile,
-  CfnUserProfileProps,
 } from 'aws-cdk-lib/aws-datazone';
 import { Conditions, Effect, IRole, ManagedPolicy, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { IKey } from 'aws-cdk-lib/aws-kms';
 import { Code, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { CfnResourceShare, CfnResourceShareProps } from 'aws-cdk-lib/aws-ram';
 import { Bucket, IBucket } from 'aws-cdk-lib/aws-s3';
-import { Construct } from 'constructs';
+import { Construct, IDependable } from 'constructs';
 import {
   AssociatedAccountProps,
   BaseDomainProps,
@@ -828,20 +827,14 @@ export class CommonDomainHelper {
               associatedAccountProps.account,
             );
 
-            const accountCdkUserProfileProps: CfnUserProfileProps = {
-              domainIdentifier: domain.attrId,
-              userIdentifier:
-                associatedAccountProps.cdkRoleArn ??
-                `arn:${this.props.partition}:iam::${associatedAccountProps.account}:role/cdk-hnb659fds-cfn-exec-role-${associatedAccountProps.account}-${this.props.region}`,
-              userType: 'IAM_ROLE',
-              status: 'ACTIVATED',
-            };
-            const associatedAccountCdkUserProfile = new CfnUserProfile(
+            const associatedAccountCdkUserProfile = this.createAdoptableIamRoleUserProfile(
               scope,
               `${domainName}-${associatedAccountName}-cdk-user-profile`,
-              accountCdkUserProfileProps,
+              domain.attrId,
+              associatedAccountProps.cdkRoleArn ??
+                `arn:${this.props.partition}:iam::${associatedAccountProps.account}:role/cdk-hnb659fds-cfn-exec-role-${associatedAccountProps.account}-${this.props.region}`,
+              [associatedAccountRamShareMonitor],
             );
-            associatedAccountCdkUserProfile.node.addDependency(associatedAccountRamShareMonitor);
             return [associatedAccountName, associatedAccountCdkUserProfile];
           }),
       );
@@ -931,6 +924,102 @@ export class CommonDomainHelper {
     };
 
     return new MdaaCustomResource(scope, id, crProps);
+  }
+
+  /**
+   * Creates a native DataZone UserProfile for an IAM role that can adopt an orphaned profile.
+   *
+   * DataZone has no DeleteUserProfile API, so a profile outlives the stack that created it. A native
+   * delete leaves the profile in DEACTIVATED (if it was ever ACTIVATED) or NOT_ASSIGNED (if it never
+   * was, e.g. the custom-resource role's own profile) - two independent status families where the
+   * only valid transitions back are DEACTIVATED -> ACTIVATED and NOT_ASSIGNED -> ASSIGNED. The native
+   * resource always requests ACTIVATED, so it fails with AlreadyExists when re-associating an account
+   * leaves the profile NOT_ASSIGNED. A custom resource that the profile depends on resolves which
+   * status family the existing profile is in and feeds it back via a property override, deactivating
+   * an orphaned ACTIVATED profile first so the native resource's ACTIVATED request re-activates
+   * (adopts) it, and doing nothing when the stack already owns the profile (upgrade/redeploy).
+   *
+   * The native resource and its logical id are unchanged, so existing stacks are not affected.
+   *
+   * When this profile is created in a stack other than the primary domain stack (e.g. the associated-account
+   * `user-profiles` stack), pass that stack's `naming` so the custom-resource handler/role/provider names
+   * don't collide with the primary stack's.
+   */
+  public createAdoptableIamRoleUserProfile(
+    scope: Construct,
+    id: string,
+    domainIdentifier: string,
+    userIdentifier: string,
+    dependencies: IDependable[] = [],
+    naming: IMdaaResourceNaming = this.props.naming,
+  ): CfnUserProfile {
+    const userProfile = new CfnUserProfile(scope, id, {
+      domainIdentifier: domainIdentifier,
+      userIdentifier: userIdentifier,
+      userType: 'IAM_ROLE',
+      // Placeholder required by the L1 construct; the adoption custom resource below overrides
+      // this with the status family (ACTIVATED or ASSIGNED) the existing profile is actually in.
+      status: 'ACTIVATED',
+    });
+    const stack = Stack.of(userProfile);
+
+    const adoptionStatements = [
+      new PolicyStatement({
+        resources: ['*'],
+        actions: ['datazone:GetUserProfile', 'datazone:UpdateUserProfile'],
+      }),
+      new PolicyStatement({
+        resources: [stack.stackId],
+        actions: ['cloudformation:DescribeStackResource'],
+      }),
+      // DataZone validates the IAM role behind the userIdentifier using the caller's credentials.
+      new PolicyStatement({
+        resources: [userIdentifier],
+        actions: ['iam:GetRole'],
+        conditions: {
+          Bool: {
+            'aws:ViaAWSService': 'true',
+          },
+        },
+      }),
+    ];
+
+    const crProps: MdaaCustomResourceProps = {
+      resourceType: 'UserProfileAdoption',
+      code: Code.fromAsset(`${__dirname}/../../src/lambda/adopt_user_profile`),
+      runtime: Runtime.PYTHON_3_14,
+      handler: 'adopt_user_profile.lambda_handler',
+      handlerRolePolicyStatements: adoptionStatements,
+      handlerPolicySuppressions: [
+        {
+          id: 'AwsSolutions-IAM5',
+          reason:
+            'datazone:GetUserProfile/UpdateUserProfile do not support resource-level permissions ' +
+            '(https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondatazone.html).',
+        },
+      ],
+      handlerProps: {
+        domainIdentifier: domainIdentifier,
+        userIdentifier: userIdentifier,
+        profileLogicalId: stack.getLogicalId(userProfile),
+      },
+      naming: naming,
+      pascalCaseProperties: false,
+      handlerTimeout: Duration.seconds(120),
+      environment: {
+        LOG_LEVEL: 'INFO',
+      },
+    };
+    const adoption = new MdaaCustomResource(scope, `${id}-adoption`, crProps);
+    dependencies.forEach(dependency => {
+      adoption.node.addDependency(dependency);
+      userProfile.node.addDependency(dependency);
+    });
+    userProfile.node.addDependency(adoption);
+    // The adoption custom resource resolves which status family (ACTIVATED or ASSIGNED) the
+    // existing profile is in, so the native resource always requests a valid transition.
+    userProfile.addPropertyOverride('Status', adoption.getAttString('status'));
+    return userProfile;
   }
 
   // Recursively creates authorization policies for domain units
@@ -1566,12 +1655,12 @@ export class CommonDomainHelper {
     );
 
     domainKmsUsagePolicy.attachToRole(customResourceRole);
-    const customResourceUserProfile = new CfnUserProfile(scope, 'custom-resource-user-profile', {
-      domainIdentifier: domain.attrId,
-      userIdentifier: customResourceRole.roleArn,
-      userType: 'IAM_ROLE',
-      status: 'ACTIVATED',
-    });
+    const customResourceUserProfile = this.createAdoptableIamRoleUserProfile(
+      scope,
+      'custom-resource-user-profile',
+      domain.attrId,
+      customResourceRole.roleArn,
+    );
 
     const authorizonPolicy: AuthorizationPolicy = {
       policyType: 'ADD_TO_PROJECT_MEMBER_POOL',

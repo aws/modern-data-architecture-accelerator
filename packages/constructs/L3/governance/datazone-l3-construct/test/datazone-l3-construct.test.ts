@@ -81,6 +81,45 @@ function assertOwnersChainedPerEntity(template: Template): void {
   }
 }
 
+interface TemplateResource {
+  Type: string;
+  Properties?: Record<string, unknown>;
+  DependsOn?: string[];
+}
+
+/**
+ * Asserts each IAM-role user profile adoption custom resource is wired to a native
+ * `AWS::DataZone::UserProfile`: the custom resource names the profile's logical id, targets the same
+ * (domain, role) and is a dependency of the profile, so it runs before the native create. Also asserts
+ * the profile's `Status` is overridden to the adoption resource's resolved `status` attribute, rather
+ * than a hardcoded literal, so the native resource always requests a valid status transition (#1362).
+ */
+function assertUserProfileAdoptionWiring(template: Template, expectedCount: number): void {
+  const resources = (template.toJSON() as { Resources: Record<string, TemplateResource> }).Resources;
+  const adoptions = Object.entries(resources).filter(([, res]) => res.Type === 'Custom::UserProfileAdoption');
+  expect(adoptions).toHaveLength(expectedCount);
+  adoptions.forEach(([adoptionId, adoption]) => {
+    const profileLogicalId = adoption.Properties?.['profileLogicalId'] as string;
+    const profile = resources[profileLogicalId];
+    expect(profile?.Type).toBe('AWS::DataZone::UserProfile');
+    expect(profile.Properties?.['Status']).toEqual({ 'Fn::GetAtt': [adoptionId, 'status'] });
+    expect(adoption.Properties?.['domainIdentifier']).toEqual(profile.Properties?.['DomainIdentifier']);
+    expect(adoption.Properties?.['userIdentifier']).toEqual(profile.Properties?.['UserIdentifier']);
+    expect(profile.DependsOn).toContain(adoptionId);
+  });
+  if (expectedCount > 0) {
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyName: 'UserProfileAdoption-handler',
+      PolicyDocument: Match.objectLike({
+        Statement: Match.arrayWith([
+          { Action: ['datazone:GetUserProfile', 'datazone:UpdateUserProfile'], Effect: 'Allow', Resource: '*' },
+          { Action: 'cloudformation:DescribeStackResource', Effect: 'Allow', Resource: { Ref: 'AWS::StackId' } },
+        ]),
+      }),
+    });
+  }
+}
+
 describe('DataZone L3 Construct Tests', () => {
   let testApp: MdaaTestApp;
   let stack: Stack;
@@ -157,6 +196,8 @@ describe('DataZone L3 Construct Tests', () => {
       template.resourceCountIs('AWS::DataZone::Domain', 1);
       template.resourceCountIs('AWS::DataZone::UserProfile', 3);
       template.resourceCountIs('AWS::DataZone::GroupProfile', 1);
+      // The custom-resource role profile is adoptable (#1362)
+      assertUserProfileAdoptionWiring(template, 1);
     });
 
     test('Creates domain with domain units', () => {
@@ -985,12 +1026,16 @@ describe('DataZone L3 Construct Tests', () => {
         },
       };
 
-      new DataZoneL3Construct(stack, 'test', props);
+      const construct = new DataZoneL3Construct(stack, 'test', props);
       const template = Template.fromStack(stack);
       expect(template).toBeDefined();
       // console.log(JSON.stringify(template, undefined, 2));
       // Verify only one CDK user profile is created (acc1 has createCdkUser: true)
       template.resourceCountIs('AWS::DataZone::UserProfile', 3); // admin + acc1
+      // custom-resource role + acc1 CDK user profiles are adoptable (#1362)
+      assertUserProfileAdoptionWiring(template, 2);
+      // DataZone (V1) domains have no second-stage user-profile stack
+      expect(construct.node.tryFindChild('user-profile-stack')).toBeUndefined();
       // Verify owners are created: admin user on root domain unit + acc1 CDK user on root domain unit
       template.resourceCountIs('AWS::DataZone::Owner', 2);
       // Verify RAM share is created for associated accounts
@@ -1713,6 +1758,8 @@ describe('DataZone L3 Construct Tests', () => {
       template.resourceCountIs('AWS::DataZone::Domain', 1);
       template.resourceCountIs('AWS::DataZone::UserProfile', 3);
       template.resourceCountIs('AWS::DataZone::GroupProfile', 1);
+      // The custom-resource role profile is adoptable (#1362)
+      assertUserProfileAdoptionWiring(template, 1);
     });
 
     test('Creates domain with domain units', () => {
@@ -2680,12 +2727,18 @@ describe('DataZone L3 Construct Tests', () => {
         },
       };
 
-      new DataZoneL3Construct(stack, 'test', props);
+      const construct = new DataZoneL3Construct(stack, 'test', props);
       const template = Template.fromStack(stack);
       expect(template).toBeDefined();
       // console.log(JSON.stringify(template, undefined, 2));
       // Verify only one CDK user profile is created (acc1 has createCdkUser: true)
       template.resourceCountIs('AWS::DataZone::UserProfile', 3); // admin + acc1
+      // custom-resource role + acc1 CDK user profiles are adoptable (#1362)
+      assertUserProfileAdoptionWiring(template, 2);
+      // Associated-account custom-resource role profiles live in the second-stage stack
+      const userProfileStack = construct.node.tryFindChild('user-profile-stack') as Stack;
+      expect(userProfileStack).toBeDefined();
+      assertUserProfileAdoptionWiring(Template.fromStack(userProfileStack), 2); // acc1 + acc2
       // Verify owners are created: admin user on root domain unit + acc1 CDK user on root domain unit
       template.resourceCountIs('AWS::DataZone::Owner', 2);
       // Verify RAM share is created for associated accounts

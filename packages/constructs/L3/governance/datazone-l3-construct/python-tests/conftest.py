@@ -18,6 +18,7 @@ lambda_dirs = [
     'add_policy_grant',
     'get_blueprint',
     'get_user_profile',
+    'adopt_user_profile',
     'monitor_ram_association'
 ]
 

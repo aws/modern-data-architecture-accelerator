@@ -6,6 +6,8 @@
 
 - Fixed the DataOps DataBrew module rejecting profile job statistic override `parameters` with a config shape error; the parameters now pass through to the job's profile configuration.
 
+- Fixed `AlreadyExists` failure when re-associating an AWS account to a SMUS/DataZone domain (`@aws-mdaa/datazone`, `@aws-mdaa/sagemaker`). DataZone has no DeleteUserProfile API, so a disassociated account's `AWS::DataZone::UserProfile` outlives the stack and is left in a status family (`NOT_ASSIGNED`/`DEACTIVATED`) the native resource's always-`ACTIVATED` request cannot adopt. A new `Custom::UserProfileAdoption` resource now runs before each associated-account CDK user and custom-resource role `AWS::DataZone::UserProfile`, resolving the existing profile's status family and overriding the native resource's requested status accordingly. Existing `AWS::DataZone::UserProfile` resources and logical ids are unchanged, so upgrading existing stacks does not replace or deactivate profiles.
+
 ## [1.10.1] - 2026-11-19
 
 ### New Features

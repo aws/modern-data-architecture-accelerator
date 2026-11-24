@@ -18,7 +18,7 @@ import { DECRYPT_ACTIONS, ENCRYPT_ACTIONS, MdaaKmsKey, USER_ACTIONS } from '@aws
 import { MdaaBucket } from '@aws-mdaa/s3-constructs';
 import { Fn, Stack } from 'aws-cdk-lib';
 
-import { CfnDomain, CfnEnvironmentBlueprintConfiguration, CfnOwner, CfnUserProfile } from 'aws-cdk-lib/aws-datazone';
+import { CfnDomain, CfnEnvironmentBlueprintConfiguration, CfnOwner } from 'aws-cdk-lib/aws-datazone';
 import { CfnSecurityPolicy } from 'aws-cdk-lib/aws-opensearchserverless';
 import {
   ArnPrincipal,
@@ -896,15 +896,15 @@ export class SageMakerDomainHelper extends CommonDomainHelper {
 
     domainKmsUsagePolicy.attachToRole(customResourceRole);
 
-    const customResourceUserProfile = new CfnUserProfile(
+    const customResourceUserProfile = this.createAdoptableIamRoleUserProfile(
       associatedAccountConfig.secondStageStack,
       `custom-resource-user-profil-${accountProps.account}`,
-      {
-        domainIdentifier: associatedAccountConfig.secondStageStackDomainConfig.domainId,
-        userIdentifier: `arn:${this.props.partition}:iam::${accountProps.account}:role/${resourceConfig.domainConfig.customResourceRoleName}`,
-        userType: 'IAM_ROLE',
-        status: 'ACTIVATED',
-      },
+      associatedAccountConfig.secondStageStackDomainConfig.domainId,
+      `arn:${this.props.partition}:iam::${accountProps.account}:role/${resourceConfig.domainConfig.customResourceRoleName}`,
+      [],
+      // Second-stage 'user-profiles' stack naming so the custom-resource handler/role/provider
+      // names don't collide with the primary domain stack's.
+      this.props.naming.withSuffix('user-profiles'),
     );
 
     const authorizonPolicy: AuthorizationPolicy = {

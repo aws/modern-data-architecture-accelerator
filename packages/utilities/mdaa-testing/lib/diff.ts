@@ -329,7 +329,10 @@ async function diffAgainstBaselines(
       stacks: { strategy: 'pattern-must-match-single' as never, patterns: [stack.hierarchicalId] },
     });
 
-    const stackDiff = result[stack.stackName];
+    // toolkit.diff()'s result is keyed by the stack's displayName (its hierarchical id, or
+    // "hierarchicalId (stackName)" when the two differ, e.g. nested/second-stage stacks such
+    // as the per-account "user-profiles" stack) -- not by the plain stackName.
+    const stackDiff = result[stack.displayName];
     if (stackDiff) {
       const resourceDiffs = stackDiff.resources.differenceCount;
       const outputDiffs = stackDiff.outputs.differenceCount;
