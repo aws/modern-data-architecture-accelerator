@@ -513,9 +513,10 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
     });
     const params = Template.fromStack(testApp.testStack).findResources('AWS::SSM::Parameter');
     const names = Object.values(params).map(p => p.Properties.Name as string);
-    ['arn', 'id'].forEach(suffix => {
+    ['gateway-arn', 'id'].forEach(suffix => {
       expect(names.some(n => n.endsWith(`/gateway-target/weather/${suffix}`))).toBe(true);
     });
+    expect(names.some(n => n.endsWith('/gateway-target/weather/arn'))).toBe(false);
   });
 
   test('no targets map produces no GatewayTarget resources or target invoke policy', () => {

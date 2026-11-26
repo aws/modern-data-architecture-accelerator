@@ -157,7 +157,7 @@ When a target reads its tool schema from S3 (`targetConfiguration.lambda.toolSch
 
 MDAA applies this protection **by default**: if you set `s3` without `bucketOwnerAccountId`, the L3 defaults it to the **deploying account** (`Stack.of(this).account`) — correct for the common case of an account-local tool-schema bucket. To read a tool schema from a bucket in **another** account, set `bucketOwnerAccountId` explicitly to that account; an explicit value is always respected and never overwritten. Inline tool schemas are unaffected (no S3 read).
 
-Per target, SSM parameters are published under resource type `gateway-target` keyed by the target name: the target ARN (`.../gateway-target/{name}/arn`, sourced from the resource's `GatewayArn` attribute) and target id (`.../gateway-target/{name}/id`).
+Per target, SSM parameters are published under resource type `gateway-target` keyed by the target name: the ARN of the gateway the target belongs to (`.../gateway-target/{name}/gateway-arn`, sourced from the resource's `GatewayArn` attribute) and the target id (`.../gateway-target/{name}/id`). A target has no ARN of its own; it is identified by its gateway and target id.
 
 ```yaml
 targets:

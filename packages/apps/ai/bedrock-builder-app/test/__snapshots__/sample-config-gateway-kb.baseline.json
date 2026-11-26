@@ -5184,10 +5184,10 @@
         "bedrockbuilderbedrockgatewaykbgatewayGatewayTargetInvokePolicy56337D57"
       ]
     },
-    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetsupportkbgatewaytargetsupportkbarnssm8A0D4CDD": {
+    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetsupportkbgatewaytargetsupportkbgatewayarnssm69E96EF4": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/gateway-target/support-kb/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/gateway-target/support-kb/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -5309,10 +5309,10 @@
         "bedrockbuilderbedrockgatewaykbgatewayGatewayTargetInvokePolicy56337D57"
       ]
     },
-    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetrunbookskbgatewaytargetrunbookskbarnssmFA343F35": {
+    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetrunbookskbgatewaytargetrunbookskbgatewayarnssmE7B9B53D": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/gateway-target/runbooks-kb/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/gateway-target/runbooks-kb/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -5434,10 +5434,10 @@
         "bedrockbuilderbedrockgatewaykbgatewayGatewayTargetInvokePolicy56337D57"
       ]
     },
-    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetpolicieskbgatewaytargetpolicieskbarnssm6F212296": {
+    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetpolicieskbgatewaytargetpolicieskbgatewayarnssm068691A9": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/gateway-target/policies-kb/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/gateway-target/policies-kb/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -8824,7 +8824,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:managed-policy:bedrockagentcoregatewaytargetkbgateway:name"
       }
     },
-    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetsupportkbgatewaytargetsupportkbarnout1B27B085": {
+    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetsupportkbgatewaytargetsupportkbgatewayarnout4F09D83D": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetsupportkb13C5E670",
@@ -8832,7 +8832,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:supportkb:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:supportkb:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetsupportkbgatewaytargetsupportkbidoutA8381612": {
@@ -8846,7 +8846,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:supportkb:id"
       }
     },
-    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetrunbookskbgatewaytargetrunbookskbarnoutF4D07A5F": {
+    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetrunbookskbgatewaytargetrunbookskbgatewayarnout37CCB2B3": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetrunbookskbEC71212E",
@@ -8854,7 +8854,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:runbookskb:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:runbookskb:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetrunbookskbgatewaytargetrunbookskbidout6AB073BD": {
@@ -8868,7 +8868,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:runbookskb:id"
       }
     },
-    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetpolicieskbgatewaytargetpolicieskbarnout3566301D": {
+    "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetpolicieskbgatewaytargetpolicieskbgatewayarnoutBF29EB4E": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetpolicieskbA8FB4EB5",
@@ -8876,7 +8876,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:policieskb:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:gateway-target:policieskb:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaykbgatewaygatewaytargetpolicieskbgatewaytargetpolicieskbidout02804A38": {
@@ -9127,7 +9127,7 @@
       },
       "aws-us-gov": {
         "applicationId": "arn:aws-us-gov:serverlessrepo:us-gov-west-1:023102451235:applications/SecretsManagerRDSPostgreSQLRotationSingleUser",
-        "semanticVersion": "1.1.397"
+        "semanticVersion": "1.1.383"
       }
     }
   },

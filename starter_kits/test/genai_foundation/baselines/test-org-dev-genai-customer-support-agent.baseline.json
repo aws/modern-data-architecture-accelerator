@@ -7475,10 +7475,10 @@
         "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-gateway-support-gateway/gateway-target-support-actions"
       }
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportactionsgatewaytargetsupportactionsarnssm3E14EBE5": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportactionsgatewaytargetsupportactionsgatewayarnssm25F0655D": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/genai/customer-support-agent/gateway-target/support-actions/arn",
+        "Name": "/test-org/genai/customer-support-agent/gateway-target/support-actions/gateway-arn",
         "Tags": {
           "costcentre": "123456",
           "mdaa_cdk_app": "bedrock-builder",
@@ -7506,7 +7506,7 @@
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayTargetInvokePolicy342ED978"
       ],
       "Metadata": {
-        "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-gateway-support-gateway/gateway-target-support-actions/gateway-target-support-actions-arn/ssm/Resource"
+        "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-gateway-support-gateway/gateway-target-support-actions/gateway-target-support-actions-gateway-arn/ssm/Resource"
       }
     },
     "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportactionsgatewaytargetsupportactionsidssm6C8AB121": {
@@ -7614,10 +7614,10 @@
         "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-gateway-support-gateway/gateway-target-support-kb"
       }
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbarnssmEC653E07": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbgatewayarnssm65E30019": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/genai/customer-support-agent/gateway-target/support-kb/arn",
+        "Name": "/test-org/genai/customer-support-agent/gateway-target/support-kb/gateway-arn",
         "Tags": {
           "costcentre": "123456",
           "mdaa_cdk_app": "bedrock-builder",
@@ -7645,7 +7645,7 @@
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayTargetInvokePolicy342ED978"
       ],
       "Metadata": {
-        "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-gateway-support-gateway/gateway-target-support-kb/gateway-target-support-kb-arn/ssm/Resource"
+        "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-gateway-support-gateway/gateway-target-support-kb/gateway-target-support-kb-gateway-arn/ssm/Resource"
       }
     },
     "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbidssm8D216DFE": {
@@ -11571,7 +11571,7 @@
         "Name": "test-org:genai:customer-support-agent:managed-policy:bedrockagentcoregatewaytargetsupportgateway:name"
       }
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportactionsgatewaytargetsupportactionsarnout2EE5AC7C": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportactionsgatewaytargetsupportactionsgatewayarnout0653D264": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportactions9B0F602B",
@@ -11579,7 +11579,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:genai:customer-support-agent:gateway-target:supportactions:arn"
+        "Name": "test-org:genai:customer-support-agent:gateway-target:supportactions:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportactionsgatewaytargetsupportactionsidout4645B0E3": {
@@ -11593,7 +11593,7 @@
         "Name": "test-org:genai:customer-support-agent:gateway-target:supportactions:id"
       }
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbarnout3EF411C6": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbgatewayarnout9B87E943": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkb1CCF2E83",
@@ -11601,7 +11601,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:genai:customer-support-agent:gateway-target:supportkb:arn"
+        "Name": "test-org:genai:customer-support-agent:gateway-target:supportkb:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbidout4C024EC9": {

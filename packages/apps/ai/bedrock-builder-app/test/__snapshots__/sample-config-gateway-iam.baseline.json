@@ -993,10 +993,10 @@
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
       ]
     },
-    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsarnssm5A2A1A3B": {
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsgatewayarnssmE71FBE9A": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-iam/gateway-target/claims/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-iam/gateway-target/claims/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -1585,7 +1585,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:managed-policy:bedrockagentcoregatewaytargetclaimsgateway:name"
       }
     },
-    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsarnoutB85B04EF": {
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsgatewayarnout8A0F1E71": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8",
@@ -1593,7 +1593,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:gateway-target:claims:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:gateway-target:claims:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsidoutAF67C3AD": {

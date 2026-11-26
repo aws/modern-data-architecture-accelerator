@@ -118,11 +118,12 @@ export class MdaaAgentcoreGatewayTarget extends CfnGatewayTarget {
   constructor(scope: Construct, id: string, props: MdaaAgentcoreGatewayTargetProps) {
     super(scope, id, MdaaAgentcoreGatewayTarget.setProps(scope, props));
 
-    // Publish the target's own attributes. The target's ARN is read from the `GatewayArn`
-    // attribute, which the AWS::BedrockAgentCore::GatewayTarget CloudFormation reference documents
-    // as "the ARN of the gateway target" (the resource has no separate TargetArn attribute).
+    // Publish the target's attributes. A gateway target has no ARN of its own: it is identified by
+    // its gateway plus `TargetId`. The `GatewayArn` attribute is the ARN of the gateway the target
+    // belongs to (the CloudFormation reference's "ARN of the gateway target" wording is misleading),
+    // so it is published as `gateway-arn`, never as the target's `arn`.
     const outputs: { name: string; value: string }[] = [
-      { name: 'arn', value: this.attrGatewayArn },
+      { name: 'gateway-arn', value: this.attrGatewayArn },
       { name: 'id', value: this.attrTargetId },
     ];
 

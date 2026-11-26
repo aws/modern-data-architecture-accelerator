@@ -1011,10 +1011,10 @@
         "bedrockbuilderbedrockgatewaymetricsgatewayGatewayTargetInvokePolicyAF19CFC0"
       ]
     },
-    "bedrockbuilderbedrockgatewaymetricsgatewaygatewaytargetmetricsgatewaytargetmetricsarnssm4BA26B2E": {
+    "bedrockbuilderbedrockgatewaymetricsgatewaygatewaytargetmetricsgatewaytargetmetricsgatewayarnssm2C789D33": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-jwt/gateway-target/metrics/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-jwt/gateway-target/metrics/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -1558,10 +1558,10 @@
         "bedrockbuilderbedrockgatewayreportsgatewayGatewayTargetInvokePolicy2702D636"
       ]
     },
-    "bedrockbuilderbedrockgatewayreportsgatewaygatewaytargetreportsgatewaytargetreportsarnssm9FACD649": {
+    "bedrockbuilderbedrockgatewayreportsgatewaygatewaytargetreportsgatewaytargetreportsgatewayarnssmE82BD288": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-jwt/gateway-target/reports/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-jwt/gateway-target/reports/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -2151,7 +2151,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-jwt:managed-policy:bedrockagentcoregatewaytargetmetricsgateway:name"
       }
     },
-    "bedrockbuilderbedrockgatewaymetricsgatewaygatewaytargetmetricsgatewaytargetmetricsarnoutF64E3630": {
+    "bedrockbuilderbedrockgatewaymetricsgatewaygatewaytargetmetricsgatewaytargetmetricsgatewayarnoutC4FAC30C": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaymetricsgatewaygatewaytargetmetricsAACEC18E",
@@ -2159,7 +2159,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-gateway-jwt:gateway-target:metrics:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-jwt:gateway-target:metrics:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaymetricsgatewaygatewaytargetmetricsgatewaytargetmetricsidoutEC1EA7CA": {
@@ -2330,7 +2330,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-jwt:managed-policy:bedrockagentcoregatewaytargetreportsgateway:name"
       }
     },
-    "bedrockbuilderbedrockgatewayreportsgatewaygatewaytargetreportsgatewaytargetreportsarnout7577159C": {
+    "bedrockbuilderbedrockgatewayreportsgatewaygatewaytargetreportsgatewaytargetreportsgatewayarnout2B7426D9": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewayreportsgatewaygatewaytargetreports3B1EB6C2",
@@ -2338,7 +2338,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-gateway-jwt:gateway-target:reports:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-jwt:gateway-target:reports:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewayreportsgatewaygatewaytargetreportsgatewaytargetreportsidout40749EE4": {

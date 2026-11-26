@@ -248,16 +248,18 @@ describe('MdaaAgentcoreGatewayTarget', () => {
     ).toThrow(/Gateway target "weather" uses credentialProvider type "OAUTH".*not yet supported.*GATEWAY_IAM_ROLE/);
   });
 
-  test('publishes per-target SSM parameters for arn and id', () => {
+  test('publishes per-target SSM parameters for gateway-arn and id, and no target arn', () => {
     new MdaaAgentcoreGatewayTarget(testApp.testStack, 'Target', baseProps(testApp));
     const params = Template.fromStack(testApp.testStack).findResources('AWS::SSM::Parameter');
     const names = Object.values(params).map(p => p.Properties.Name as string);
-    ['arn', 'id'].forEach(suffix => {
+    ['gateway-arn', 'id'].forEach(suffix => {
       expect(names.some(n => n.endsWith(`/gateway-target/weather/${suffix}`))).toBe(true);
     });
+    // A target has no ARN of its own, so nothing may be published as the target's `arn`.
+    expect(names.some(n => n.endsWith('/gateway-target/weather/arn'))).toBe(false);
   });
 
-  test('the arn and id SSM parameters are sourced from the correct target attributes', () => {
+  test('the gateway-arn and id SSM parameters are sourced from the correct target attributes', () => {
     new MdaaAgentcoreGatewayTarget(testApp.testStack, 'Target', baseProps(testApp));
     const params = Template.fromStack(testApp.testStack).findResources('AWS::SSM::Parameter');
     const paramValueFor = (suffix: string) =>
@@ -266,9 +268,9 @@ describe('MdaaAgentcoreGatewayTarget', () => {
           .Properties.Value,
       );
 
-    // arn is sourced from the target's GatewayArn attribute (the target ARN); id from TargetId. A
-    // regression pointing either param at the wrong attribute is caught.
-    expect(paramValueFor('arn')).toContain('GatewayArn');
+    // gateway-arn is sourced from the target's GatewayArn attribute (the parent gateway's ARN); id
+    // from TargetId. A regression pointing either param at the wrong attribute is caught.
+    expect(paramValueFor('gateway-arn')).toContain('GatewayArn');
     expect(paramValueFor('id')).toContain('TargetId');
   });
 });

@@ -10163,10 +10163,10 @@
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayTargetInvokePolicy342ED978"
       ]
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupporttoolsgatewaytargetsupporttoolsarnssm958A7EC6": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupporttoolsgatewaytargetsupporttoolsgatewayarnssm7D09948F": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-app/gateway-target/support-tools/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/gateway-target/support-tools/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -10289,10 +10289,10 @@
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayTargetInvokePolicy342ED978"
       ]
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbarnssmEC653E07": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbgatewayarnssm65E30019": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
-        "Name": "/test-org/test-domain/test-bedrock-builder-app/gateway-target/support-kb/arn",
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/gateway-target/support-kb/gateway-arn",
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -16388,7 +16388,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcoregatewaytargetsupportgateway:name"
       }
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupporttoolsgatewaytargetsupporttoolsarnoutF5C4D8C1": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupporttoolsgatewaytargetsupporttoolsgatewayarnoutEC931629": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupporttoolsA8055C6C",
@@ -16396,7 +16396,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-app:gateway-target:supporttools:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-app:gateway-target:supporttools:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupporttoolsgatewaytargetsupporttoolsidout804EDFEC": {
@@ -16410,7 +16410,7 @@
         "Name": "test-org:test-domain:test-bedrock-builder-app:gateway-target:supporttools:id"
       }
     },
-    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbarnout3EF411C6": {
+    "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbgatewayarnout9B87E943": {
       "Value": {
         "Fn::GetAtt": [
           "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkb1CCF2E83",
@@ -16418,7 +16418,7 @@
         ]
       },
       "Export": {
-        "Name": "test-org:test-domain:test-bedrock-builder-app:gateway-target:supportkb:arn"
+        "Name": "test-org:test-domain:test-bedrock-builder-app:gateway-target:supportkb:gateway-arn"
       }
     },
     "bedrockbuilderbedrockgatewaysupportgatewaygatewaytargetsupportkbgatewaytargetsupportkbidout4C024EC9": {
