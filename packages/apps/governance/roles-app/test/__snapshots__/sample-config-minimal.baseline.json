@@ -1077,7 +1077,7 @@
                 "logs:Get*"
               ],
               "Effect": "Allow",
-              "Resource": "arn:aws:logs:ca-central-1:*:log-group:*sagemaker*",
+              "Resource": "arn:aws:logs:*:*:log-group:*sagemaker*",
               "Sid": "SageMakerLogsAccess"
             },
             {

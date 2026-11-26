@@ -9,7 +9,7 @@ statements:
             - 'logs:Describe*'
             - 'logs:Get*'
         Resource:
-            - 'arn:aws:logs:ca-central-1:*:log-group:*sagemaker*'
+            - 'arn:aws:logs:*:*:log-group:*sagemaker*'
         
     -   Sid: GlueNotebookNoResourceAccess
         Effect: Allow

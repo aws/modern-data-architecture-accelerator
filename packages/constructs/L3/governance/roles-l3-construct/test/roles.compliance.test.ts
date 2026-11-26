@@ -200,6 +200,22 @@ describe('MDAA Compliance Stack Tests', () => {
       }),
     );
   });
+  test('Data scientist persona SageMaker log access is not pinned to a region', () => {
+    template.hasResourceProperties(
+      'AWS::IAM::ManagedPolicy',
+      Match.objectLike({
+        ManagedPolicyName: 'test-org-test-env-test-domain-test-module-data-scientis--aa316df',
+        PolicyDocument: Match.objectLike({
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Sid: 'SageMakerLogsAccess',
+              Resource: 'arn:aws:logs:*:*:log-group:*sagemaker*',
+            }),
+          ]),
+        }),
+      }),
+    );
+  });
   test('Generate Managed Policy', () => {
     template.hasResourceProperties(
       'AWS::IAM::ManagedPolicy',
