@@ -11,9 +11,9 @@ construct) and supplied here as ARNs / resolved configurations.
 
 ### Security/Compliance
 
-* Enforce customer-managed KMS CMK encryption — `kmsKeyArn` is required; the gateway is never left
+- Enforce customer-managed KMS CMK encryption — `kmsKeyArn` is required; the gateway is never left
   on an AWS-managed key
-* Restrict inbound authorization to `CUSTOM_JWT` or `AWS_IAM` — `NONE` (unauthenticated) and
+- Restrict inbound authorization to `CUSTOM_JWT` or `AWS_IAM` — `NONE` (unauthenticated) and
   `AUTHENTICATE_ONLY` (no per-caller authorization) are rejected
 
 ## AgentCore Gateway Target (`MdaaAgentcoreGatewayTarget`)
@@ -32,5 +32,24 @@ supported. A Lambda `toolSchema` is one of `inlinePayload` or `s3`.
 
 ### Security/Compliance
 
-* Default and restrict the outbound credential provider to `GATEWAY_IAM_ROLE` — an unsupported type
+- Default and restrict the outbound credential provider to `GATEWAY_IAM_ROLE` — an unsupported type
   is rejected
+
+## AgentCore Memory (`MdaaAgentcoreMemory`)
+
+`MdaaAgentcoreMemory` wraps the L1 `CfnMemory` and enforces MDAA's memory-resource compliance
+invariants. The KMS key is supplied as an ARN by the caller (the `bedrock-agentcore-memory-l3-construct`
+orchestration construct). The memory ARN and id are published
+to SSM as `memory/<name>/arn` and `memory/<name>/id`.
+
+Each strategy renders as its built-in type. Record expiry is set through a CloudFormation property
+override, because the vendored `CfnMemory` type does not model `RecordExpirySpecification`.
+
+### Security/Compliance
+
+- Enforce customer-managed KMS key encryption — `kmsKeyArn` is required; the memory is never left on
+  an AWS-owned key
+- Require an explicit event expiry, and on every strategy an explicit namespace and an explicit record
+  expiry, where keeping records forever has to be written as `never`
+- Retain the memory on stack deletion and replacement (`DeletionPolicy` and `UpdateReplacePolicy`
+  `Retain`)

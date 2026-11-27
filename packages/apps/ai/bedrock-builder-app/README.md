@@ -2,7 +2,7 @@
 
 > **Note:** This documentation is also available in a rendered format [here](https://aws.github.io/modern-data-architecture-accelerator/packages/apps/ai/bedrock-builder-app/index.html).
 
-Deploys secure AgentCore Harnesses and Gateways with Knowledge Bases, Vector Stores, Lambda functions, and Guardrails for building AI-powered conversational workflows. Common scenarios include building Q&A chatbots over internal documents, automating business workflows with AI agents, or adding retrieval-augmented generation to your applications.
+Deploys secure AgentCore Harnesses, Gateways and Memories with Knowledge Bases, Vector Stores, Lambda functions, and Guardrails for building AI-powered conversational workflows. Common scenarios include building Q&A chatbots over internal documents, automating business workflows with AI agents, or adding retrieval-augmented generation to your applications.
 
 ---
 
@@ -20,6 +20,7 @@ This module deploys and integrates the following resources:
 - **Guardrail Alarm SNS Topic** (Optional) — With `guardrailAlarms.createNotificationTopic`, the SNS topic the guardrail alarms notify, with optional email subscriptions, its topic policy, and SSM parameters for its name and ARN.
 - **AgentCore Harness(es)** (Optional) — Declarative agent loops (model + system prompt + tools) on AgentCore.
 - **AgentCore Gateway(s)** (Optional) — MCP servers exposing Lambda functions and knowledge bases to harnesses and other gateway clients as tools.
+- **AgentCore Memories** (Optional) — Short-term events and long-term strategies an agent remembers across sessions, retained on stack deletion. See [AgentCore memories](#agentcore-memories).
 - **Knowledge Base Gateway Connector(s)** (Optional) — A Lambda connector per `knowledgeBase` gateway target, exposing a knowledge base to gateway clients as a `Retrieve` tool. See [Knowledge bases through a gateway](#knowledge-bases-through-a-gateway).
 
 ![bedrock-builder](../../../constructs/L3/ai/bedrock-builder-l3-construct/docs/bedrock-builder.png)
@@ -46,6 +47,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - AgentCore Harness log groups encrypted with a customer-managed KMS key
   - Knowledge base gateway connector environments and log groups encrypted with the module KMS key
   - A module-created guardrail alarm topic is encrypted with the module KMS key
+  - AgentCore memories and their log groups encrypted with the module KMS key; a memory has no configuration that leaves it on an AWS-owned key
 - **Encryption in Transit**:
   - All Bedrock API communications use TLS
   - OpenSearch and Aurora connections encrypted in transit
@@ -57,6 +59,11 @@ This module is designed in alignment with MDAA security/compliance principles an
   - `lambda:InvokeFunction` on a knowledge base gateway connector is granted to the gateway role only
   - A VPC-bound knowledge base gateway connector's role also gets the EC2 network interface actions Lambda needs to attach it, denied to the function's own code
   - CloudWatch's publish grant on a module-created guardrail alarm topic, and its use of the module KMS key, are limited to this module's guardrail alarms
+  - A memory's access roles get event and record-read actions on that memory only, with no delete or control-plane action; deletion is granted separately to its erasure roles
+- **Data Isolation and Retention**:
+  - AgentCore Memory isolates actors by the `actorId` and `sessionId` the caller passes, which the service checks against no identity. See [AgentCore memories](#agentcore-memories)
+  - Each memory states its event expiry and, per strategy, its record expiry; keeping records forever has to be written out as `never`
+  - Memory log groups apply an always-on PII masking floor, extensible via config
 - **Network Isolation**:
   - Lambda functions and Aurora clusters can be VPC-bound with configurable security groups
   - Knowledge base gateway connectors run outside your VPC and call the regional `bedrock-agent-runtime` endpoint, unless `networkConfiguration` places them in your subnets, reaching Retrieve through a [VPC endpoint set](#vpc-endpoint-sets); a harness in a private VPC reaches them only through its gateway endpoint
@@ -94,6 +101,7 @@ VPC-bound resources in this module may need VPC endpoints where public AWS servi
 | ------------------------------------------- | --------------------------------------------------------------- | ------------------- |
 | Aurora vector store admin-password rotation | `secretsmanager`                                                | Interface           |
 | Your own VPC-bound Lambda function code     | whatever it calls (`lambda`, `kms`, `bedrock-runtime`, `s3`, …) | Interface / Gateway |
+| Callers of an AgentCore Memory in your VPC  | `bedrock-agentcore`                                             | Interface           |
 
 Aurora vector stores enable admin-password rotation unconditionally — every 60 days, not configurable from this module — and the rotation function runs in your VPC. Without a Secrets Manager endpoint or a NAT path it has no route to the API, and the failure is late and quiet: the stack deploys clean and rotation starts failing on the first scheduled run. Aurora itself needs no endpoint — it is reached through its ENIs in your subnets.
 
@@ -287,8 +295,41 @@ guardrails:
   3. Once nothing uses the old version, delete it: `aws bedrock delete-guardrail --guardrail-identifier <id> --guardrail-version <n>`.
 
   A version whose creating deploy rolls back is deleted, not retained. After any failed deploy, `aws bedrock list-guardrails --guardrail-identifier <id>` lists the guardrail's versions; one that SSM does not name and nothing uses can be deleted the same way.
+
 - **Turning publishing off** - removes the `version` and `version-arn` parameters, and deletes the published version unless `retainVersions` is set. Consumers pinned to its number then fail, and those reading `ssm:.../version` or `ssm:.../version-arn` fail at their next deploy. Move them to another version or to `DRAFT` first.
 - **KMS** - CloudFormation creates and deletes versions as the stack's CloudFormation execution role (with the default CDK bootstrap, `cdk-<qualifier>-cfn-exec-role-<account>-<region>`), which needs `kms:CreateGrant` and `kms:Decrypt` on the guardrail's key to publish a version, as it already does to create the guardrail, and `kms:RetireGrant` to delete one. The key this module creates delegates to IAM, so the role's IAM permissions are enough. With `kmsKeyArn`, a key policy that does not delegate to IAM must allow these actions, `kms:RetireGrant` included, for that role. A missing `kms:RetireGrant` does not fail the deploy: superseded versions are deleted during update cleanup, so they would be left behind unnoticed.
+
+---
+
+## AgentCore memories
+
+A `memories` entry deploys an [AgentCore Memory](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory.html): the short-term events an application writes with `CreateEvent`, and the long-term strategies that extract records from them:
+
+```yaml
+memories:
+  repo-lessons:
+    eventExpiryDays: 7 # required, 3-3650
+    strategies:
+      repo_episodes:
+        type: EPISODIC # SEMANTIC | SUMMARIZATION | USER_PREFERENCE | EPISODIC
+        namespace: '/repos/{actorId}/issues/{sessionId}/'
+        reflectionNamespace: '/repos/{actorId}/' # EPISODIC only
+        recordExpiryDays: 90 # required: >= 31, or never
+    accessRoles:
+      - id: generated-role-id:coding-orchestrator
+    erasureRoles:
+      - id: generated-role-id:memory-eraser
+```
+
+The memory's ARN and id are published to SSM as `memory/<name>/arn` and `memory/<name>/id`. The [Memory L3 README](../../../constructs/L3/ai/bedrock-agentcore-memory-l3-construct/README.md) covers every field.
+
+- **`actorId` is not authenticated** - Memory scopes data by namespace, and fills the namespace from the `actorId` and `sessionId` the caller passes. It checks them against no identity, so a caller that passes the wrong value reads or writes another actor's memory without error. Derive them from an authenticated identity in your application. `accessRoles[].namespacePrefix` and `accessRoles[].actorIdFromPrincipalTag` narrow what a mistake can reach. For a per-user session, set both from the same principal tag, for example `actorIdFromPrincipalTag: support-user` with `namespacePrefix: /support/${aws:PrincipalTag/support-user}/`, so events and records are both bound to the caller. The [Memory L3 README](../../../constructs/L3/ai/bedrock-agentcore-memory-l3-construct/README.md#the-actorid-trust-model) lists the calls each one governs.
+- **Two retentions** - `eventExpiryDays` bounds the raw events, and each strategy's `recordExpiryDays` bounds its extracted records. Neither has a default, because the service keeps records forever unless told otherwise. A record's expiry is fixed when it is created, so a change applies only to newer records.
+- **Deletion** - expiry does not satisfy a specific erasure request. `erasureRoles` can find and delete events and records; no other role the module grants can delete. Finding what to delete means listing events and records, so an erasure role can read content: treat it as privileged, and use a dedicated role rather than one of the `dataAdminRoles`, which administer the memory without data-plane access.
+- **Content passes through a model** - long-term records are extracted by an Amazon Bedrock model reading the events, so validate content before it is written, in your application. The built-in strategies use a service-managed model and prompts.
+- **Encryption and lifecycle** - every memory uses the module KMS key and is retained when removed from config or when its stack is deleted. Changing `kmsKeyArn` would replace every memory under the same name, which fails instead of losing data; renaming a memory creates a new, empty one.
+- **`restrictToListedRoles`** - adds a resource-based policy that denies the Memory data plane to every principal except the memory's access and erasure roles. It is retained with the memory, so turning the option off, or removing the memory, leaves it in place until you delete it with `DeleteResourcePolicy`. AWS documentation disagrees on whether Memory accepts resource-based policies, so deploy it to a test account first.
+- **Deployment permissions** - the CloudFormation execution role needs `bedrock-agentcore:UpdateMemoryRecordExpirySpecification` to set record expiry, and `bedrock-agentcore:AllowVendedLogDeliveryForResource` for the log delivery.
 
 ---
 
@@ -322,7 +363,7 @@ Deploys a single AgentCore Harness - a declarative agent loop (foundation model 
 
 #### Comprehensive Configuration
 
-Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base, shared VPC endpoints, and an AgentCore Harness with production settings - JWT auth, a guardrail, a tool allowlist, private networking, PII masking, log retention, and a pinned endpoint. Use this as a reference for a production deployment and for the full harness, knowledge base, and guardrail option surface.
+Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base, shared VPC endpoints, an AgentCore Harness with production settings - JWT auth, a guardrail, a tool allowlist, private networking, PII masking, log retention, and a pinned endpoint - and two AgentCore memories covering all four strategy types, access and erasure roles, per-user scoping by principal tag, a resource-based policy, and log delivery. Use this as a reference for a production deployment and for the full harness, knowledge base, guardrail, and memory option surface.
 
 [sample-config-comprehensive.yaml](sample_configs/sample-config-comprehensive.yaml)
 

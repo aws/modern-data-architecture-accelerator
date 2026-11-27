@@ -8,6 +8,10 @@
 
 - Each project's user role is now published to SSM, so other modules can reference it with `arn: ssm:...` and keep the same config when the project is recreated. This includes the DataOps Project module's `sagemaker` path. `Upgrade impact:` delete any parameter already at the new paths before upgrading. See [Deployed Resources](packages/apps/governance/sagemaker-project-app/README.md#deployed-resources).
 
+#### Bedrock Builder Module
+
+- Added `memories` for AgentCore Memory, with semantic, summary, user preference and episodic strategies, explicit event and record expiry, and access and erasure roles. See [AgentCore memories](packages/apps/ai/bedrock-builder-app/README.md#agentcore-memories).
+
 ### Bug Fixes
 
 - Fixed the DataOps DataBrew module rejecting profile job statistic override `parameters` with a config shape error; the parameters now pass through to the job's profile configuration.

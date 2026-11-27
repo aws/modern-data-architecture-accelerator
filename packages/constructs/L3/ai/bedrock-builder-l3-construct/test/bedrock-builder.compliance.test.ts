@@ -16,6 +16,7 @@ import {
   AuroraServerlessPgVectorProps,
 } from '@aws-mdaa/bedrock-knowledge-base-l3-construct';
 import { BedrockGuardrailProps, NamedGuardrailProps } from '@aws-mdaa/bedrock-guardrail-l3-construct';
+import { MemoryStrategyType } from '@aws-mdaa/bedrock-agentcore-memory-l3-construct';
 
 // Mock the resolveModelArn function, keeping the module's other exports real - a bare factory would
 // leave them undefined for any construct under test that imports one.
@@ -2684,7 +2685,7 @@ describe('Bedrock Builder Compliance Stack Tests', () => {
 
   describe('AgentCore Gateway Compliance', () => {
     // Validate the new gateway resources — the shared module CMK's consolidated AgentCore gateway-role
-    // and vended-log-delivery grants (grantGatewaysKeyUsage) plus the Gateway, GatewayTarget, and the
+    // and vended-log-delivery grants (grantVendedLogDeliveryKeyUsage) plus the Gateway, GatewayTarget, and the
     // scoped lambda:InvokeFunction ManagedPolicies from createGateways — against the AwsSolutions,
     // NIST, HIPAA, and PCI rulesets. Configures a gateway with a Lambda target (via the shared pool)
     // and both a by-ref and an inline interceptor so the invoke policies and encryption grants are
@@ -2835,6 +2836,62 @@ describe('Bedrock Builder Compliance Stack Tests', () => {
         expect(rule.Properties?.CidrIp).toBeUndefined();
         expect(rule.Properties?.SourceSecurityGroupId).toBeDefined();
       });
+    });
+
+    testApp.checkCdkNagCompliance(testApp.testStack);
+  });
+
+  describe('AgentCore Memory Compliance', () => {
+    // Runs the AwsSolutions / NIST / HIPAA / PCI rulesets over the resources the builder synthesizes for
+    // its `memories` map: the memories (on the module CMK), the access and erasure policies with their
+    // key-use grants, the resource-based policy, and the PII-masked log delivery. Grant-level assertions
+    // live in the memory L3 tests; this block is nag coverage plus a presence check.
+    const testApp = new MdaaTestApp();
+    const roleHelper = new MdaaRoleHelper(testApp.testStack, testApp.naming);
+
+    const constructProps: BedrockBuilderL3ConstructProps = {
+      dataAdminRoles: [dataAdminRoleRef],
+      roleHelper,
+      naming: testApp.naming,
+      memories: {
+        'repo-lessons': {
+          eventExpiryDays: 7,
+          strategies: {
+            repo_episodes: {
+              type: MemoryStrategyType.EPISODIC,
+              namespace: '/repos/{actorId}/issues/{sessionId}/',
+              reflectionNamespace: '/repos/{actorId}/',
+              recordExpiryDays: 90,
+            },
+          },
+          accessRoles: [{ arn: 'arn:test-partition:iam::test-account:role/orchestrator', namespacePrefix: '/repos/' }],
+          erasureRoles: [{ arn: 'arn:test-partition:iam::test-account:role/memory-admin' }],
+          restrictToListedRoles: true,
+          logDelivery: { logRetentionDays: 90 },
+        },
+        'support-memory': {
+          eventExpiryDays: 30,
+          strategies: {
+            facts: { type: MemoryStrategyType.SEMANTIC, namespace: '/support/{actorId}/facts/', recordExpiryDays: 180 },
+            summaries: {
+              type: MemoryStrategyType.SUMMARIZATION,
+              namespace: '/support/{actorId}/sessions/{sessionId}/',
+              recordExpiryDays: 'never',
+            },
+          },
+          accessRoles: [
+            { arn: 'arn:test-partition:iam::test-account:role/support-agent', actorIdFromPrincipalTag: 'support-user' },
+          ],
+        },
+      },
+    };
+
+    new BedrockBuilderL3Construct(testApp.testStack, 'test-construct', constructProps);
+
+    const template = Template.fromStack(testApp.testStack);
+    test('Memory resources are present', () => {
+      template.resourceCountIs('AWS::BedrockAgentCore::Memory', 2);
+      template.resourceCountIs('AWS::BedrockAgentCore::ResourcePolicy', 1);
     });
 
     testApp.checkCdkNagCompliance(testApp.testStack);

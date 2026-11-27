@@ -7,7 +7,7 @@ import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Template } from 'aws-cdk-lib/assertions';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { RetentionDays } from 'aws-cdk-lib/aws-logs';
-import { createMdaaVendedLogDelivery } from '../lib';
+import { BUILTIN_DATA_IDENTIFIERS, createMdaaVendedLogDelivery } from '../lib';
 
 const RESOURCE_ARN = 'arn:test-partition:bedrock:test-region:test-account:knowledge-base/kb-abc123';
 const PATH_PREFIX = '/aws/vendedlogs/bedrock/knowledge-base/';
@@ -116,6 +116,50 @@ describe('createMdaaVendedLogDelivery', () => {
     expect(logGroup.Properties.RetentionInDays).toBe(90);
   });
 
+  test('masks PII with the built-in identifiers plus any additional ones when dataProtection is set', () => {
+    const key = new Key(testApp.testStack, 'Key');
+    createMdaaVendedLogDelivery(testApp.testStack, {
+      encryptionKey: key,
+      logGroupNamePathPrefix: PATH_PREFIX,
+      resourceName: 'my-kb',
+      resourceArn: RESOURCE_ARN,
+      logType: 'APPLICATION_LOGS',
+      naming: testApp.naming,
+      idPrefix: 'kb-',
+      dataProtection: { policyName: 'test-data-protection', additionalIdentifiers: ['DriversLicense-US'] },
+    });
+    const logGroup = Object.values(Template.fromStack(testApp.testStack).findResources('AWS::Logs::LogGroup'))[0];
+    const policy = logGroup.Properties.DataProtectionPolicy;
+    expect(policy.Name).toBe('test-data-protection');
+    const expectedIdentifiers = [
+      ...BUILTIN_DATA_IDENTIFIERS.map(identifier => identifier.name),
+      'DriversLicense-US',
+    ].map(name => `arn:aws:dataprotection::aws:data-identifier/${name}`);
+    // Both the audit and the masking statements cover every identifier.
+    policy.Statement.forEach((statement: { DataIdentifier: string[] }) =>
+      expect(statement.DataIdentifier).toEqual(expectedIdentifiers),
+    );
+    expect(policy.Statement.map((statement: { Operation: object }) => Object.keys(statement.Operation)[0])).toEqual([
+      'Audit',
+      'Deidentify',
+    ]);
+  });
+
+  test('applies no data protection policy when dataProtection is omitted', () => {
+    const key = new Key(testApp.testStack, 'Key');
+    createMdaaVendedLogDelivery(testApp.testStack, {
+      encryptionKey: key,
+      logGroupNamePathPrefix: PATH_PREFIX,
+      resourceName: 'my-kb',
+      resourceArn: RESOURCE_ARN,
+      logType: 'APPLICATION_LOGS',
+      naming: testApp.naming,
+      idPrefix: 'kb-',
+    });
+    const logGroup = Object.values(Template.fromStack(testApp.testStack).findResources('AWS::Logs::LogGroup'))[0];
+    expect(logGroup.Properties.DataProtectionPolicy).toBeUndefined();
+  });
+
   test('orders the delivery after the delivery source via an explicit DependsOn', () => {
     // CfnDelivery references the source by NAME (a string), not by resource, so CDK adds no implicit
     // ordering — the helper wires delivery.addResourceDependency(deliverySource). Pin that so a regression
@@ -198,6 +242,23 @@ describe('createMdaaVendedLogDelivery Compliance', () => {
     logType: 'APPLICATION_LOGS',
     naming: testApp.naming,
     idPrefix: 'kb-',
+  });
+
+  testApp.checkCdkNagCompliance(testApp.testStack);
+});
+
+describe('createMdaaVendedLogDelivery Compliance with data protection', () => {
+  const testApp = new MdaaTestApp();
+  const key = new Key(testApp.testStack, 'Key', { enableKeyRotation: true });
+  createMdaaVendedLogDelivery(testApp.testStack, {
+    encryptionKey: key,
+    logGroupNamePathPrefix: PATH_PREFIX,
+    resourceName: 'my-kb',
+    resourceArn: RESOURCE_ARN,
+    logType: 'APPLICATION_LOGS',
+    naming: testApp.naming,
+    idPrefix: 'kb-',
+    dataProtection: { policyName: 'test-data-protection', additionalIdentifiers: ['DriversLicense-US'] },
   });
 
   testApp.checkCdkNagCompliance(testApp.testStack);

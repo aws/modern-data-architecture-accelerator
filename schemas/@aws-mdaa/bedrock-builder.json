@@ -4378,6 +4378,225 @@
             ],
             "type": "object"
         },
+        "MemoryAccessRoleProperty": {
+            "additionalProperties": false,
+            "description": "A role granted data-plane access to the memory: `CreateEvent`, `GetEvent` and `ListEvents`, plus\n`RetrieveMemoryRecords`, `ListMemoryRecords` and, without a `namespacePrefix`, `GetMemoryRecord`, on\nthis memory's ARN only, and use of the memory's KMS key through AgentCore. No delete actions and no\ncontrol-plane actions.\n\nUse cases: an agent or orchestrator that writes conversations and retrieves extracted records\n\nAWS: IAM customer-managed policy attached to the referenced role\n\nValidation: a role reference (id, arn or name); the role must be in this account and not SSO-managed",
+            "properties": {
+                "actorIdFromPrincipalTag": {
+                    "description": "Binds the event actions to the caller's own actor: `bedrock-agentcore:actorId` must equal the\nvalue of this principal tag on the calling session. Meaningful only when principals map to actors,\nsuch as a per-user agent session tagged with the user. Record reads carry no actorId key, so\nalso set namespacePrefix with the same `${aws:PrincipalTag/<tag>}` segment, or every session of\nthe role can read every actor's records; synth warns when it is missing.\n\nUse cases: aligning the actor key with the authenticated identity (Agentic AI Lens AGENTPERF03-BP01)\n\nAWS: IAM condition bedrock-agentcore:actorId == ${aws:PrincipalTag/<tag>}\n\nValidation: Optional; an IAM tag key, 1-128 characters",
+                    "pattern": "^[a-zA-Z0-9_.:/=+@-]{1,128}$",
+                    "type": "string"
+                },
+                "arn": {
+                    "description": "Full IAM role ARN for cross-account role references and explicit role identification.\n\nUse cases: Cross-account role references; Explicit role binding; Multi-account deployments\n\nAWS: Full IAM role ARN (arn:aws:iam::ACCOUNT:role/ROLE-NAME)\n\nValidation: Optional; must be a valid IAM role ARN if provided",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "IAM role unique identifier for role resolution using the role's AWS-generated ID.\n\nUse cases: Stable role references; Role resolution by unique ID; Immutable role binding\n\nAWS: IAM role unique ID (e.g., AROA...)\n\nValidation: Optional; must be a valid IAM role unique ID if provided",
+                    "type": "string"
+                },
+                "immutable": {
+                    "description": "Flag indicating whether the referenced role should be treated as immutable and not modified by MDAA operations.\n\nUse cases: Pre-existing role protection; Externally managed roles; Read-only role references\n\nAWS: Controls whether MDAA attaches policies or modifies the referenced IAM role\n\nValidation: Optional boolean; defaults to false",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "IAM role name for role resolution within the same AWS account.\n\nUse cases: Same-account role references; Role name-based resolution; Local IAM role binding\n\nAWS: IAM role name resolved via GetRole within the deployment account\n\nValidation: Optional; must be a valid IAM role name; mutually preferred with arn/id for resolution",
+                    "type": "string"
+                },
+                "namespacePrefix": {
+                    "description": "Restricts the record reads to namespaces under this prefix, with `StringLike\nbedrock-agentcore:namespace \"<prefix>*\"`, and reads by hierarchy path to paths under it, with\n`StringLike bedrock-agentcore:namespacePath \"<prefix>*\"`. A read that names neither, or one outside\nthe prefix, is then denied. Event actions carry no namespace key, so they are unaffected. A segment\nmay be `${aws:PrincipalTag/<tag>}`, which IAM replaces with that tag's value on the calling\nsession, so a per-user session reads only its own records, for example\n`/support/${aws:PrincipalTag/support-user}/`. `GetMemoryRecord` is then not granted: a read of one\nrecord by its ID does not satisfy the condition, even inside the prefix, so the role reads records\nwith `ListMemoryRecords` and `RetrieveMemoryRecords`.\n\nUse cases: one role per tenant or repository subtree; per-user record reads; a backstop to application-side scoping\n\nAWS: IAM condition keys bedrock-agentcore:namespace and bedrock-agentcore:namespacePath\n\nValidation: Optional; starts and ends with '/'; segments of letters, digits, '-' and '_', or `${aws:PrincipalTag/<tag>}`",
+                    "pattern": "^/(([a-zA-Z0-9_-]+|\\$\\{aws:PrincipalTag/[a-zA-Z0-9_.:/=+@-]{1,128}\\})/)+$|^/$",
+                    "type": "string"
+                },
+                "refId": {
+                    "description": "Unique identifier for the role reference within a configuration scope, enabling role lookup and deduplication.\n\nUse cases: Role reference identification; Configuration deduplication; Role lookup key\n\nAWS: Logical identifier for IAM role references within MDAA configuration\n\nValidation: Optional; must be unique within the configuration scope if provided",
+                    "type": "string"
+                },
+                "sso": {
+                    "description": "Flag indicating the role should be resolved as an AWS SSO auto-generated role.\n\nUse cases: AWS IAM Identity Center integration; SSO permission set role binding; Federated access\n\nAWS: Resolves role via AWS SSO/Identity Center auto-generated role naming convention\n\nValidation: Optional boolean; defaults to false",
+                    "type": "boolean"
+                }
+            },
+            "type": "object"
+        },
+        "MemoryConfigProps": {
+            "additionalProperties": false,
+            "description": "Configuration for a Bedrock AgentCore Memory: short-term events and the long-term strategies that\nextract records from them. The memory is always encrypted with the caller's customer-managed key\nand retained on stack deletion.\n\nIsolation between actors rests on the `actorId` and `sessionId` the caller passes. The service\nchecks them against no identity, so passing the wrong value reads or writes another actor's\nmemory; deriving them from an authenticated identity is application work.\n\nUse cases: agents that remember across sessions, per-user or per-tenant long-term memory\n\nAWS: AWS::BedrockAgentCore::Memory\n\nValidation: eventExpiryDays is required; see each strategy\n\nName-less base of the memory config surface, so an orchestrating module (bedrock-builder) can key a\nmemory by name, while {@link BedrockAgentcoreMemoryProps} adds `memoryName` and the key back.",
+            "properties": {
+                "accessRoles": {
+                    "description": "Roles granted data-plane access to this memory (see {@link MemoryAccessRoleProperty}).\n\nUse cases: the agent runtime or orchestrator that reads and writes the memory\n\nAWS: IAM customer-managed policies attached to the referenced roles\n\nValidation: Optional; MemoryAccessRoleProperty[]",
+                    "items": {
+                        "$ref": "#/definitions/MemoryAccessRoleProperty"
+                    },
+                    "type": "array"
+                },
+                "description": {
+                    "description": "Description of the memory.\n\nUse cases: documentation\n\nAWS: AWS::BedrockAgentCore::Memory Description\n\nValidation: Optional; String; 1-4096 characters",
+                    "type": "string"
+                },
+                "erasureRoles": {
+                    "description": "Roles granted the deletion path: `DeleteEvent`, `DeleteMemoryRecord` and\n`BatchDeleteMemoryRecords`, plus the list actions needed to find what to delete (`ListActors`,\n`ListSessions`, `ListEvents`, `ListMemoryRecords`). Kept apart from accessRoles so that an agent\ncannot erase memory and an eraser cannot write it.\n\nUse cases: erasure requests, quarantining a poisoned record\n\nAWS: IAM customer-managed policies attached to the referenced roles\n\nValidation: Optional; MdaaRoleRef[]; the roles must be in this account and not SSO-managed",
+                    "items": {
+                        "$ref": "#/definitions/MdaaRoleRef"
+                    },
+                    "type": "array"
+                },
+                "eventExpiryDays": {
+                    "description": "Days short-term events (the raw conversation turns) are kept. There is no default: retention for\nevents and for long-term records are separate, explicit decisions.\n\nUse cases: keeping transcripts only until extraction has run, conversation history windows\n\nAWS: AWS::BedrockAgentCore::Memory EventExpiryDuration\n\nValidation: Required; integer 3-3650",
+                    "maximum": 3650,
+                    "minimum": 3,
+                    "type": "integer"
+                },
+                "logDelivery": {
+                    "$ref": "#/definitions/MemoryLogDeliveryProperty",
+                    "description": "Memory log delivery. Omit for the default: enabled, indefinite retention, PII masking.\n\nUse cases: audit logging, retention tuning, opt-out\n\nAWS: CloudWatch Logs vended delivery (DeliverySource / DeliveryDestination / Delivery)\n\nValidation: Optional; MemoryLogDeliveryProperty"
+                },
+                "restrictToListedRoles": {
+                    "default": false,
+                    "description": "Attaches a resource-based policy that denies every Memory data-plane action to any principal not\nlisted in accessRoles or erasureRoles, so an identity-policy grant elsewhere in the account cannot\nwiden access to this memory. Control-plane actions are not covered. Off by default because the Deny\nalso cuts off any access granted outside this module, such as a role another team grants with its\nown identity policy; without it, the module still grants only the listed roles. The policy is\nretained with the memory.\n\nUse cases: making the memory enforce its own access list\n\nAWS: AWS::BedrockAgentCore::ResourcePolicy\n\nValidation: Optional; Boolean; requires at least one accessRoles or erasureRoles entry",
+                    "type": "boolean"
+                },
+                "strategies": {
+                    "$ref": "#/definitions/NamedMemoryStrategyProps",
+                    "description": "Long-term strategies, keyed by strategy name. Each extracts records from events through an\nAmazon Bedrock model, so conversation content travels through a model on its way into durable\nstorage. Without strategies the memory keeps short-term events only.\n\nUse cases: facts, preferences, session summaries, episodes and reflections\n\nAWS: AWS::BedrockAgentCore::Memory MemoryStrategies\n\nValidation: Optional; NamedMemoryStrategyProps"
+                }
+            },
+            "required": [
+                "eventExpiryDays"
+            ],
+            "type": "object"
+        },
+        "MemoryLogDeliveryProperty": {
+            "additionalProperties": false,
+            "description": "Memory log delivery. MDAA provisions a CMK-encrypted CloudWatch Logs vended delivery of the\nmemory's application logs (extraction and consolidation progress, with actor, session and\nnamespace identifiers), with PII masking always on.\n\nUse cases: audit and troubleshooting of extraction, retention tuning, opt-out\n\nAWS: AWS::Logs::DeliverySource / DeliveryDestination / Delivery + a CWL destination log group\n\nValidation: Optional; omit for the default (enabled, indefinite retention)",
+            "properties": {
+                "dataProtection": {
+                    "$ref": "#/definitions/DataProtectionProperty",
+                    "description": "Additional data identifiers to mask in the memory's logs. A built-in set of PII identifiers is\nalways masked; this can only add to it.\n\nUse cases: extending PII masking with organization-specific identifiers\n\nAWS: CloudWatch Logs Data Protection Policy\n\nValidation: Optional; DataProtectionProperty; additive only"
+                },
+                "enabled": {
+                    "default": true,
+                    "description": "Whether to provision the log delivery. Set `false` to opt out - not recommended: the memory's\nextraction and consolidation activity, which shows what was derived from which actor and session,\nis then not recorded anywhere. Opt out only where another control captures that activity, or for\na memory that holds no personal data.\n\nUse cases: opting out of memory log capture where another control records extraction activity\n\nAWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + destination log group\n\nValidation: Optional; Boolean",
+                    "type": "boolean"
+                },
+                "logRetentionDays": {
+                    "default": 9999,
+                    "description": "Retention (in days) for the destination log group. Accepts any CloudWatch Logs `RetentionDays`\nvalue; `9999` means never-expire, which is also the result of omitting the field. Indefinite by\ndefault, like the module's Runtime and Gateway log groups, because these logs record what was\nextracted from which actor and session, which an audit or erasure request may need after the events\nthemselves have expired. Set a finite window where data-minimization rules require one.\n\nUse cases: cost control, compliance retention windows\n\nAWS: AWS::Logs::LogGroup RetentionInDays\n\nValidation: Optional; must be a valid CloudWatch Logs RetentionDays value (9999 for never-expire)",
+                    "type": "number"
+                }
+            },
+            "type": "object"
+        },
+        "MemoryRecordFieldProperty": {
+            "additionalProperties": false,
+            "description": "One metadata field on the records a strategy produces.\n\nUse cases: source provenance on extracted records, filtering retrieval by an attribute\n\nAWS: AWS::BedrockAgentCore::Memory MetadataSchemaEntry (+ IndexedKey when indexed)\n\nValidation: see each property",
+            "properties": {
+                "definition": {
+                    "description": "What the field means. When set, the model infers the value from the conversation\n(`LLM_INFERRED`). When omitted, the value is copied verbatim from the `CreateEvent` metadata of\nthe same key (`STRICTLY_CONSISTENT`), and events with different values are never extracted or\nconsolidated together.\n\nUse cases: model-inferred attributes such as topic; omit for exact values the caller knows, such as an issue number\n\nAWS: MetadataSchemaEntry ExtractionType + ExtractionConfig.LlmExtractionConfig.Definition\n\nValidation: Optional; String; 1-1000 characters; omitted fields need type STRING and indexed true, at most 3 per strategy, and are not supported on SUMMARIZATION",
+                    "type": "string"
+                },
+                "indexed": {
+                    "default": false,
+                    "description": "Whether retrieval can filter on this field. An indexed key cannot be removed from a memory once\nadded.\n\nUse cases: filtering RetrieveMemoryRecords / ListMemoryRecords by the field\n\nAWS: AWS::BedrockAgentCore::Memory IndexedKeys\n\nValidation: Optional; Boolean; required true when the value is copied from events; at most 10 indexed keys per memory",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "Metadata key.\n\nUse cases: naming the attribute, e.g. issue_number\n\nAWS: MetadataSchemaEntry Key / IndexedKey Key\n\nValidation: Required; 1-128 characters of [a-zA-Z0-9 ._:/=+@-]; unique within the strategy",
+                    "pattern": "^[a-zA-Z0-9\\s._:/=+@-]{1,128}$",
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/definitions/MemoryRecordFieldType",
+                    "description": "Value type.\n\nUse cases: string attributes, tag lists, numeric attributes\n\nAWS: MetadataSchemaEntry Type / IndexedKey Type\n\nValidation: Required; STRING | STRINGLIST | NUMBER; must be STRING when the value is copied from events"
+                }
+            },
+            "required": [
+                "name",
+                "type"
+            ],
+            "type": "object"
+        },
+        "MemoryRecordFieldType": {
+            "description": "Value types of a memory record metadata field.",
+            "enum": [
+                "STRING",
+                "STRINGLIST",
+                "NUMBER"
+            ],
+            "type": "string"
+        },
+        "MemoryRecordSchemaProperty": {
+            "additionalProperties": false,
+            "description": "Metadata schema for the records a strategy produces.\n\nUse cases: source provenance on extracted records (SRA-AI \"retain source provenance\"), metadata filters\n\nAWS: AWS::BedrockAgentCore::Memory MemoryRecordSchema\n\nValidation: 1-20 fields",
+            "properties": {
+                "fields": {
+                    "description": "Fields on the records this strategy produces.\n\nUse cases: provenance, filtering\n\nAWS: MemoryRecordSchema MetadataSchema\n\nValidation: Required; 1-20 MemoryRecordFieldProperty entries",
+                    "items": {
+                        "$ref": "#/definitions/MemoryRecordFieldProperty"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "fields"
+            ],
+            "type": "object"
+        },
+        "MemoryStrategyProps": {
+            "additionalProperties": false,
+            "description": "A long-term memory strategy: what the service extracts from short-term events, where the records\ngo, and how long they are kept.\n\nUse cases: facts, preferences, session summaries, episodes and reflections\n\nAWS: AWS::BedrockAgentCore::Memory MemoryStrategy\n\nValidation: see each property; strategies of the same retention group must agree on recordExpiryDays",
+            "properties": {
+                "description": {
+                    "description": "Description of the strategy.\n\nUse cases: documentation\n\nAWS: *MemoryStrategy Description\n\nValidation: Optional; String; 1-4096 characters",
+                    "type": "string"
+                },
+                "namespace": {
+                    "description": "Namespace template the strategy writes records under. The namespace is the isolation boundary\nbetween actors, and the service fills `{actorId}` and `{sessionId}` from whatever the caller\npasses to `CreateEvent`; nothing checks them against an authenticated identity.\n\nUse cases: one namespace per user, tenant, repository or session\n\nAWS: *MemoryStrategy NamespaceTemplates (one entry)\n\nValidation: Required; starts and ends with '/'; at most 512 characters of [a-zA-Z0-9-_/] plus {actorId}, {sessionId}, {memoryStrategyId}; SUMMARIZATION must include {sessionId}",
+                    "maxLength": 512,
+                    "pattern": "^/(([a-zA-Z0-9_/-]|\\{(actorId|sessionId|memoryStrategyId)\\})+/)?$",
+                    "type": "string"
+                },
+                "recordExpiryDays": {
+                    "description": "Days a long-term record is kept after it is created, or `never`. There is no default: the\nservice's own default is to keep records forever, so that choice has to be written out. A\nchange applies only to records created after it.\n\nUse cases: retention limits for extracted personal data, keeping curated lessons\n\nAWS: *MemoryStrategy RecordExpirySpecification.RecordExpiryDurationDays\n\nValidation: Required; integer >= 31, or 'never'; SEMANTIC and USER_PREFERENCE strategies must agree, as must SUMMARIZATION and EPISODIC",
+                    "minimum": 31,
+                    "pattern": "^never$",
+                    "type": [
+                        "string",
+                        "number"
+                    ]
+                },
+                "recordSchema": {
+                    "$ref": "#/definitions/MemoryRecordSchemaProperty",
+                    "description": "Metadata on the records this strategy produces.\n\nUse cases: source provenance, metadata filters\n\nAWS: *MemoryStrategy MemoryRecordSchema (+ memory IndexedKeys)\n\nValidation: Optional; MemoryRecordSchemaProperty"
+                },
+                "reflectionNamespace": {
+                    "description": "Namespace template the EPISODIC strategy writes reflections under. Reflections at a level above\n`{actorId}` combine episodes of different actors.\n\nUse cases: lessons per actor across sessions\n\nAWS: EpisodicMemoryStrategy ReflectionConfiguration.NamespaceTemplates\n\nValidation: Required for EPISODIC, not allowed otherwise; same format as namespace, and a prefix of it",
+                    "maxLength": 512,
+                    "pattern": "^/(([a-zA-Z0-9_/-]|\\{(actorId|sessionId|memoryStrategyId)\\})+/)?$",
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/definitions/MemoryStrategyType",
+                    "description": "Strategy type.\n\nUse cases: choosing what the service extracts\n\nAWS: MemoryStrategy *MemoryStrategy member\n\nValidation: Required; SEMANTIC | SUMMARIZATION | USER_PREFERENCE | EPISODIC"
+                }
+            },
+            "required": [
+                "namespace",
+                "recordExpiryDays",
+                "type"
+            ],
+            "type": "object"
+        },
+        "MemoryStrategyType": {
+            "description": "Long-term memory strategy types MDAA supports. Each renders the matching built-in strategy.",
+            "enum": [
+                "SEMANTIC",
+                "SUMMARIZATION",
+                "USER_PREFERENCE",
+                "EPISODIC"
+            ],
+            "type": "string"
+        },
         "MetadataEntry": {
             "additionalProperties": false,
             "description": "An entry in the construct metadata table.",
@@ -4604,6 +4823,20 @@
             "additionalProperties": {
                 "$ref": "#/definitions/BedrockKnowledgeBaseProps"
             },
+            "type": "object"
+        },
+        "NamedMemoryProps": {
+            "additionalProperties": {
+                "$ref": "#/definitions/MemoryConfigProps"
+            },
+            "description": "Map of memory name to {@link MemoryConfigProps}. The key becomes the child construct id suffix\n(`bedrock-memory-<name>`), the SSM path segment, and the derived, MDAA-named memory name.",
+            "type": "object"
+        },
+        "NamedMemoryStrategyProps": {
+            "additionalProperties": {
+                "$ref": "#/definitions/MemoryStrategyProps"
+            },
+            "description": "Map of strategy name to {@link MemoryStrategyProps}. The key is the strategy `Name`, used as given.",
             "type": "object"
         },
         "NamedS3DataSource": {
@@ -5965,7 +6198,7 @@
             "description": "Bedrock AgentCore Harness configurations - a declarative agent loop (model + system prompt +\ntools) - keyed by harness name. A harness's `guardrail.id` and\n`tools[].agentCoreGateway.gatewayArn` may use a `config:<name>` reference into the sibling\n`guardrails` / `gateways` maps, resolved to the live resource.\n\nUse cases: declarative tool-using/RAG agents\n\nAWS: AWS::BedrockAgentCore::Harness\n\nValidation: Optional; NamedHarnessProps (map of harness name to config)"
         },
         "kmsKeyArn": {
-            "description": "Existing KMS key ARN for encrypting all Bedrock resources in this module — knowledge bases,\nguardrails, the shared Lambda pool, and AgentCore gateways and harnesses all use this single key.\nIf omitted, one customer-managed key is created automatically and shared across them.\n\nWhen an existing key is provided, its key policy must already grant the required service and\nexecution-role use (the module cannot mutate an imported key's policy) — including the AgentCore\ngateway grants when gateways are configured.\n\nUse cases: Customer-controlled encryption, security compliance, key reuse\n\nAWS: KMS key for Bedrock resource encryption\n\nValidation: Optional; String; must be valid KMS key ARN",
+            "description": "Existing KMS key ARN for encrypting all Bedrock resources in this module — knowledge bases,\nguardrails, the shared Lambda pool, and AgentCore gateways, harnesses and memories all use this\nsingle key. If omitted, one customer-managed key is created automatically and shared across them.\nChanging the key replaces every memory, which fails while the memory keeps its name.\n\nWhen an existing key is provided, its key policy must already grant the required service and\nexecution-role use (the module cannot mutate an imported key's policy) — including the AgentCore\ngateway grants when gateways are configured.\n\nUse cases: Customer-controlled encryption, security compliance, key reuse\n\nAWS: KMS key for Bedrock resource encryption\n\nValidation: Optional; String; must be valid KMS key ARN",
             "type": "string"
         },
         "knowledgeBases": {
@@ -5975,6 +6208,10 @@
         "lambdaFunctions": {
             "$ref": "#/definitions/LambdaFunctionProps",
             "description": "Lambda functions and layers for gateway tools, gateway interceptors, and knowledge base custom\ntransformations, referenced via `generated-function:<name>`.\n\nUse cases: Gateway tool logic, external API integration, custom document transformation\n\nAWS: Lambda functions/layers\n\nValidation: Optional; LambdaFunctionProps"
+        },
+        "memories": {
+            "$ref": "#/definitions/NamedMemoryProps",
+            "description": "Bedrock AgentCore Memory configurations, keyed by memory name: short-term events plus the\nlong-term strategies that extract records from them. Each memory is encrypted with the module's\nKMS key, retained on stack deletion, and publishes its ARN and id to SSM under the `memory`\nresource type. Isolation between actors rests on the actorId and sessionId the caller passes,\nwhich the service checks against no identity.\n\nUse cases: agents that remember across sessions, per-user or per-tenant long-term memory\n\nAWS: AWS::BedrockAgentCore::Memory\n\nValidation: Optional; NamedMemoryProps (map of memory name to config)"
         },
         "nag_suppressions": {
             "$ref": "#/definitions/MdaaNagSuppressionConfigs",

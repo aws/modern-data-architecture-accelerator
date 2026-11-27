@@ -7,7 +7,7 @@ import { IMdaaResourceNaming, MdaaResourceType } from '@aws-mdaa/naming';
 import { IKey } from 'aws-cdk-lib/aws-kms';
 import { CfnDelivery, CfnDeliveryDestination, CfnDeliverySource, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
-import { MdaaLogGroup } from './loggroup';
+import { MdaaLogGroup, MdaaLogGroupDataProtection } from './loggroup';
 
 /**
  * Props for {@link createMdaaVendedLogDelivery}.
@@ -71,6 +71,11 @@ export interface MdaaVendedLogDeliveryProps {
    * @default '' (empty)
    */
   readonly idSuffix?: string;
+  /**
+   * Masks PII in the delivered log events with a data protection policy on the destination log group.
+   * @default - no data protection policy
+   */
+  readonly dataProtection?: MdaaLogGroupDataProtection;
 }
 
 /**
@@ -106,6 +111,7 @@ export function createMdaaVendedLogDelivery(
     logGroupName: props.resourceName,
     retention: props.retention ?? RetentionDays.INFINITE,
     naming: props.naming,
+    dataProtection: props.dataProtection,
   });
 
   const deliverySource = new CfnDeliverySource(scope, `${props.idPrefix}logsource${idSuffix}`, {

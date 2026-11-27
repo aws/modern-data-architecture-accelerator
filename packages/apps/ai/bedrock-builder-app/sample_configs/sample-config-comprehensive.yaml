@@ -4,9 +4,10 @@
 # sources and multiple parsing and chunking strategies; Lambda
 # functions; a versioned guardrail with intervention alarms; an
 # AgentCore Gateway serving a Lambda tool and a knowledge base;
-# shared VPC endpoints; and an AgentCore Harness with production
+# shared VPC endpoints; an AgentCore Harness with production
 # settings (JWT auth, guardrail, tool allowlist, private
-# networking, PII masking, log retention, pinned endpoint).
+# networking, PII masking, log retention, pinned endpoint); and
+# AgentCore memories with every built-in strategy type.
 #
 # Alternatives to choices made here are shown elsewhere: an
 # existing kmsKeyArn (sample-config-kb-only.yaml); a
@@ -1083,3 +1084,93 @@ harnesses:
       name: 'prod'
       description: 'Production endpoint pinned to a released harness version'
       targetVersion: '1'
+
+# (Optional) AgentCore memories, keyed by memory name. SCHEMA.md and
+# the module README describe each field.
+memories:
+  # Per-repository lessons for a coding agent
+  repo-lessons:
+    # (Optional) Description of the memory
+    description: 'Episodes and lessons from coding-agent sessions, one namespace per repository'
+    # Days raw events are kept, 3-3650
+    eventExpiryDays: 7
+    # (Optional) Long-term strategies, keyed by strategy name
+    strategies:
+      repo_episodes:
+        # SEMANTIC | SUMMARIZATION | USER_PREFERENCE | EPISODIC
+        type: EPISODIC
+        # (Optional) Description of the strategy
+        description: 'What the agent tried on one issue, what failed, and what worked'
+        # Where records go; starts and ends with '/'
+        namespace: '/repos/{actorId}/issues/{sessionId}/'
+        # EPISODIC only: where reflections go, a prefix of namespace
+        reflectionNamespace: '/repos/{actorId}/'
+        # Days records are kept (>= 31), or 'never'
+        recordExpiryDays: 90
+        # (Optional) Metadata on the extracted records
+        recordSchema:
+          fields:
+            # No definition: copied from the event's metadata
+            - name: 'issue_number'
+              type: STRING
+              indexed: true
+            # With a definition: inferred by the model
+            - name: 'component'
+              type: STRING
+              definition: 'The part of the codebase the episode changed'
+            # STRING | STRINGLIST | NUMBER
+            - name: 'languages'
+              type: STRINGLIST
+              definition: 'Programming languages of the files the episode changed'
+            - name: 'files_changed'
+              type: NUMBER
+              definition: 'How many files the episode changed'
+    # (Optional) Roles that write events and read records
+    accessRoles:
+      - id: generated-role-id:coding-orchestrator
+        # (Optional) Limit record reads to this namespace subtree
+        namespacePrefix: '/repos/'
+    # (Optional) Roles that find and delete events and records. Use a
+    # dedicated role, not one of the dataAdminRoles.
+    erasureRoles:
+      - id: generated-role-id:memory-eraser
+    # (Optional) Deny the data plane to every role not listed above
+    restrictToListedRoles: true
+    # (Optional) Log delivery; PII masking is always on
+    logDelivery:
+      # (Optional) Retention in days; omit for indefinite
+      logRetentionDays: 365
+      # (Optional) Identifiers masked on top of the built-in set
+      dataProtection:
+        additionalIdentifiers:
+          - 'DriversLicense-US'
+
+  # Per-user memory for the support agent
+  support-memory:
+    eventExpiryDays: 30
+    strategies:
+      facts:
+        type: SEMANTIC
+        namespace: '/support/{actorId}/facts/'
+        # SEMANTIC and USER_PREFERENCE must agree on recordExpiryDays
+        recordExpiryDays: 180
+      preferences:
+        type: USER_PREFERENCE
+        namespace: '/support/{actorId}/preferences/'
+        recordExpiryDays: 180
+      summaries:
+        type: SUMMARIZATION
+        # Summaries are per session, so the namespace needs {sessionId}
+        namespace: '/support/{actorId}/sessions/{sessionId}/'
+        # Keep summaries indefinitely
+        recordExpiryDays: never
+    accessRoles:
+      - arn: 'arn:{{partition}}:iam::{{account}}:role/support-agent-runtime'
+        # (Optional) Bind events to the caller's principal tag
+        actorIdFromPrincipalTag: 'support-user'
+        # (Optional) Scope record reads to the same tag, so each user
+        # session reads only its own facts, preferences and summaries
+        namespacePrefix: '/support/${aws:PrincipalTag/support-user}/'
+    # (Optional) Turn log delivery off (not recommended)
+    logDelivery:
+      enabled: false

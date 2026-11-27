@@ -25,6 +25,7 @@
   "devDependencies": {
     "@aws-mdaa/bedrock-agentcore-gateway-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-harness-l3-construct": "1.10.1",
+    "@aws-mdaa/bedrock-agentcore-memory-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-constructs": "1.10.1",
     "@aws-mdaa/bedrock-guardrail-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-knowledge-base-l3-construct": "1.10.1",
@@ -57,6 +58,7 @@
   "peerDependencies": {
     "@aws-mdaa/bedrock-agentcore-gateway-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-harness-l3-construct": "1.10.1",
+    "@aws-mdaa/bedrock-agentcore-memory-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-constructs": "1.10.1",
     "@aws-mdaa/bedrock-guardrail-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-knowledge-base-l3-construct": "1.10.1",
@@ -79,6 +81,7 @@
   "dependencies": {
     "@aws-mdaa/bedrock-agentcore-gateway-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-harness-l3-construct": "1.10.1",
+    "@aws-mdaa/bedrock-agentcore-memory-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-constructs": "1.10.1",
     "@aws-mdaa/bedrock-guardrail-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-knowledge-base-l3-construct": "1.10.1",

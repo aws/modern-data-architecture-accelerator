@@ -14,6 +14,7 @@ import {
   NamedGatewayProps,
   NamedGatewayTargetProps,
   NamedHarnessProps,
+  NamedMemoryProps,
   NamedVpcEndpointSetProps,
 } from '@aws-mdaa/bedrock-builder-l3-construct';
 import { Schema } from 'ajv';
@@ -34,8 +35,9 @@ export interface BedrockBuilderConfigContents extends MdaaBaseConfigContents {
   readonly dataAdminRoles: MdaaRoleRef[];
   /**
    * Existing KMS key ARN for encrypting all Bedrock resources in this module — knowledge bases,
-   * guardrails, the shared Lambda pool, and AgentCore gateways and harnesses all use this single key.
-   * If omitted, one customer-managed key is created automatically and shared across them.
+   * guardrails, the shared Lambda pool, and AgentCore gateways, harnesses and memories all use this
+   * single key. If omitted, one customer-managed key is created automatically and shared across them.
+   * Changing the key replaces every memory, which fails while the memory keeps its name.
    *
    * When an existing key is provided, its key policy must already grant the required service and
    * execution-role use (the module cannot mutate an imported key's policy) — including the AgentCore
@@ -144,6 +146,20 @@ export interface BedrockBuilderConfigContents extends MdaaBaseConfigContents {
    **/
   readonly harnesses?: NamedHarnessProps;
   /**
+   * Bedrock AgentCore Memory configurations, keyed by memory name: short-term events plus the
+   * long-term strategies that extract records from them. Each memory is encrypted with the module's
+   * KMS key, retained on stack deletion, and publishes its ARN and id to SSM under the `memory`
+   * resource type. Isolation between actors rests on the actorId and sessionId the caller passes,
+   * which the service checks against no identity.
+   *
+   * Use cases: agents that remember across sessions, per-user or per-tenant long-term memory
+   *
+   * AWS: AWS::BedrockAgentCore::Memory
+   *
+   * Validation: Optional; NamedMemoryProps (map of memory name to config)
+   **/
+  readonly memories?: NamedMemoryProps;
+  /**
    * VPC endpoint sets, keyed by set name, giving harness sessions and knowledge base connectors a
    * private outbound path (no NAT/internet). A harness references one by name from its
    * `networkConfiguration.vpcEndpoints`, and a `knowledgeBase` gateway target from its
@@ -216,6 +232,8 @@ export class BedrockBuilderConfigParser extends MdaaAppConfigParser<BedrockBuild
    * (Optional) AgentCore Harness configurations
    */
   public readonly harnesses?: NamedHarnessProps;
+  /** (Optional) AgentCore Memory configurations */
+  public readonly memories?: NamedMemoryProps;
   /** VPC endpoint sets referenced by the module's harnesses. */
   public readonly vpcEndpoints?: NamedVpcEndpointSetProps;
 
@@ -231,6 +249,7 @@ export class BedrockBuilderConfigParser extends MdaaAppConfigParser<BedrockBuild
     this.gateways = this.configContents.gateways;
     this.gatewayTargets = this.configContents.gatewayTargets;
     this.harnesses = this.configContents.harnesses;
+    this.memories = this.configContents.memories;
     this.vpcEndpoints = this.configContents.vpcEndpoints;
   }
 }

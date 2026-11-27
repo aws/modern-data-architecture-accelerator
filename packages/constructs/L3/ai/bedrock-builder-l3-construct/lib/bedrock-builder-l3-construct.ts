@@ -68,6 +68,7 @@ import {
   ResolvedVpcEndpointAccess,
   VpcEndpointClientAccess,
 } from '@aws-mdaa/bedrock-agentcore-harness-l3-construct';
+import { BedrockAgentcoreMemoryL3Construct, MemoryConfigProps } from '@aws-mdaa/bedrock-agentcore-memory-l3-construct';
 import { VpcEndpointL3Construct } from '@aws-mdaa/vpc-endpoint-l3-construct';
 import { NamedOpensearchServerlessProps, validateAndGroupVpcEndpoints } from './vpc-endpoint-validator';
 import {
@@ -204,6 +205,26 @@ export interface NamedGatewayTargetProps {
   [targetName: string]: BuilderGatewayTargetProps;
 }
 
+// Re-export the memory config surface so the app config can import it from the builder package.
+export { MemoryConfigProps };
+export {
+  MemoryAccessRoleProperty,
+  MemoryLogDeliveryProperty,
+  MemoryRecordFieldProperty,
+  MemoryRecordSchemaProperty,
+  MemoryStrategyProps,
+  NamedMemoryStrategyProps,
+} from '@aws-mdaa/bedrock-agentcore-memory-l3-construct';
+
+/**
+ * Map of memory name to {@link MemoryConfigProps}. The key becomes the child construct id suffix
+ * (`bedrock-memory-<name>`), the SSM path segment, and the derived, MDAA-named memory name.
+ */
+export interface NamedMemoryProps {
+  /** @jsii ignore */
+  [memoryName: string]: MemoryConfigProps;
+}
+
 /** Prefix of a harness `guardrail.id` that references a guardrail in this module's `guardrails` map. */
 const GUARDRAIL_CONFIG_REF_PREFIX = 'config:';
 
@@ -255,7 +276,8 @@ export interface BedrockBuilderL3ConstructProps extends MdaaL3ConstructProps {
   readonly dataAdminRoles: MdaaRoleRef[];
   /**
    * Existing KMS key ARN for encrypting all Bedrock resources in this module — knowledge bases,
-   * guardrails, the shared Lambda pool, and AgentCore gateways and harnesses all use this single key.
+   * guardrails, the shared Lambda pool, and AgentCore gateways, harnesses and memories all use this
+   * single key. Changing the key replaces every memory, which fails while the memory keeps its name.
    * If omitted, one customer-managed key is created automatically and shared across them.
    *
    * When an existing key is provided, its key policy must already grant the required service and
@@ -363,6 +385,18 @@ export interface BedrockBuilderL3ConstructProps extends MdaaL3ConstructProps {
    * Validation: Optional; NamedHarnessProps (map of harness name to config)
    **/
   readonly harnesses?: NamedHarnessProps;
+  /**
+   * Bedrock AgentCore Memory configurations, keyed by memory name. Each memory is encrypted with the
+   * module's KMS key, retained on stack deletion, and publishes its ARN and id to SSM under the
+   * `memory` resource type.
+   *
+   * Use cases: agents that remember across sessions, per-user or per-tenant long-term memory
+   *
+   * AWS: AWS::BedrockAgentCore::Memory
+   *
+   * Validation: Optional; NamedMemoryProps (map of memory name to config)
+   **/
+  readonly memories?: NamedMemoryProps;
   /**
    * VPC endpoint sets, keyed by set name, giving harness sessions and knowledge base connectors a
    * private outbound path (no NAT/internet). A harness references one by name from its
@@ -500,6 +534,18 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
     // pool, and after the knowledge bases so `knowledgeBase` targets resolve `config:<name>` against
     // them. Gateways reuse the same module CMK as KBs/guardrails.
     const gatewayArns = this.createGateways(props, kmsKey, agentcoreContext);
+
+    // Create AgentCore memories. They reference nothing else in the module.
+    this.createMemories(props, kmsKey);
+
+    // Vended log delivery encrypts gateway and memory logs with the module key. A memory that turns its
+    // log delivery off delivers nothing, so it does not count.
+    const memoriesWithLogs = Object.values(props.memories ?? {}).filter(
+      memory => memory.logDelivery?.enabled !== false,
+    ).length;
+    if (Object.keys(props.gateways ?? {}).length + memoriesWithLogs > 0) {
+      this.grantVendedLogDeliveryKeyUsage(kmsKey);
+    }
 
     // Create AgentCore Harnesses. Runs after gateways/guardrails so `config:<name>` references in a
     // harness's `tools[].agentCoreGateway.gatewayArn` / `guardrail.id` resolve against their live
@@ -682,7 +728,7 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
    * The gateway L3 is a pure key consumer (neither creates nor grants the CMK), so the builder owns
    * the key grants: each gateway role's encryption use is granted via an identity policy (see
    * {@link grantGatewayRoleKeyUsage}) and the vended-log-delivery service grant is added once by
-   * {@link grantGatewaysKeyUsage}. No-op when no gateways are configured; target references are
+   * {@link grantVendedLogDeliveryKeyUsage}. No-op when no gateways are configured; target references are
    * validated up front.
    *
    * @returns a map of gateway name to live gateway ARN, for a Harness's
@@ -735,16 +781,35 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
       gatewayArns[gatewayName] = gatewayConstruct.gateway.attrGatewayArn;
     });
 
-    // Add the vended-log-delivery service grant once to the shared key (needs no gateway role).
-    this.grantGatewaysKeyUsage(kmsKey);
-
     return gatewayArns;
+  }
+
+  // ---------------------------------------------
+  // AgentCore Memory Methods
+  // ---------------------------------------------
+
+  /**
+   * Instantiates one {@link BedrockAgentcoreMemoryL3Construct} per entry in `props.memories`, injecting
+   * the shared module CMK. The memory L3 grants the roles it creates or references through identity
+   * policies, which the module key's policy admits through its account root statement; the vended
+   * log delivery grant is added by {@link grantVendedLogDeliveryKeyUsage}.
+   */
+  private createMemories(props: BedrockBuilderL3ConstructProps, kmsKey: IKey): void {
+    Object.entries(props.memories ?? {}).forEach(([memoryName, memoryConfig]) => {
+      new BedrockAgentcoreMemoryL3Construct(this, `bedrock-memory-${memoryName}`, {
+        ...props,
+        ...memoryConfig,
+        memoryName,
+        kmsKey,
+      });
+    });
   }
 
   /**
    * Adds the `delivery.logs.amazonaws.com` grant to the shared module CMK so vended log delivery can
-   * write CMK-encrypted records into each gateway's audit-log destination. Added once regardless of
-   * gateway count (it references no per-gateway resource).
+   * write CMK-encrypted records into each gateway's and memory's log destination. Added once regardless
+   * of how many gateways and memories there are (it references no per-resource ARN). The Sid predates
+   * memories and is kept so existing key policies do not change.
    *
    * Based on AWS's documented `AllowKMSDecryptionLogging` example for an encrypted gateway (see
    * gateway-encryption.html). Two AND-ed conditions, both verified against the live service to be
@@ -762,7 +827,7 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
    * module CMK is an imported key (`kmsKeyArn`), this call is a no-op — the customer must pre-grant
    * the key, as with the module's other service grants.
    */
-  private grantGatewaysKeyUsage(kmsKey: IKey): void {
+  private grantVendedLogDeliveryKeyUsage(kmsKey: IKey): void {
     const logSourceArnPattern = `arn:${this.partition}:logs:${this.region}:${this.account}:*`;
     kmsKey.addToResourcePolicy(
       new PolicyStatement({

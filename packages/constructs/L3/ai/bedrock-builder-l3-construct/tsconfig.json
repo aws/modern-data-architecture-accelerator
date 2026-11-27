@@ -41,6 +41,9 @@
       "path": "../bedrock-agentcore-harness-l3-construct"
     },
     {
+      "path": "../bedrock-agentcore-memory-l3-construct"
+    },
+    {
       "path": "../../../L2/bedrock-constructs"
     },
     {

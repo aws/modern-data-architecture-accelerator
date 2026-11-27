@@ -10,6 +10,14 @@
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/test-org/test-domain/generated-role/kb-execution-role/id"
     },
+    "SsmParameterValuetestorgtestdomaingeneratedrolecodingorchestratoridC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/generated-role/coding-orchestrator/id"
+    },
+    "SsmParameterValuetestorgtestdomaingeneratedrolememoryeraseridC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/generated-role/memory-eraser/id"
+    },
     "BootstrapVersion": {
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/cdk-bootstrap/hnb659fds/version",
@@ -10448,6 +10456,922 @@
         }
       }
     },
+    "bedrockbuilderbedrockmemoryrepolessonsMemory08044200": {
+      "Type": "AWS::BedrockAgentCore::Memory",
+      "Properties": {
+        "Description": "Episodes and lessons from coding-agent sessions, one namespace per repository",
+        "EncryptionKeyArn": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        },
+        "EventExpiryDuration": 7,
+        "IndexedKeys": [
+          {
+            "Key": "issue_number",
+            "Type": "STRING"
+          }
+        ],
+        "MemoryStrategies": [
+          {
+            "EpisodicMemoryStrategy": {
+              "Description": "What the agent tried on one issue, what failed, and what worked",
+              "MemoryRecordSchema": {
+                "MetadataSchema": [
+                  {
+                    "ExtractionType": "STRICTLY_CONSISTENT",
+                    "Key": "issue_number",
+                    "Type": "STRING"
+                  },
+                  {
+                    "ExtractionConfig": {
+                      "LlmExtractionConfig": {
+                        "Definition": "The part of the codebase the episode changed"
+                      }
+                    },
+                    "ExtractionType": "LLM_INFERRED",
+                    "Key": "component",
+                    "Type": "STRING"
+                  },
+                  {
+                    "ExtractionConfig": {
+                      "LlmExtractionConfig": {
+                        "Definition": "Programming languages of the files the episode changed"
+                      }
+                    },
+                    "ExtractionType": "LLM_INFERRED",
+                    "Key": "languages",
+                    "Type": "STRINGLIST"
+                  },
+                  {
+                    "ExtractionConfig": {
+                      "LlmExtractionConfig": {
+                        "Definition": "How many files the episode changed"
+                      }
+                    },
+                    "ExtractionType": "LLM_INFERRED",
+                    "Key": "files_changed",
+                    "Type": "NUMBER"
+                  }
+                ]
+              },
+              "Name": "repo_episodes",
+              "NamespaceTemplates": [
+                "/repos/{actorId}/issues/{sessionId}/"
+              ],
+              "ReflectionConfiguration": {
+                "NamespaceTemplates": [
+                  "/repos/{actorId}/"
+                ]
+              },
+              "RecordExpirySpecification": {
+                "RecordExpiryDurationDays": 90
+              }
+            }
+          }
+        ],
+        "Name": "test_org_test_env_test_domain_test_bedr_40a06dbb",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        }
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemorymemoryrepolessonsarnssm2724F388": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/memory/repo-lessons/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+            "MemoryArn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemorymemoryrepolessonsidssmFD1E49E2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/memory/repo-lessons/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+            "MemoryId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61eC6CCC71E": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-app--4e0340f7",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "bedrock-agentcore:CreateEvent",
+                "bedrock-agentcore:GetEvent",
+                "bedrock-agentcore:ListEvents"
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+                  "MemoryArn"
+                ]
+              },
+              "Sid": "MemoryEvents"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:RetrieveMemoryRecords",
+                "bedrock-agentcore:ListMemoryRecords"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "bedrock-agentcore:namespace": "/repos/*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+                  "MemoryArn"
+                ]
+              },
+              "Sid": "MemoryRecordReads"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:RetrieveMemoryRecords",
+                "bedrock-agentcore:ListMemoryRecords"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "bedrock-agentcore:namespacePath": "/repos/*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+                  "MemoryArn"
+                ]
+              },
+              "Sid": "MemoryRecordReadsByPath"
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+                "kms:GenerateDataKeyWithoutPlaintext",
+                "kms:DescribeKey"
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "bedrock-agentcore.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockcmk710EFABC",
+                  "Arn"
+                ]
+              },
+              "Sid": "MemoryKeyUseViaAgentCore"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Fn::Select": [
+              1,
+              {
+                "Fn::Split": [
+                  "/",
+                  {
+                    "Fn::Select": [
+                      5,
+                      {
+                        "Fn::Split": [
+                          ":",
+                          {
+                            "Fn::GetAtt": [
+                              "RoleResmemoryrepolessonsaccess3068e61e",
+                              "arn"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61emanagedpolicybedrockagentcorememoryaccessrepolessons3068e61earnssm8FB86BEA": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-memory-access-repo-lessons-3068e61e/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61eC6CCC71E"
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61emanagedpolicybedrockagentcorememoryaccessrepolessons3068e61enamessm800B0884": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-memory-access-repo-lessons-3068e61e/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61eC6CCC71E"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30665EFA08": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-app--301cf0ef",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "bedrock-agentcore:ListActors",
+                "bedrock-agentcore:ListSessions",
+                "bedrock-agentcore:ListEvents",
+                "bedrock-agentcore:ListMemoryRecords",
+                "bedrock-agentcore:DeleteEvent",
+                "bedrock-agentcore:DeleteMemoryRecord",
+                "bedrock-agentcore:BatchDeleteMemoryRecords"
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+                  "MemoryArn"
+                ]
+              },
+              "Sid": "MemoryErasure"
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+                "kms:GenerateDataKeyWithoutPlaintext",
+                "kms:DescribeKey"
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "bedrock-agentcore.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockcmk710EFABC",
+                  "Arn"
+                ]
+              },
+              "Sid": "MemoryKeyUseViaAgentCore"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Fn::Select": [
+              1,
+              {
+                "Fn::Split": [
+                  "/",
+                  {
+                    "Fn::Select": [
+                      5,
+                      {
+                        "Fn::Split": [
+                          ":",
+                          {
+                            "Fn::GetAtt": [
+                              "RoleResmemoryrepolessonserasured371cd30",
+                              "arn"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30managedpolicybedrockagentcorememoryerasurerepolessonsd371cd30arnssmE2185481": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-memory-erasure-repo-lessons-d371cd30/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30665EFA08"
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30managedpolicybedrockagentcorememoryerasurerepolessonsd371cd30namessmCFA93BF8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-memory-erasure-repo-lessons-d371cd30/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30665EFA08"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryResourcePolicy022E1EC7": {
+      "Type": "AWS::BedrockAgentCore::ResourcePolicy",
+      "Properties": {
+        "Policy": {
+          "Fn::Join": [
+            "",
+            [
+              "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"DenyUnlistedPrincipals\",\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":[\"bedrock-agentcore:CreateEvent\",\"bedrock-agentcore:GetEvent\",\"bedrock-agentcore:DeleteEvent\",\"bedrock-agentcore:ListEvents\",\"bedrock-agentcore:ListActors\",\"bedrock-agentcore:ListSessions\",\"bedrock-agentcore:GetMemoryRecord\",\"bedrock-agentcore:ListMemoryRecords\",\"bedrock-agentcore:RetrieveMemoryRecords\",\"bedrock-agentcore:DeleteMemoryRecord\",\"bedrock-agentcore:BatchCreateMemoryRecords\",\"bedrock-agentcore:BatchUpdateMemoryRecords\",\"bedrock-agentcore:BatchDeleteMemoryRecords\",\"bedrock-agentcore:StartMemoryExtractionJob\",\"bedrock-agentcore:ListMemoryExtractionJobs\",\"bedrock-agentcore:IngestData\"],\"Resource\":\"",
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+                  "MemoryArn"
+                ]
+              },
+              "\",\"Condition\":{\"ArnNotEquals\":{\"aws:PrincipalArn\":[\"",
+              {
+                "Fn::GetAtt": [
+                  "RoleResmemoryrepolessonsaccess3068e61e",
+                  "arn"
+                ]
+              },
+              "\",\"",
+              {
+                "Fn::GetAtt": [
+                  "RoleResmemoryrepolessonserasured371cd30",
+                  "arn"
+                ]
+              },
+              "\"]},\"BoolIfExists\":{\"aws:PrincipalIsAWSService\":\"false\"}}}]}"
+            ]
+          ]
+        },
+        "ResourceArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+            "MemoryArn"
+          ]
+        }
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsmemoryloggroup953DD85D": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "DataProtectionPolicy": {
+          "Name": "agentcore-memory-data-protection",
+          "Version": "2021-06-01",
+          "Statement": [
+            {
+              "Sid": "audit-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress",
+                "arn:aws:dataprotection::aws:data-identifier/DriversLicense-US"
+              ],
+              "Operation": {
+                "Audit": {
+                  "FindingsDestination": {}
+                }
+              }
+            },
+            {
+              "Sid": "redact-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress",
+                "arn:aws:dataprotection::aws:data-identifier/DriversLicense-US"
+              ],
+              "Operation": {
+                "Deidentify": {
+                  "MaskConfig": {}
+                }
+              }
+            }
+          ]
+        },
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        },
+        "LogGroupName": "/aws/vendedlogs/bedrock-agentcore/memory/APPLICATION_LOGS/test-org-test-env-test-domain-test-bedrock-builder-app-memory-repo-lessons",
+        "RetentionInDays": 365,
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-app"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsmemoryloggrouploggroupmemoryrepolessonsnamessmDF1DE77E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/loggroup/memory-repo-lessons/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "/aws/vendedlogs/bedrock-agentcore/memory/APPLICATION_LOGS/test-org-test-env-test-domain-test-bedrock-builder-app-memory-repo-lessons"
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsmemorylogsource92D3AFA7": {
+      "Type": "AWS::Logs::DeliverySource",
+      "Properties": {
+        "LogType": "APPLICATION_LOGS",
+        "Name": "test-org-test-env-test-domain-test-bedrock-builder--132fd4f1",
+        "ResourceArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+            "MemoryArn"
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-app"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsmemorylogdestinationB815BF9E": {
+      "Type": "AWS::Logs::DeliveryDestination",
+      "Properties": {
+        "DestinationResourceArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemoryrepolessonsmemoryloggroup953DD85D",
+            "Arn"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-bedrock-builder--132fd4f1",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-app"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsmemorylogdelivery57F47932": {
+      "Type": "AWS::Logs::Delivery",
+      "Properties": {
+        "DeliveryDestinationArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemoryrepolessonsmemorylogdestinationB815BF9E",
+            "Arn"
+          ]
+        },
+        "DeliverySourceName": "test-org-test-env-test-domain-test-bedrock-builder--132fd4f1",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-app"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockmemoryrepolessonsmemorylogsource92D3AFA7"
+      ]
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490": {
+      "Type": "AWS::BedrockAgentCore::Memory",
+      "Properties": {
+        "EncryptionKeyArn": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        },
+        "EventExpiryDuration": 30,
+        "MemoryStrategies": [
+          {
+            "SemanticMemoryStrategy": {
+              "Name": "facts",
+              "NamespaceTemplates": [
+                "/support/{actorId}/facts/"
+              ],
+              "RecordExpirySpecification": {
+                "RecordExpiryDurationDays": 180
+              }
+            }
+          },
+          {
+            "UserPreferenceMemoryStrategy": {
+              "Name": "preferences",
+              "NamespaceTemplates": [
+                "/support/{actorId}/preferences/"
+              ],
+              "RecordExpirySpecification": {
+                "RecordExpiryDurationDays": 180
+              }
+            }
+          },
+          {
+            "SummaryMemoryStrategy": {
+              "Name": "summaries",
+              "NamespaceTemplates": [
+                "/support/{actorId}/sessions/{sessionId}/"
+              ]
+            }
+          }
+        ],
+        "Name": "test_org_test_env_test_domain_test_bedro_22b8cda",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        }
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemorymemorysupportmemoryarnssm2A64312C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/memory/support-memory/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490",
+            "MemoryArn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemorymemorysupportmemoryidssm8BDDDDC6": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/memory/support-memory/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490",
+            "MemoryId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0B4EF88C0": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-app--7d004832",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "bedrock-agentcore:CreateEvent",
+                "bedrock-agentcore:GetEvent",
+                "bedrock-agentcore:ListEvents"
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "bedrock-agentcore:actorId": "${aws:PrincipalTag/support-user}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490",
+                  "MemoryArn"
+                ]
+              },
+              "Sid": "MemoryEvents"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:RetrieveMemoryRecords",
+                "bedrock-agentcore:ListMemoryRecords"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "bedrock-agentcore:namespace": "/support/${aws:PrincipalTag/support-user}/*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490",
+                  "MemoryArn"
+                ]
+              },
+              "Sid": "MemoryRecordReads"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:RetrieveMemoryRecords",
+                "bedrock-agentcore:ListMemoryRecords"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "bedrock-agentcore:namespacePath": "/support/${aws:PrincipalTag/support-user}/*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490",
+                  "MemoryArn"
+                ]
+              },
+              "Sid": "MemoryRecordReadsByPath"
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:GenerateDataKey",
+                "kms:GenerateDataKeyWithoutPlaintext",
+                "kms:DescribeKey"
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "bedrock-agentcore.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockcmk710EFABC",
+                  "Arn"
+                ]
+              },
+              "Sid": "MemoryKeyUseViaAgentCore"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          "support-agent-runtime"
+        ]
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0managedpolicybedrockagentcorememoryaccesssupportmemory648986e0arnssm628D33F0": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-memory-access-support-memory-648986e0/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0B4EF88C0"
+        }
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0managedpolicybedrockagentcorememoryaccesssupportmemory648986e0namessmDD95AA37": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-memory-access-support-memory-648986e0/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0B4EF88C0"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
     "bedrockbuilderbedrockharnesssupportharnessVpcEndpointAccessClientSecurityGroup136EFC97": {
       "Type": "AWS::EC2::SecurityGroup",
       "Properties": {
@@ -13410,6 +14334,38 @@
         }
       }
     },
+    "RoleResmemoryrepolessonsaccess3068e61e": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "roleRef": {
+          "refId": "memory-repo-lessons-access-3068e61e",
+          "id": {
+            "Ref": "SsmParameterValuetestorgtestdomaingeneratedrolecodingorchestratoridC96584B6F00A464EAD1953AFF4B05118Parameter"
+          }
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
+    "RoleResmemoryrepolessonserasured371cd30": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "roleRef": {
+          "refId": "memory-repo-lessons-erasure-d371cd30",
+          "id": {
+            "Ref": "SsmParameterValuetestorgtestdomaingeneratedrolememoryeraseridC96584B6F00A464EAD1953AFF4B05118Parameter"
+          }
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
     "customAgentCoreLogProtectionhandlerrole772ADF8C": {
       "Type": "AWS::IAM::Role",
       "Properties": {
@@ -15512,6 +16468,164 @@
         "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcoregatewaycmksupportgateway:name"
       }
     },
+    "bedrockbuilderbedrockmemoryrepolessonsMemorymemoryrepolessonsarnoutA61591B9": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+          "MemoryArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:memory:repolessons:arn"
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemorymemoryrepolessonsidoutC7F165E1": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockmemoryrepolessonsMemory08044200",
+          "MemoryId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:memory:repolessons:id"
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61emanagedpolicybedrockagentcorememoryaccessrepolessons3068e61earnout839899C5": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61eC6CCC71E"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcorememoryaccessrepolessons3068e61e:arn"
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61emanagedpolicybedrockagentcorememoryaccessrepolessons3068e61enameout4F061C50": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryAccessPolicy3068e61eC6CCC71E"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcorememoryaccessrepolessons3068e61e:name"
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30managedpolicybedrockagentcorememoryerasurerepolessonsd371cd30arnout94EE7F1E": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30665EFA08"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcorememoryerasurerepolessonsd371cd30:arn"
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30managedpolicybedrockagentcorememoryerasurerepolessonsd371cd30nameout0394D99A": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockmemoryrepolessonsMemoryErasurePolicyd371cd30665EFA08"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcorememoryerasurerepolessonsd371cd30:name"
+      }
+    },
+    "bedrockbuilderbedrockmemoryrepolessonsmemoryloggrouploggroupmemoryrepolessonsnameout9695ADE0": {
+      "Value": "/aws/vendedlogs/bedrock-agentcore/memory/APPLICATION_LOGS/test-org-test-env-test-domain-test-bedrock-builder-app-memory-repo-lessons",
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:loggroup:memoryrepolessons:name"
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemorymemorysupportmemoryarnout404C817D": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490",
+          "MemoryArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:memory:supportmemory:arn"
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemorymemorysupportmemoryidout284CAE4D": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockmemorysupportmemoryMemoryCAC8B490",
+          "MemoryId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:memory:supportmemory:id"
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0managedpolicybedrockagentcorememoryaccesssupportmemory648986e0arnout85323FC6": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0B4EF88C0"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcorememoryaccesssupportmemory648986e0:arn"
+      }
+    },
+    "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0managedpolicybedrockagentcorememoryaccesssupportmemory648986e0nameout3CF50BD2": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockmemorysupportmemoryMemoryAccessPolicy648986e0B4EF88C0"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcorememoryaccesssupportmemory648986e0:name"
+      }
+    },
     "bedrockbuilderbedrockharnesssupportharnessVpcEndpointAccessClientSecurityGroupsecuritygroupagentcoreharnessvpceclientsupportharnessidout950294ED": {
       "Value": {
         "Fn::GetAtt": [
@@ -15767,7 +16881,7 @@
       },
       "aws-us-gov": {
         "applicationId": "arn:aws-us-gov:serverlessrepo:us-gov-west-1:023102451235:applications/SecretsManagerRDSPostgreSQLRotationSingleUser",
-        "semanticVersion": "1.1.397"
+        "semanticVersion": "1.1.383"
       }
     }
   },
