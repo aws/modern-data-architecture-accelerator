@@ -5,7 +5,7 @@
 
 import { MdaaResolvableRole, MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { MdaaL3Construct, MdaaL3ConstructProps } from '@aws-mdaa/l3-construct';
-import { Arn, ArnComponents, ArnFormat } from 'aws-cdk-lib';
+import { Annotations, Arn, ArnComponents, ArnFormat, Token } from 'aws-cdk-lib';
 import { CfnDatabase, CfnDatabaseProps } from 'aws-cdk-lib/aws-glue';
 import { CfnPrincipalPermissions } from 'aws-cdk-lib/aws-lakeformation';
 import { Construct } from 'constructs';
@@ -201,6 +201,11 @@ export class LakeFormationAccessControlL3Construct extends MdaaL3Construct {
   public static readonly DATABASE_READ_PERMISSIONS: string[] = ['DESCRIBE'];
   public static readonly DATABASE_READ_WRITE_PERMISSIONS: string[] = ['DESCRIBE', 'CREATE_TABLE', 'ALTER'];
   public static readonly DATABASE_SUPER_PERMISSIONS: string[] = ['DESCRIBE', 'CREATE_TABLE', 'ALTER', 'DROP'];
+  /** Database permissions Lake Formation does not grant to a principal in another account. */
+  private static readonly CROSS_ACCOUNT_UNSUPPORTED_DATABASE_PERMISSIONS: ReadonlySet<string> = new Set([
+    'DROP',
+    'ALL',
+  ]);
 
   public static readonly TABLE_READ_PERMISSIONS: string[] = ['SELECT', 'DESCRIBE'];
   public static readonly TABLE_READ_WRITE_PERMISSIONS: string[] = ['SELECT', 'DESCRIBE', 'INSERT', 'DELETE'];
@@ -368,6 +373,14 @@ export class LakeFormationAccessControlL3Construct extends MdaaL3Construct {
       'DATABASE',
     );
 
+    const { permissions: databasePermissions, grantablePermissions: databaseGrantablePermissions } =
+      this.grantableAcrossAccounts({
+        principalIdentity,
+        principalName,
+        grantName,
+        permissions: grantProps.databasePermissions,
+        grantablePermissions: grantProps.databaseGrantablePermissions || [],
+      });
     const databaseGrant = new CfnPrincipalPermissions(this, `grant-${databaseGrantIdentifier}`, {
       resource: {
         database: {
@@ -378,10 +391,42 @@ export class LakeFormationAccessControlL3Construct extends MdaaL3Construct {
       principal: {
         dataLakePrincipalIdentifier: principalIdentity.identity,
       },
-      permissions: grantProps.databasePermissions,
-      permissionsWithGrantOption: grantProps.databaseGrantablePermissions || [],
+      permissions: databasePermissions,
+      permissionsWithGrantOption: databaseGrantablePermissions,
     });
     this.addToAccountGrants(this.account, databaseGrant, externalDependency);
+  }
+
+  /**
+   * Database permissions with DROP and ALL left out for a principal in another account, which Lake
+   * Formation rejects on a database ("Cross Account ALL or DROP is not supported for databases") and
+   * which would otherwise fail the whole deploy. Table grants are unaffected. A principal whose account
+   * is not known at synth time is treated as same-account. Warns once per grant, for both lists.
+   */
+  private grantableAcrossAccounts(props: DatabaseGrantPermissions): DatabaseGrantPermissionLists {
+    const { principalIdentity, principalName, grantName, permissions, grantablePermissions } = props;
+    const account = principalIdentity.account;
+    const external =
+      account !== undefined &&
+      !Token.isUnresolved(account) &&
+      !Token.isUnresolved(this.account) &&
+      account !== this.account;
+    if (!external) {
+      return { permissions, grantablePermissions };
+    }
+    const unsupported = LakeFormationAccessControlL3Construct.CROSS_ACCOUNT_UNSUPPORTED_DATABASE_PERMISSIONS;
+    const leftOut = [...unsupported].filter(p => permissions.includes(p) || grantablePermissions.includes(p));
+    if (leftOut.length > 0) {
+      Annotations.of(this).addWarningV2(
+        `@aws-mdaa/lakeformation-access-control:crossAccountDatabasePermission:${grantName}:${principalName}`,
+        `Principal '${principalName}' in grant '${grantName}' is in another account, and Lake Formation does not grant ` +
+          `${leftOut.join(' or ')} on a database across accounts, so it is left out of the database grant.`,
+      );
+    }
+    return {
+      permissions: permissions.filter(p => !unsupported.has(p)),
+      grantablePermissions: grantablePermissions.filter(p => !unsupported.has(p)),
+    };
   }
 
   private createTableGrant(
@@ -481,4 +526,17 @@ export class LakeFormationAccessControlL3Construct extends MdaaL3Construct {
 interface PrincipalIdentity {
   readonly identity: string;
   readonly account?: string;
+}
+
+/** The database permissions and grantable permissions of one grant to one principal. */
+interface DatabaseGrantPermissionLists {
+  readonly permissions: string[];
+  readonly grantablePermissions: string[];
+}
+
+/** Input to the cross-account filtering of one database grant. */
+interface DatabaseGrantPermissions extends DatabaseGrantPermissionLists {
+  readonly principalIdentity: PrincipalIdentity;
+  readonly principalName: string;
+  readonly grantName: string;
 }

@@ -608,13 +608,15 @@ roles:
     - arn: arn:aws:iam::222222222222:role/CrossAccountEngineer
 ```
 
-This applies to KMS key policies, and to the bucket policies of the Data Lake, Athena Workgroup, Data Warehouse and Audit modules. In a bucket policy the role receives two grants: object-level permissions on the prefixes it is entitled to, and a bucket-level `s3:List*`/`s3:GetBucket*` grant. Both are needed, because object access alone leaves `ListObjectsV2` and `GetBucketLocation` denied, which breaks Glue crawlers, Athena and `aws s3 ls` even though individual object reads succeed.
+This applies to KMS key policies, and to the bucket policies of the Data Lake, Athena Workgroup, Data Warehouse, Audit and DataOps Project modules. In a bucket policy the role receives two grants: object-level permissions on the prefixes it is entitled to, and a bucket-level `s3:List*`/`s3:GetBucket*` grant. Both are needed, because object access alone leaves `ListObjectsV2` and `GetBucketLocation` denied, which breaks Glue crawlers, Athena and `aws s3 ls` even though individual object reads succeed.
 
 The resource policy grant is only half of cross-account access. The role's own account must also allow the same S3 and KMS actions in the role's IAM policy. Note too that the bucket-level listing grant covers the whole bucket, not only the prefixes the role is entitled to read.
 
 In a KMS key policy a cross-account role is granted the encrypt and decrypt operations plus `kms:DescribeKey`, which services such as Athena, Glue and Redshift call before using a key. A same-account principal picks DescribeKey up from its own IAM policy, but an external principal only has what the key policy gives it.
 
 **Key administration cannot be delegated across accounts.** KMS honours a cross-account grant only for cryptographic operations and for `CreateGrant`, `DescribeKey`, `GetKeyRotationStatus`, `GetPublicKey`, `ListGrants`, `RetireGrant` and `RevokeGrant`; a grant for anything else has no effect. So a cross-account role listed in a field that feeds key administration (`dataAdminRoles` in most modules) receives only the grant and describe operations listed above, and MDAA emits a CDK warning saying so. Key policy changes, rotation, tagging, aliases, enable/disable and deletion scheduling stay with the account that owns the key. Keep at least one same-account role in those fields so the key remains manageable.
+
+**DataOps Project Lake Formation grants.** A cross-account role in the DataOps Project's `projectExecutionRoles`, `dataEngineerRoles` or `dataAdminRoles` receives its Lake Formation grants by ARN: the database and table grants each database enables, and for `projectExecutionRoles` the `DATA_LOCATION_ACCESS` grant on the database location, which lets a role in an ingestion account create tables pointing at this account's data lake. Lake Formation accepts a grant to an IAM principal in another account only when this account's cross-account version setting is 3 or higher, and never grants `DROP` or `ALL` on a database across accounts, so a super grant to a role in another account, such as `createSuperGrantsForDataAdminRoles` for a data admin, gives `DESCRIBE`, `CREATE_TABLE` and `ALTER` on the database, with a CDK warning. The role gets no `catalog-key-access` managed policy, since a managed policy cannot be attached to a role in another account. The role's own account must therefore provide, in the role's IAM policy, the S3 and KMS actions it needs, `lakeformation:GetDataAccess` and the Glue actions it calls, and decrypt on the Glue catalog KMS key, which that key's policy must also allow. When the two accounts are not in the same AWS Organization, the role's account must also accept the AWS RAM share that Lake Formation creates for the grants.
 
 MDAA emits a CDK warning for each cross-account reference. When a resource policy is saved, AWS stores an ARN principal as that role's unique ID, which has two consequences worth planning for. The role must already exist when MDAA deploys, or S3 rejects the bucket policy with `Invalid principal in policy` and KMS rejects the key policy. And a role that is later deleted and recreated with the same name loses access until the policy is applied again, so plan a redeploy alongside any such role rotation.
 
@@ -639,7 +641,6 @@ An `arn:` which is not yet known at synth time is not subject to these checks, s
 
 - the SageMaker Studio domain's user-profile ID conditions, which an ARN cannot express
 - the SageMaker Studio domain's notebook sharing bucket policy
-- the DataOps Project bucket policy and its Lake Formation grants
 
 Against a cross-account role those paths perform the account-scoped lookup, which fails the deployment with `Failed to resolve role` or, if the deploying account holds a role of the same name, resolves to that local role instead. Supply all three anchors to bypass the lookup entirely:
 

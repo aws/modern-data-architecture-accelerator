@@ -21,6 +21,8 @@ dataEngineerRoles:
 projectExecutionRoles:
   - arn: ssm:/sample-org/instance1/generated-role/glue-role/arn
   - id: generated-role-id:databrew
+  # Role in another account, granted by ARN
+  - arn: arn:{{partition}}:iam::222222222222:role/ingestion-glue-etl
 
 # Failure notification configuration for Glue job monitoring and alerting.
 failureNotifications:

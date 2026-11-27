@@ -1307,7 +1307,7 @@
                     ]
                 },
                 "createSuperGrantsForDataAdminRoles": {
-                    "description": "Auto-create super grants for data admin roles on this database.",
+                    "description": "Auto-create super grants for data admin roles on this database. A data admin in another account\ngets the database grant without DROP, which Lake Formation does not grant across accounts.",
                     "type": "boolean"
                 },
                 "databaseTagValues": {
@@ -4659,7 +4659,7 @@
             "description": "Q-ENHANCED-PROPERTY\nOptional CDK Nag suppression configurations for compliance rule management enabling controlled security rule exceptions and compliance documentation. Provides structured approach to managing security rule suppressions with proper justification and documentation for compliance auditing.\n\nUse cases: Compliance management; Security rule exceptions; Audit documentation; Controlled suppressions\n\nAWS: CDK Nag suppressions for compliance rule management and security exception documentation\n\nValidation: Must be valid MdaaNagSuppressionConfigs if provided; enables structured compliance rule management"
         },
         "projectExecutionRoles": {
-            "description": "Pre-defined execution roles for project resource operations (jobs, crawlers).\n\nUse cases: Standardized execution roles; Cross-component role coordination\n\nAWS: IAM execution roles\n\nValidation: Optional; array of MdaaRoleRef",
+            "description": "Pre-defined execution roles for project resource operations (jobs, crawlers).\nEach role receives the project bucket and KMS key, the Lake Formation grants enabled per database, and the\n`catalog-key-access` managed policy for decrypt on the Glue catalog KMS key. A role in another account is\ngranted by ARN when referenced by a literal `arn:`. Roles MDAA does not modify, meaning `immutable`, `sso`,\nIAM Identity Center and other-account roles, get no `catalog-key-access` policy, so they must get decrypt on\nthe Glue catalog KMS key through their own identity policy; a role in another account also needs that key's\npolicy to allow it. A role in another account also gets no `DROP` on databases, which Lake Formation does not\ngrant across accounts, and is left out of `subscriptionAuthorizedRoleGroups`. An IAM Identity Center role\nreferenced by a deploy-time value must be marked `sso: true`.\n\nUse cases: Standardized execution roles; Cross-component role coordination; ETL roles in an ingestion account\ncreating tables in this project's databases\n\nAWS: IAM execution roles; Lake Formation DATA_LOCATION_ACCESS and database and table grants\n\nValidation: Optional; array of MdaaRoleRef; a role in another account must be referenced by a literal `arn:`,\nsince an `id:`, `name:` or `ssm:` reference is looked up in the deploying account only",
             "items": {
                 "$ref": "#/definitions/MdaaRoleRef"
             },

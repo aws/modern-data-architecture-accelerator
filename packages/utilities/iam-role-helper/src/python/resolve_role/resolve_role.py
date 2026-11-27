@@ -104,7 +104,12 @@ def resolve_role_ref(role_ref):
             logger.info(f"Successfully fetched and cached role: {role['RoleName']}")
 
     if role is None:
-        raise ValueError(f"Failed to resolve role: {role_ref}")
+        raise ValueError(
+            f"Failed to resolve role: {role_ref}. The lookup searches IAM in the deploying account only. "
+            "Reference a role in another account by a literal arn: (arn:<partition>:iam::<account>:role/<name>), "
+            "and where a role ID is still required, supply id, arn and name together. "
+            "See Cross-Account Role References in CONFIGURATION.md."
+        )
     else:
         return {
             "Status": "200",

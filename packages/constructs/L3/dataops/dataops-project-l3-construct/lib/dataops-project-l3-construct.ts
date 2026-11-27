@@ -146,7 +146,10 @@ export type ExecutionRoleGrantLevel = 'read' | 'write' | 'super';
  * Validation: createSuperGrantsForDataAdminRoles must be boolean; data admin roles must exist in the account; database must be registered with Lake Formation
  */
 export interface DatabaseLakeFormationProps {
-  /** Auto-create super grants for data admin roles on this database. */
+  /**
+   * Auto-create super grants for data admin roles on this database. A data admin in another account
+   * gets the database grant without DROP, which Lake Formation does not grant across accounts.
+   */
   readonly createSuperGrantsForDataAdminRoles?: boolean;
 
   /** Auto-create read grants for data engineer roles on this database. */
@@ -608,19 +611,27 @@ export interface FailureNotificationsProps {
 const IDENTITY_CENTER_ROLE_PATH = ':role/aws-reserved/sso.amazonaws.com/';
 const IDENTITY_CENTER_ROLE_NAME_PREFIX = 'AWSReservedSSO_';
 
-/** A subscription-authorized role, with its name when the reference states it at synth. */
-interface SubscriptionRole {
+/** A resolved role, with its name when the reference states it at synth. */
+interface ReferencedRole {
   readonly role: MdaaResolvableRole;
   readonly literalName?: string;
 }
 
 /** IAM rejects changes to IAM Identity Center roles that do not come from Identity Center. */
-function isIdentityCenterRole({ role, literalName }: SubscriptionRole): boolean {
+function isIdentityCenterRole({ role, literalName }: ReferencedRole): boolean {
   if (literalName?.startsWith(IDENTITY_CENTER_ROLE_NAME_PREFIX)) {
     return true;
   }
   const arn = role.arn();
   return !Token.isUnresolved(arn) && arn.includes(IDENTITY_CENTER_ROLE_PATH);
+}
+
+/** How {@link DataOpsProjectL3Construct} reports a role it must leave unmodified. */
+interface UnmodifiableRoleWarning {
+  /** Suffix of the CDK warning id, which is completed with the role's ref id. */
+  readonly warningCode: string;
+  /** What leaving the role unmodified means for it, completing the warning's sentence. */
+  readonly consequence: string;
 }
 
 /**
@@ -634,6 +645,11 @@ function literalRoleName(ref: MdaaRoleRef): string | undefined {
   }
   const name = ref.name ?? (ref.arn?.startsWith('arn:') ? ref.arn.split('/').pop() : undefined);
   return name !== undefined && !Token.isUnresolved(name) ? name : undefined;
+}
+
+/** Pairs each role resolved from a list of references with the name its reference states at synth. */
+function referencedRoles(roles: MdaaResolvableRole[], refs: MdaaRoleRef[]): ReferencedRole[] {
+  return roles.map((role, i) => ({ role, literalName: literalRoleName(refs[i]) }));
 }
 
 interface DatazoneResources {
@@ -652,7 +668,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
   private readonly projectExecutionRoles: MdaaResolvableRole[];
   private readonly dataAdminRoles: MdaaResolvableRole[];
   private readonly dataEngineerRoles: MdaaResolvableRole[];
-  private readonly subscriptionAuthorizedRoles: SubscriptionRole[];
+  private readonly subscriptionAuthorizedRoles: ReferencedRole[];
   private readonly projectLevelLFTagsConstruct?: LakeFormationTagsL3Construct;
 
   constructor(scope: Construct, id: string, props: DataOpsProjectL3ConstructProps) {
@@ -783,29 +799,49 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     // Build our connectors if they are in use.
     this.createProjectConnectors(this.props.connections || {}, projectSecurityGroups);
 
-    //If the Glue Catalog KMS key is specified, grant decrypt access to it
-    //for project execution roles (direct access required to decrypt Glue connections)
+    this.createCatalogKeyAccessPolicy();
+  }
+
+  /**
+   * Grants the project execution roles decrypt on the Glue catalog KMS key, which they need directly
+   * to decrypt Glue connections. Only roles MDAA may attach a managed policy to are included: IAM
+   * rejects an attachment to an IAM Identity Center role, and resolves one by role name within the
+   * deploying account, so an attachment to a role in another account fails or lands on an unrelated
+   * local role of the same name. Without such a role there is nothing to attach, so neither the policy
+   * nor the catalog key SSM lookup is created.
+   */
+  private createCatalogKeyAccessPolicy() {
+    const roles = this.modifiableRoles(
+      referencedRoles(this.projectExecutionRoles, this.props.projectExecutionRoleRefs),
+      {
+        warningCode: 'unmodifiableExecutionRole',
+        consequence:
+          'it gets no catalog-key-access policy; grant it kms:Decrypt on the Glue catalog KMS key through its ' +
+          "own identity policy, and for a role in another account also through the key's policy.",
+      },
+    );
+    if (roles.length === 0) {
+      return;
+    }
     const glueCatalogKmsKeyArn = this.props.glueCatalogKmsKeyArn
       ? this.props.glueCatalogKmsKeyArn
-      : MdaaStringParameter.valueForStringParameter(scope, GlueCatalogL3Construct.ACCOUNT_KEY_SSM_PATH);
-
-    if (glueCatalogKmsKeyArn) {
-      let i = 0;
-      const projectExecutionRoles = this.projectExecutionRoles.map(x => {
-        return MdaaRole.fromRoleArn(this.scope, `resolve-role-${i++}`, x.arn());
-      });
-      const keyAccessPolicy = new MdaaManagedPolicy(this.scope, 'catalog-key-access-policy', {
-        managedPolicyName: 'catalog-key-access',
-        naming: this.props.naming,
-        roles: projectExecutionRoles,
-      });
-      const keyAccessStatement = new PolicyStatement({
-        effect: Effect.ALLOW,
-        actions: DECRYPT_ACTIONS,
-        resources: [glueCatalogKmsKeyArn],
-      });
-      keyAccessPolicy.addStatements(keyAccessStatement);
-    }
+      : MdaaStringParameter.valueForStringParameter(this.scope, GlueCatalogL3Construct.ACCOUNT_KEY_SSM_PATH);
+    new MdaaManagedPolicy(this.scope, 'catalog-key-access-policy', {
+      managedPolicyName: 'catalog-key-access',
+      naming: this.props.naming,
+      // By name, not fromRoleArn: for an ARN known only at deploy time CDK takes the first path segment
+      // as the name, so a role under a path such as /service-role/ would be attached as "service-role".
+      roles: roles.map(({ role, literalName }, i) =>
+        MdaaRole.fromRoleName(this.scope, `resolve-role-${i}`, literalName ?? role.name()),
+      ),
+      statements: [
+        new PolicyStatement({
+          effect: Effect.ALLOW,
+          actions: DECRYPT_ACTIONS,
+          resources: [glueCatalogKmsKeyArn],
+        }),
+      ],
+    });
   }
   private createDataZoneSageMakerResources(
     projectBucket: IBucket,
@@ -838,7 +874,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
    * Resolves the listed role groups to distinct roles in the project's account. Neither the SMUS
    * tag-based grant nor a DataZone subscription target reaches a role in another account.
    */
-  private resolveSubscriptionAuthorizedRoles(groups: SubscriptionAuthorizedRoleGroup[]): SubscriptionRole[] {
+  private resolveSubscriptionAuthorizedRoles(groups: SubscriptionAuthorizedRoleGroup[]): ReferencedRole[] {
     const groupRoles = new Map<string, { refs: MdaaRoleRef[]; roles: MdaaResolvableRole[] }>([
       ['projectExecutionRoles', { refs: this.props.projectExecutionRoleRefs, roles: this.projectExecutionRoles }],
       ['dataEngineerRoles', { refs: this.props.dataEngineerRoleRefs, roles: this.dataEngineerRoles }],
@@ -851,7 +887,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
           `Unknown subscriptionAuthorizedRoleGroups entry '${group}'; expected one of ${[...groupRoles.keys()].join(', ')}`,
         );
       }
-      return entry.roles.map((role, i): SubscriptionRole => ({ role, literalName: literalRoleName(entry.refs[i]) }));
+      return referencedRoles(entry.roles, entry.refs);
     });
     // The role helper returns one object per reference value, so the same reference in two groups is one object;
     // the literal name catches one role referenced by name in one group and by ARN in another. A reference that
@@ -892,12 +928,13 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
    * in createDataZoneEnvironment.
    */
   private authorizeSubscriptionRoles(project: MdaaDatazoneProject) {
-    const roles = this.modifiableSubscriptionRoles(
-      this.props.sagemaker
+    const roles = this.modifiableRoles(this.subscriptionAuthorizedRoles, {
+      warningCode: 'unmodifiableSubscriptionRole',
+      consequence: this.props.sagemaker
         ? "it is not authorized into the project's subscribed assets."
         : "it gets no decrypt access to the domain's Glue catalog keys; grant that separately for it to read " +
-            "subscribed tables from other accounts' catalogs.",
-    );
+          "subscribed tables from other accounts' catalogs.",
+    });
     if (roles.length === 0) {
       return;
     }
@@ -943,19 +980,21 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
   }
 
   /**
-   * Returns the subscription-authorized roles MDAA may tag or attach policies to, warning with the
-   * given consequence for each one it must leave untouched.
+   * Returns the roles MDAA may tag or attach policies to, warning for each one it must leave
+   * untouched. A role is left untouched when it is immutable, which includes `sso` references and
+   * roles in another account, or when it is an IAM Identity Center role.
    */
-  private modifiableSubscriptionRoles(consequence: string): SubscriptionRole[] {
-    return this.subscriptionAuthorizedRoles.filter(subscriptionRole => {
-      const { role } = subscriptionRole;
-      if (!role.immutable() && !isIdentityCenterRole(subscriptionRole)) {
+  private modifiableRoles(roles: ReferencedRole[], warning: UnmodifiableRoleWarning): ReferencedRole[] {
+    const { warningCode, consequence } = warning;
+    return roles.filter(referencedRole => {
+      const { role } = referencedRole;
+      if (!role.immutable() && !isIdentityCenterRole(referencedRole)) {
         return true;
       }
       Annotations.of(this).addWarningV2(
-        `@aws-mdaa/dataops-project:unmodifiableSubscriptionRole:${role.refId()}`,
-        `Role reference '${role.refId()}' is immutable or an IAM Identity Center role, which MDAA does not ` +
-          `modify, so ${consequence}`,
+        `@aws-mdaa/dataops-project:${warningCode}:${role.refId()}`,
+        `Role reference '${role.refId()}' is immutable, an IAM Identity Center role or in another account, ` +
+          `which MDAA does not modify, so ${consequence}`,
       );
       return false;
     });
@@ -984,7 +1023,16 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     }
     const project = sagemakerL3Construct.projects['dataops'];
     if (sageMakerProps.createDataAdminOwners) {
-      this.dataAdminRoles.forEach(role => project.addOwnerUser(role.refId(), role.arn()));
+      this.dataAdminRoles.forEach(role => {
+        if (role.isCrossAccount()) {
+          Annotations.of(this).addWarningV2(
+            `@aws-mdaa/dataops-project:crossAccountProjectOwner:${role.refId()}`,
+            `Role reference '${role.refId()}' is in another account. DataZone can add it as a project owner only ` +
+              'if that account is associated with the domain.',
+          );
+        }
+        project.addOwnerUser(role.refId(), role.arn());
+      });
     }
 
     return {
@@ -1093,20 +1141,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     projectRoleGrantProps[`data-admins-datazone-sub`] = {
       database: env.subDatabaseName,
       databasePermissions: LakeFormationAccessControlL3Construct.DATABASE_SUPER_PERMISSIONS,
-      principals: Object.fromEntries(
-        this.dataAdminRoles.map(x => {
-          return [
-            x.refId(),
-            {
-              role: {
-                arn: x.arn(),
-                id: x.id(),
-                name: x.name(),
-              },
-            },
-          ];
-        }),
-      ),
+      principals: DataOpsProjectL3Construct.rolePrincipals(this.dataAdminRoles),
       tablePermissions: LakeFormationAccessControlL3Construct.TABLE_SUPER_PERMISSIONS,
     };
 
@@ -1477,20 +1512,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
       projectRoleGrantProps[`data-admins-${databaseName}`] = {
         database: dbResourceName,
         databasePermissions: LakeFormationAccessControlL3Construct.DATABASE_SUPER_PERMISSIONS,
-        principals: Object.fromEntries(
-          this.dataAdminRoles.map(x => {
-            return [
-              x.refId(),
-              {
-                role: {
-                  arn: x.arn(),
-                  id: x.id(),
-                  name: x.name(),
-                },
-              },
-            ];
-          }),
-        ),
+        principals: DataOpsProjectL3Construct.rolePrincipals(this.dataAdminRoles),
         tablePermissions: LakeFormationAccessControlL3Construct.TABLE_SUPER_PERMISSIONS,
       };
     }
@@ -1498,20 +1520,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
       projectRoleGrantProps[`data-engineers-${databaseName}`] = {
         database: dbResourceName,
         databasePermissions: LakeFormationAccessControlL3Construct.DATABASE_READ_PERMISSIONS,
-        principals: Object.fromEntries(
-          this.dataEngineerRoles.map(x => {
-            return [
-              x.refId(),
-              {
-                role: {
-                  arn: x.arn(),
-                  id: x.id(),
-                  name: x.name(),
-                },
-              },
-            ];
-          }),
-        ),
+        principals: DataOpsProjectL3Construct.rolePrincipals(this.dataEngineerRoles),
         tablePermissions: LakeFormationAccessControlL3Construct.TABLE_READ_PERMISSIONS,
       };
     }
@@ -1520,20 +1529,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
       projectRoleGrantProps[`execution-roles-${databaseName}`] = {
         database: dbResourceName,
         databasePermissions: LakeFormationAccessControlL3Construct.DATABASE_PERMISSIONS_MAP[grantLevel],
-        principals: Object.fromEntries(
-          this.projectExecutionRoles.map(x => {
-            return [
-              x.refId(),
-              {
-                role: {
-                  arn: x.arn(),
-                  id: x.id(),
-                  name: x.name(),
-                },
-              },
-            ];
-          }),
-        ),
+        principals: DataOpsProjectL3Construct.rolePrincipals(this.projectExecutionRoles),
         tablePermissions: LakeFormationAccessControlL3Construct.TABLE_PERMISSIONS_MAP[grantLevel],
       };
     }
@@ -1637,6 +1633,15 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
       },
       databaseLakeFormationProps,
     );
+  }
+
+  /**
+   * Lake Formation principals for the given roles, keyed by ref id. Lake Formation grants a role by
+   * ARN, so only the ARN is passed: asking for the role id or name as well would add a deploy-time
+   * lookup, which searches only the deploying account and so fails for a role in another account.
+   */
+  private static rolePrincipals(roles: MdaaResolvableRole[]): NamedPrincipalProps {
+    return Object.fromEntries(roles.map(role => [role.refId(), { role: { arn: role.arn() } }]));
   }
 
   private determinePrincipalAccount(principalName: string, principalProps: PrincipalProps): string | undefined {
@@ -1774,10 +1779,6 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     datazoneUserRole: Role,
     lakeFormationRole: Role,
   ): IBucket {
-    const dataEngineerRoleIds = this.dataEngineerRoles.map(x => x.id());
-    const dataAdminRoleIds = this.dataAdminRoles.map(x => x.id());
-    const projectExecutionRoleIds = this.projectExecutionRoles.map(x => x.id());
-
     //This project bucket will be used for all project-specific data
     const projectBucket = new MdaaBucket(this.scope, `Bucketproject`, {
       encryptionKey: kmsKey,
@@ -1793,8 +1794,8 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     const rootPolicy = new RestrictObjectPrefixToRoles({
       s3Bucket: projectBucket,
       s3Prefix: '/',
-      readRoleIds: dataEngineerRoleIds,
-      readWriteSuperRoleIds: dataAdminRoleIds,
+      readRoles: this.dataEngineerRoles,
+      readWriteSuperRoles: this.dataAdminRoles,
     });
     rootPolicy.statements().forEach(statement => projectBucket.addToResourcePolicy(statement));
 
@@ -1802,7 +1803,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     const athenaPolicy = new RestrictObjectPrefixToRoles({
       s3Bucket: projectBucket,
       s3Prefix: '/athena-results',
-      readWriteRoleIds: dataEngineerRoleIds,
+      readWriteRoles: this.dataEngineerRoles,
       readWritePrincipals: [datazoneUserRole],
     });
     athenaPolicy.statements().forEach(statement => projectBucket.addToResourcePolicy(statement));
@@ -1812,7 +1813,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     const deploymentPolicy = new RestrictObjectPrefixToRoles({
       s3Bucket: projectBucket,
       s3Prefix: '/deployment',
-      readRoleIds: projectExecutionRoleIds,
+      readRoles: this.projectExecutionRoles,
       readWritePrincipals: [projectDeploymentRole],
     });
     deploymentPolicy.statements().forEach(statement => projectBucket.addToResourcePolicy(statement));
@@ -1821,7 +1822,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
       s3Bucket: projectBucket,
       s3Prefix: '/data',
       readWritePrincipals: [lakeFormationRole],
-      readWriteRoleIds: [...dataEngineerRoleIds, ...projectExecutionRoleIds],
+      readWriteRoles: [...this.dataEngineerRoles, ...this.projectExecutionRoles],
     });
     dataPolicy.statements().forEach(statement => projectBucket.addToResourcePolicy(statement));
 
@@ -1829,15 +1830,22 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     const tempPolicy = new RestrictObjectPrefixToRoles({
       s3Bucket: projectBucket,
       s3Prefix: '/temp',
-      readWriteRoleIds: projectExecutionRoleIds,
+      readWriteRoles: this.projectExecutionRoles,
     });
     tempPolicy.statements().forEach(statement => projectBucket.addToResourcePolicy(statement));
 
     //Default Deny Policy
-    //Any role not specified in props is explicitely denied access to the bucket
+    //Any role not specified in props is explicitely denied access to the bucket.
+    //Roles are passed as resolved roles so a role in another account is excluded by ARN, since its
+    //role id cannot be looked up from this account. The construct-created roles follow the project
+    //roles to keep the order of the aws:userId conditions.
     const bucketRestrictPolicy = new RestrictBucketToRoles({
       s3Bucket: projectBucket,
-      roleExcludeIds: [...this.getAllRoleIds(), lakeFormationRole.roleId, datazoneUserRole.roleId],
+      roleExcludes: [
+        ...this.getAllRoles(),
+        MdaaResolvableRole.fromRole(this.scope, 'lake-formation-role', lakeFormationRole),
+        MdaaResolvableRole.fromRole(this.scope, 'datazone-user-role', datazoneUserRole),
+      ],
       principalExcludes: [projectDeploymentRole.roleArn],
     });
     projectBucket.addToResourcePolicy(bucketRestrictPolicy.denyStatement);
@@ -1857,10 +1865,6 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
 
   private getAllRoles(): MdaaResolvableRole[] {
     return [...new Set([...this.dataAdminRoles, ...this.dataEngineerRoles, ...this.projectExecutionRoles])];
-  }
-
-  private getAllRoleIds(): string[] {
-    return this.getAllRoles().map(x => x.id());
   }
 
   private createSNSTopic(kmsKey: IMdaaKmsKey): MdaaSnsTopic {

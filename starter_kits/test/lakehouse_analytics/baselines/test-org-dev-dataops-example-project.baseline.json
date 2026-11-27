@@ -2351,29 +2351,9 @@
         },
         "Roles": [
           {
-            "Fn::Select": [
-              1,
-              {
-                "Fn::Split": [
-                  "/",
-                  {
-                    "Fn::Select": [
-                      5,
-                      {
-                        "Fn::Split": [
-                          ":",
-                          {
-                            "Fn::GetAtt": [
-                              "RoleResProjectExRoles0",
-                              "arn"
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
+            "Fn::GetAtt": [
+              "RoleResProjectExRoles0",
+              "name"
             ]
           }
         ]

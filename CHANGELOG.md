@@ -12,8 +12,15 @@
 
 - Added `memories` for AgentCore Memory, with semantic, summary, user preference and episodic strategies, explicit event and record expiry, and access and erasure roles. See [AgentCore memories](packages/apps/ai/bedrock-builder-app/README.md#agentcore-memories).
 
+#### DataOps Project Module
+
+- A role in another account referenced by a literal `arn:` in `projectExecutionRoles`, `dataEngineerRoles` or `dataAdminRoles` now deploys and is granted by ARN, including `DATA_LOCATION_ACCESS` for execution roles. `Upgrade impact:` a same-named local role previously granted in its place loses those grants. See [Cross-Account Role References](CONFIGURATION.md#cross-account-role-references).
+
 ### Bug Fixes
 
+- Fixed the DataOps Project module failing to deploy when `projectExecutionRoles` lists an `sso`, `immutable` or other-account role, which no longer gets the `catalog-key-access` policy. `Upgrade impact:` a same-account `immutable: true` execution role loses that policy on redeploy, and a project with no other execution role no longer has the policy, which is deleted.
+- The `Failed to resolve role` error now says that a role in another account must be referenced by a literal `arn:`.
+- Fixed Lake Formation database grants by name failing to deploy when they give a principal in another account `DROP` or `ALL`, which Lake Formation does not grant across accounts; those are now left out with a CDK warning. Affects the DataOps Project, Lake Formation Access Control and SageMaker Project modules, but not tag-based grants (`tagBasedGrants`).
 - Fixed the DataOps DataBrew module rejecting profile job statistic override `parameters` with a config shape error; the parameters now pass through to the job's profile configuration.
 
 - Fixed `AlreadyExists` failure when re-associating an AWS account to a SMUS/DataZone domain (`@aws-mdaa/datazone`, `@aws-mdaa/sagemaker`). DataZone has no DeleteUserProfile API, so a disassociated account's `AWS::DataZone::UserProfile` outlives the stack and is left in a status family (`NOT_ASSIGNED`/`DEACTIVATED`) the native resource's always-`ACTIVATED` request cannot adopt. A new `Custom::UserProfileAdoption` resource now runs before each associated-account CDK user and custom-resource role `AWS::DataZone::UserProfile`, resolving the existing profile's status family and overriding the native resource's requested status accordingly. Existing `AWS::DataZone::UserProfile` resources and logical ids are unchanged, so upgrading existing stacks does not replace or deactivate profiles.

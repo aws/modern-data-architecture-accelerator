@@ -1579,6 +1579,27 @@
         "testdatabase1database"
       ]
     },
+    "constructlfdatalocationgranttestdatabase1ProjectExRoles20A6F995A": {
+      "Type": "AWS::LakeFormation::PrincipalPermissions",
+      "Properties": {
+        "Permissions": [
+          "DATA_LOCATION_ACCESS"
+        ],
+        "PermissionsWithGrantOption": [],
+        "Principal": {
+          "DataLakePrincipalIdentifier": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+        },
+        "Resource": {
+          "DataLocation": {
+            "CatalogId": "test-account",
+            "ResourceArn": "arn:test-partition:s3:::some-bucket-name/data/test1"
+          }
+        }
+      },
+      "DependsOn": [
+        "testdatabase1database"
+      ]
+    },
     "constructlfgrantstestdatabase1grantDATABASEdataadminstestdatabase1DataAdmin0BF1BC919": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
@@ -1959,6 +1980,64 @@
         "testdatabase1database"
       ]
     },
+    "constructlfgrantstestdatabase1grantDATABASEexecutionrolestestdatabase1ProjectExRoles20C509231": {
+      "Type": "AWS::LakeFormation::PrincipalPermissions",
+      "Properties": {
+        "Permissions": [
+          "DESCRIBE",
+          "CREATE_TABLE",
+          "ALTER"
+        ],
+        "PermissionsWithGrantOption": [],
+        "Principal": {
+          "DataLakePrincipalIdentifier": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+        },
+        "Resource": {
+          "Database": {
+            "CatalogId": "test-account",
+            "Name": "test-org-test-env-test-domain-test-dataops-project-comprehensive-test-database1"
+          }
+        }
+      },
+      "DependsOn": [
+        "constructlfgrantstestdatabase1grantALLTABLESexecutionrolestestdatabase1ProjectExRoles192259238",
+        "constructlftagpermissionstestdatabase1lakeformationpermissionspermissionscreatedssmC80EFC61",
+        "constructlftagpermissionstestdatabase1LFTagPermissiondbadminaccessdbadmin1EAEC48D2",
+        "constructlftagpermissionstestdatabase1LFTagPermissiondevaccessdevrole03A726C33",
+        "testdatabase1database"
+      ]
+    },
+    "constructlfgrantstestdatabase1grantALLTABLESexecutionrolestestdatabase1ProjectExRoles2C4459E09": {
+      "Type": "AWS::LakeFormation::PrincipalPermissions",
+      "Properties": {
+        "Permissions": [
+          "SELECT",
+          "DESCRIBE",
+          "INSERT",
+          "DELETE",
+          "ALTER",
+          "DROP"
+        ],
+        "PermissionsWithGrantOption": [],
+        "Principal": {
+          "DataLakePrincipalIdentifier": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+        },
+        "Resource": {
+          "Table": {
+            "CatalogId": "test-account",
+            "DatabaseName": "test-org-test-env-test-domain-test-dataops-project-comprehensive-test-database1",
+            "TableWildcard": {}
+          }
+        }
+      },
+      "DependsOn": [
+        "constructlfgrantstestdatabase1grantDATABASEexecutionrolestestdatabase1ProjectExRoles20C509231",
+        "constructlftagpermissionstestdatabase1lakeformationpermissionspermissionscreatedssmC80EFC61",
+        "constructlftagpermissionstestdatabase1LFTagPermissiondbadminaccessdbadmin1EAEC48D2",
+        "constructlftagpermissionstestdatabase1LFTagPermissiondevaccessdevrole03A726C33",
+        "testdatabase1database"
+      ]
+    },
     "constructlfgrantstestdatabase1grantDATABASEtestdatabase1examplereadgrantprincipalA47D21A82": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
@@ -1977,7 +2056,7 @@
         }
       },
       "DependsOn": [
-        "constructlfgrantstestdatabase1grantALLTABLESexecutionrolestestdatabase1ProjectExRoles192259238",
+        "constructlfgrantstestdatabase1grantALLTABLESexecutionrolestestdatabase1ProjectExRoles2C4459E09",
         "constructlftagpermissionstestdatabase1lakeformationpermissionspermissionscreatedssmC80EFC61",
         "constructlftagpermissionstestdatabase1LFTagPermissiondbadminaccessdbadmin1EAEC48D2",
         "constructlftagpermissionstestdatabase1LFTagPermissiondevaccessdevrole03A726C33",
@@ -2483,6 +2562,27 @@
         "testdatabase2database"
       ]
     },
+    "constructlfdatalocationgranttestdatabase2ProjectExRoles2B22A52E0": {
+      "Type": "AWS::LakeFormation::PrincipalPermissions",
+      "Properties": {
+        "Permissions": [
+          "DATA_LOCATION_ACCESS"
+        ],
+        "PermissionsWithGrantOption": [],
+        "Principal": {
+          "DataLakePrincipalIdentifier": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+        },
+        "Resource": {
+          "DataLocation": {
+            "CatalogId": "test-account",
+            "ResourceArn": "arn:test-partition:s3:::some-bucket-name/data/test2"
+          }
+        }
+      },
+      "DependsOn": [
+        "testdatabase2database"
+      ]
+    },
     "constructlfgrantstestdatabase2grantDATABASEdataadminstestdatabase2DataAdmin052AB1E84": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
@@ -2821,6 +2921,56 @@
         "testdatabase2database"
       ]
     },
+    "constructlfgrantstestdatabase2grantDATABASEexecutionrolestestdatabase2ProjectExRoles206B689D9": {
+      "Type": "AWS::LakeFormation::PrincipalPermissions",
+      "Properties": {
+        "Permissions": [
+          "DESCRIBE",
+          "CREATE_TABLE",
+          "ALTER"
+        ],
+        "PermissionsWithGrantOption": [],
+        "Principal": {
+          "DataLakePrincipalIdentifier": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+        },
+        "Resource": {
+          "Database": {
+            "CatalogId": "test-account",
+            "Name": "test-org-test-env-test-domain-test-dataops-project-comprehensive-test-database2"
+          }
+        }
+      },
+      "DependsOn": [
+        "constructlfgrantstestdatabase2grantALLTABLESexecutionrolestestdatabase2ProjectExRoles158A268E0",
+        "testdatabase2database"
+      ]
+    },
+    "constructlfgrantstestdatabase2grantALLTABLESexecutionrolestestdatabase2ProjectExRoles2B3CD353A": {
+      "Type": "AWS::LakeFormation::PrincipalPermissions",
+      "Properties": {
+        "Permissions": [
+          "SELECT",
+          "DESCRIBE",
+          "INSERT",
+          "DELETE"
+        ],
+        "PermissionsWithGrantOption": [],
+        "Principal": {
+          "DataLakePrincipalIdentifier": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+        },
+        "Resource": {
+          "Table": {
+            "CatalogId": "test-account",
+            "DatabaseName": "test-org-test-env-test-domain-test-dataops-project-comprehensive-test-database2",
+            "TableWildcard": {}
+          }
+        }
+      },
+      "DependsOn": [
+        "constructlfgrantstestdatabase2grantDATABASEexecutionrolestestdatabase2ProjectExRoles206B689D9",
+        "testdatabase2database"
+      ]
+    },
     "constructlfgrantstestdatabase2grantDATABASEtestdatabase2examplecondensedreadgrantprincipalA24A7B60D": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
@@ -2839,7 +2989,7 @@
         }
       },
       "DependsOn": [
-        "constructlfgrantstestdatabase2grantALLTABLESexecutionrolestestdatabase2ProjectExRoles158A268E0",
+        "constructlfgrantstestdatabase2grantALLTABLESexecutionrolestestdatabase2ProjectExRoles2B3CD353A",
         "testdatabase2database"
       ]
     },
@@ -3454,6 +3604,25 @@
               },
               "Resource": "*",
               "Sid": "test-org-test-env-test-domain-test-dataops-project-comprehensive-usage-stmt"
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:ReEncryptFrom",
+                "kms:ReEncryptTo",
+                "kms:GenerateDataKey",
+                "kms:GenerateDataKeyWithoutPlaintext",
+                "kms:GenerateDataKeyPair",
+                "kms:GenerateDataKeyPairWithoutPlaintext",
+                "kms:DescribeKey"
+              ],
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+              },
+              "Resource": "*",
+              "Sid": "test-org-test-env-test-domain-test-dataops-project-comprehensive-xacct-usage-stmt"
             },
             {
               "Action": [
@@ -4274,6 +4443,28 @@
               "Sid": "/deployment_Read"
             },
             {
+              "Action": "s3:GetObject*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "BucketprojectAACC6DD8",
+                        "Arn"
+                      ]
+                    },
+                    "/deployment/*"
+                  ]
+                ]
+              },
+              "Sid": "/deployment_Read"
+            },
+            {
               "Action": [
                 "s3:GetObject*",
                 "s3:PutObject",
@@ -4386,12 +4577,15 @@
               ],
               "Effect": "Allow",
               "Principal": {
-                "AWS": {
-                  "Fn::GetAtt": [
-                    "lakeformationrole7FEE6C3C",
-                    "Arn"
-                  ]
-                }
+                "AWS": [
+                  {
+                    "Fn::GetAtt": [
+                      "lakeformationrole7FEE6C3C",
+                      "Arn"
+                    ]
+                  },
+                  "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+                ]
               },
               "Resource": {
                 "Fn::Join": [
@@ -4450,6 +4644,33 @@
               "Effect": "Allow",
               "Principal": {
                 "AWS": "*"
+              },
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    {
+                      "Fn::GetAtt": [
+                        "BucketprojectAACC6DD8",
+                        "Arn"
+                      ]
+                    },
+                    "/temp/*"
+                  ]
+                ]
+              },
+              "Sid": "/temp_ReadWrite"
+            },
+            {
+              "Action": [
+                "s3:GetObject*",
+                "s3:PutObject",
+                "s3:PutObjectTagging",
+                "s3:DeleteObject"
+              ],
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
               },
               "Resource": {
                 "Fn::Join": [
@@ -4589,7 +4810,8 @@
                         "projectdeploymentrole542A1AAB",
                         "Arn"
                       ]
-                    }
+                    },
+                    "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
                   ]
                 }
               },
@@ -4757,6 +4979,39 @@
                 }
               ],
               "Sid": "BucketAllow"
+            },
+            {
+              "Action": [
+                "s3:List*",
+                "s3:GetBucket*"
+              ],
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::222222222222:role/ingestion-glue-etl"
+              },
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "BucketprojectAACC6DD8",
+                          "Arn"
+                        ]
+                      },
+                      "/*"
+                    ]
+                  ]
+                },
+                {
+                  "Fn::GetAtt": [
+                    "BucketprojectAACC6DD8",
+                    "Arn"
+                  ]
+                }
+              ],
+              "Sid": "BucketAllowCrossAccount"
             }
           ],
           "Version": "2012-10-17"
@@ -11515,52 +11770,15 @@
         },
         "Roles": [
           {
-            "Fn::Select": [
-              1,
-              {
-                "Fn::Split": [
-                  "/",
-                  {
-                    "Fn::Select": [
-                      5,
-                      {
-                        "Fn::Split": [
-                          ":",
-                          {
-                            "Ref": "SsmParameterValuesampleorginstance1generatedrolegluerolearnC96584B6F00A464EAD1953AFF4B05118Parameter"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
+            "Fn::GetAtt": [
+              "RoleResProjectExRoles0",
+              "name"
             ]
           },
           {
-            "Fn::Select": [
-              1,
-              {
-                "Fn::Split": [
-                  "/",
-                  {
-                    "Fn::Select": [
-                      5,
-                      {
-                        "Fn::Split": [
-                          ":",
-                          {
-                            "Fn::GetAtt": [
-                              "RoleResProjectExRoles1",
-                              "arn"
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
+            "Fn::GetAtt": [
+              "RoleResProjectExRoles1",
+              "name"
             ]
           }
         ]

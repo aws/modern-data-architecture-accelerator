@@ -169,6 +169,9 @@ class TestResolveRole:
             resolve_role.resolve_role_ref({'name': 'nonexistent-role'})
 
         assert "Failed to resolve role" in str(exc_info.value)
+        assert "deploying account only" in str(exc_info.value)
+        assert "literal arn:" in str(exc_info.value)
+        assert "id, arn and name" in str(exc_info.value)
 
     # --- fetch_role_from_iam tests ---
 

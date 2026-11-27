@@ -154,13 +154,13 @@ describe('subscriptionAuthorizedRoleGroups', () => {
 
       expect(taggedRoleArns()).toEqual([roleArn('engineer-role')]);
       expect(catalogKeyPolicyRoles()).toEqual(['engineer-role']);
-      expectWarning("Role reference 'DataEngineer-0' is immutable or an IAM Identity Center role");
-      expectWarning("Role reference 'DataAdmin-0' is immutable or an IAM Identity Center role");
+      expectWarning("Role reference 'DataEngineer-0' is immutable, an IAM Identity Center role or in another account");
+      expectWarning("Role reference 'DataAdmin-0' is immutable, an IAM Identity Center role or in another account");
       expectWarning(
-        "Role reference 'DataAdmin-1' is immutable or an IAM Identity Center role, which MDAA does not modify, " +
+        "Role reference 'DataAdmin-1' is immutable, an IAM Identity Center role or in another account, which MDAA does not modify, " +
           "so it is not authorized into the project's subscribed assets.",
       );
-      expectWarning("Role reference 'DataAdmin-2' is immutable or an IAM Identity Center role");
+      expectWarning("Role reference 'DataAdmin-2' is immutable, an IAM Identity Center role or in another account");
     });
 
     test('creates nothing when every listed role is unmodifiable', () => {
@@ -252,7 +252,7 @@ describe('subscriptionAuthorizedRoleGroups', () => {
       });
       expect(catalogKeyPolicyRoles()).toEqual(['engineer-role']);
       expectWarning(
-        "Role reference 'DataEngineer-0' is immutable or an IAM Identity Center role, which MDAA does not modify, " +
+        "Role reference 'DataEngineer-0' is immutable, an IAM Identity Center role or in another account, which MDAA does not modify, " +
           "so it gets no decrypt access to the domain's Glue catalog keys",
       );
     });

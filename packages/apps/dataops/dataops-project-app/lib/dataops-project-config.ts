@@ -74,12 +74,22 @@ export interface DataOpsProjectConfigContents extends MdaaBaseConfigContents {
   readonly connections?: NamedConnectionProps;
   /**
    * Pre-defined execution roles for project resource operations (jobs, crawlers).
+   * Each role receives the project bucket and KMS key, the Lake Formation grants enabled per database, and the
+   * `catalog-key-access` managed policy for decrypt on the Glue catalog KMS key. A role in another account is
+   * granted by ARN when referenced by a literal `arn:`. Roles MDAA does not modify, meaning `immutable`, `sso`,
+   * IAM Identity Center and other-account roles, get no `catalog-key-access` policy, so they must get decrypt on
+   * the Glue catalog KMS key through their own identity policy; a role in another account also needs that key's
+   * policy to allow it. A role in another account also gets no `DROP` on databases, which Lake Formation does not
+   * grant across accounts, and is left out of `subscriptionAuthorizedRoleGroups`. An IAM Identity Center role
+   * referenced by a deploy-time value must be marked `sso: true`.
    *
-   * Use cases: Standardized execution roles; Cross-component role coordination
+   * Use cases: Standardized execution roles; Cross-component role coordination; ETL roles in an ingestion account
+   * creating tables in this project's databases
    *
-   * AWS: IAM execution roles
+   * AWS: IAM execution roles; Lake Formation DATA_LOCATION_ACCESS and database and table grants
    *
-   * Validation: Optional; array of MdaaRoleRef
+   * Validation: Optional; array of MdaaRoleRef; a role in another account must be referenced by a literal `arn:`,
+   * since an `id:`, `name:` or `ssm:` reference is looked up in the deploying account only
    */
   readonly projectExecutionRoles?: MdaaRoleRef[];
 
