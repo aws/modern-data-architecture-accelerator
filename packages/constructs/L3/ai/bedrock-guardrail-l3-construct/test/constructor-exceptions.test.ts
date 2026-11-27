@@ -100,6 +100,40 @@ describe('BedrockGuardrailL3Construct Exception Tests', () => {
       },
       "deniedTopics name 'Investment Advice' is used more than once",
     ],
+    [
+      'tier STANDARD without a guardrail profile',
+      { contentFilters, tier: 'STANDARD' },
+      'tier STANDARD requires crossRegionProfileId',
+    ],
+    [
+      'a guardrail profile without tier STANDARD',
+      { contentFilters, crossRegionProfileId: 'us.guardrail.v1:0' },
+      'crossRegionProfileId requires tier: STANDARD',
+    ],
+    [
+      'a guardrail profile with tier CLASSIC',
+      { contentFilters, tier: 'CLASSIC', crossRegionProfileId: 'us.guardrail.v1:0' },
+      'crossRegionProfileId requires tier: STANDARD',
+    ],
+    [
+      'a guardrail profile ARN instead of a profile id',
+      {
+        contentFilters,
+        tier: 'STANDARD',
+        crossRegionProfileId: 'arn:aws:bedrock:us-east-1:123456789012:guardrail-profile/us.guardrail.v1:0',
+      },
+      'crossRegionProfileId must be a guardrail profile id such as us.guardrail.v1:0',
+    ],
+    [
+      'a denied topic definition over the Classic limit',
+      { contentFilters, deniedTopics: [{ name: 'Long Topic', definition: 'd'.repeat(201) }] },
+      "deniedTopics 'Long Topic' definition is longer than 200 characters, the Classic tier limit",
+    ],
+    [
+      'a denied topic definition over the Classic limit with tier CLASSIC',
+      { contentFilters, tier: 'CLASSIC', deniedTopics: [{ name: 'Long Topic', definition: 'd'.repeat(201) }] },
+      "deniedTopics 'Long Topic' definition is longer than 200 characters",
+    ],
   ] as [string, BedrockGuardrailProps, string][])(
     'Guardrail with %s is rejected at synth',
     (_, guardrailConfig, message) => {

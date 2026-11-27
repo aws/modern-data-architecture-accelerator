@@ -18,7 +18,7 @@ This module deploys and integrates the following resources:
 - **Bedrock AgentCore Runtime Endpoint** (Optional) — API endpoint for invoking the agent runtime via Bedrock AgentCore APIs.
 - **Cognito User Pool + App Client** (Optional) — Identity provider for JWT inbound auth, created when `authorizerConfiguration.customJwtAuthorizer.cognito` is configured. Includes threat protection, a strong password policy, required MFA, and agentic-workload token defaults. With `hostedUi`, also creates a **User Pool Domain** and a **Managed Login Branding** style (Cognito activates managed login only for a client that has one), and optionally an enterprise SAML/OIDC **Identity Provider**. See [Inbound Authorization](#inbound-authorization).
 - **ECR Docker Image Asset** — Container image built and pushed to ECR at deploy time (when using `codePath`).
-- **IAM Execution Role + Managed Policy** — Runtime execution role with permissions for ECR image access, CloudWatch Logs, X-Ray tracing, CloudWatch Metrics, Bedrock AgentCore workload identity tokens, and Bedrock model invocation. Can use an existing role via `roleArn` or auto-create one.
+- **IAM Execution Role + Managed Policy** — Runtime execution role with permissions for ECR image access, CloudWatch Logs, X-Ray tracing, CloudWatch Metrics, Bedrock AgentCore workload identity tokens, and Bedrock model invocation. With `guardrail`, also grants use of the guardrail and by default denies model calls that do not name it (see [Bedrock Guardrail](#bedrock-guardrail)). Can use an existing role via `roleArn` or auto-create one.
 - **CloudWatch Log Group** — Log group for runtime execution logs.
 - **KMS Key** — Customer-managed encryption key for the CloudWatch log groups. Also reused to encrypt a module-created alarm SNS topic when `alarms.createNotificationTopic` is true.
 - **CloudWatch Data Protection Policy** — PII masking policy applied to the log groups on ingestion. Extendable via `dataProtection.additionalIdentifiers`.
@@ -31,7 +31,7 @@ This module deploys and integrates the following resources:
 
 ## Related Modules
 
-- [Bedrock Builder](../bedrock-builder-app/README.md) — Deploy declarative AgentCore Harnesses as an alternative to custom AgentCore runtimes
+- [Bedrock Builder](../bedrock-builder-app/README.md) — Deploy declarative AgentCore Harnesses as an alternative to custom AgentCore runtimes, and the Bedrock Guardrails a runtime's `guardrail` references
 - [Bedrock Settings](../bedrock-settings-app/README.md) — Configure Bedrock model invocation audit logging for runtime model calls
 - [Roles](../../governance/roles-app/README.md) — Create IAM execution roles for AgentCore runtimes
 
@@ -51,6 +51,9 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **Least Privilege**:
   - Execution role scoped to specific permissions for ECR access, CloudWatch Logs, X-Ray, and Bedrock model invocation
   - Supports using an existing role or auto-creating one with minimal required permissions
+- **Guardrail Enforcement**:
+  - With `guardrail`, an explicit Deny on the execution role refuses its `InvokeModel` and `InvokeModelWithResponseStream` calls (which include Converse) that do not name the configured guardrail and version, so agent code, or model-generated code using the role's credentials, cannot drop the guardrail from those calls. Guardrail input tags can still exclude parts of a prompt from evaluation (see [Bedrock Guardrail](#bedrock-guardrail))
+  - The guardrail's KMS key is usable by the role only through Bedrock (`kms:ViaService`)
 - **Incident Response**:
   - `contain` and `release` runbooks deny the execution role on demand, cutting off a compromised agent's AWS calls on both inbound auth paths, in sessions already running, and for credentials copied out of a session (see [Containment Runbooks](#containment-runbooks))
   - Each runbook runs as its own automation role: the contain role can only attach the containment policy, the release role can only detach it, and only on this runtime's execution role
@@ -478,6 +481,67 @@ These recommendations hold regardless of the open questions below:
 
 ---
 
+## Bedrock Guardrail
+
+Set `guardrail` to put the agent's model calls behind a Bedrock Guardrail. MDAA:
+
+- Passes the guardrail to the container as `BEDROCK_GUARDRAIL_IDENTIFIER` (the unversioned guardrail ARN) and `BEDROCK_GUARDRAIL_VERSION`. Setting either name in `environmentVariables` as well fails synth.
+- Grants the execution role `bedrock:ApplyGuardrail` on the guardrail, and with `kmsKeyArn`, `kms:Decrypt` and `kms:DescribeKey` on the guardrail's key only through Bedrock in this Region. Every guardrail the `bedrock-builder` module creates is encrypted with that module's key, and model calls through it fail without this grant. The module publishes the key it creates as `kms/arn`; a module that sets its own `kmsKeyArn` publishes none, so reference that key instead.
+- With `crossRegionProfileId`, also grants `bedrock:ApplyGuardrail` on that guardrail profile in every Region, which a Standard-tier guardrail needs. Reference the `guardrail/<name>/profile-id` parameter a Standard-tier `bedrock-builder` guardrail publishes rather than copying the id. The value is read when this module deploys, so redeploy it after the guardrail's tier or profile changes.
+- Unless `enforce` is `false`, adds `DenyModelCallsWithoutGuardrail` to the execution role: an explicit Deny on `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`, which also govern Converse and ConverseStream, unless the request's `bedrock:GuardrailIdentifier` is this guardrail and version. A call naming no guardrail, another guardrail, or another version of this one is denied.
+
+The agent still passes the guardrail on every model call. With Strands, for example:
+
+```python
+import os
+
+from strands.models import BedrockModel
+
+model = BedrockModel(
+    # BEDROCK_MODEL_ID is your own environmentVariables entry; MDAA does not set it.
+    model_id=os.environ["BEDROCK_MODEL_ID"],
+    guardrail_id=os.environ["BEDROCK_GUARDRAIL_IDENTIFIER"],
+    guardrail_version=os.environ["BEDROCK_GUARDRAIL_VERSION"],
+)
+```
+
+The Deny is what makes skipping the guardrail fail: without it the guardrail is advisory, and agent code, or model-generated code calling Bedrock with the role's credentials, can call a model without it.
+
+### Referencing a guardrail from `bedrock-builder`
+
+**The guardrail must be deployed in an earlier domain than this module.** Within a domain, MDAA deploys modules in stages: this module is in stage 1 and `bedrock-builder` in stage 2, so on a first deploy a runtime cannot resolve the SSM parameters of a guardrail in its own domain. A single MDAA deploy runs domains in order, so reference a guardrail from an earlier one with `ssm-org:`. Separate pipelines, or deploys limited with a domain filter, are not ordered for you: make sure the guardrail's deploy has run first.
+
+```yaml
+guardrail:
+  guardrailArn: ssm-org:/<guardrail domain>/<bedrock-builder module>/guardrail/<guardrail name>/arn
+  version: ssm-org:/<guardrail domain>/<bedrock-builder module>/guardrail/<guardrail name>/version
+  # The key the module creates; with its own kmsKeyArn, reference that key instead
+  kmsKeyArn: ssm-org:/<guardrail domain>/<bedrock-builder module>/kms/arn
+  # Standard-tier guardrails only
+  crossRegionProfileId: ssm-org:/<guardrail domain>/<bedrock-builder module>/guardrail/<guardrail name>/profile-id
+```
+
+`version` is published only when the guardrail sets `versionPublishing`. Prefer it to `DRAFT`, which is mutable: anyone allowed to update the guardrail changes what the agent is filtered by. Write `DRAFT` literally when you do use it, because MDAA treats every other value, including an SSM reference, as a version number.
+
+**Changing the guardrail.** The version is read when this module deploys, so a new guardrail version reaches the agent when this module redeploys, not when `bedrock-builder` does. Set `versionPublishing.retainVersions: true` on a guardrail a runtime consumes: otherwise `bedrock-builder` deletes the version the runtime still names, and every model call fails until the runtime redeploys.
+
+**Runtime versions.** A deploy that adds `guardrail` or changes its version creates a new runtime version with the new container variables, but the Deny is on the execution role, which every runtime version shares, so it applies to all of them at once. Until they move to the new version:
+
+- Sessions started before the deploy keep the old variables, and their model calls are denied.
+- An endpoint pinned with `runtimeEndpoint.agentRuntimeVersion` stays on its version, and is denied if that version predates the change. MDAA warns at synth when `enforce` is on and the endpoint is pinned.
+
+To change the guardrail without that window, deploy with `enforce: false` first, wait for sessions on the old runtime version to end and move pinned endpoints to the new version, then deploy again with `enforce` on.
+
+### Before relying on enforcement
+
+- **It fails closed.** A wrong guardrail or version denies every model call, so the agent stops answering rather than answering unfiltered. After deploying, check both directions: a call naming the guardrail succeeds, and one without it is denied with `AccessDeniedException`.
+- **Some Bedrock APIs break.** Do not call `RetrieveAndGenerate`, `InvokeAgent` or `InvokeInlineAgent` from an agent with `enforce` on: some of the model calls they make on the role's behalf carry no guardrail, so they are denied even when the request names one. Use `Retrieve` and pass the results to the agent's own guarded model call instead.
+- **Direct embedding calls fail.** The Deny covers every `InvokeModel` call, including calls to embedding models, and Bedrock does not apply a guardrail to an embedding model. So with `enforce` on, an embedding call naming no guardrail is denied, and one naming the guardrail is rejected with `ValidationException: Guardrail is not supported with the chosen model`. Get embeddings another way, such as a knowledge base `Retrieve`, or set `enforce: false` for an agent that must call an embedding model itself.
+- **It needs a role this module creates.** With `roleArn`, `enforce` fails synth. Set `enforce: false` to pass the guardrail to the container only, and grant the role `bedrock:ApplyGuardrail`, `kms:Decrypt` and the Deny yourself; MDAA warns at synth that it attached none of them.
+- **Input tags are not covered.** A caller can exclude parts of its prompt from evaluation with guardrail input tags, and IAM cannot prevent that; the guardrail is still applied to the whole response. See [Enforce the use of specific guardrails](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html).
+
+---
+
 ## AWS Service Endpoints
 
 The following VPC endpoints may be required if public AWS service endpoint connectivity is unavailable (e.g., private subnets without NAT gateway, firewalled environments, or PrivateLink-only architectures):
@@ -563,6 +627,17 @@ Restricts the execution role's Bedrock model invocation permissions to specific 
 ```yaml
 # Contents available via above link
 --8<-- "target/docs/packages/apps/ai/bedrock-agentcore-runtime-app/sample_configs/sample-config-model-scoped.yaml"
+```
+
+#### Bedrock Guardrail Variant
+
+Puts the agent's model calls behind a Bedrock Guardrail from a `bedrock-builder` module in an earlier domain, and makes it mandatory: the execution role is denied any `InvokeModel` or `InvokeModelWithResponseStream` call that does not name the guardrail's published version. Also shows an inline `policies` statement carrying IAM conditions, since this variant creates the execution role and so attaches `policies`, unlike the comprehensive configuration's referenced role. Choose this variant when agent code must not be able to call a model without the guardrail (see [Bedrock Guardrail](#bedrock-guardrail)).
+
+[sample-config-guardrail.yaml](sample_configs/sample-config-guardrail.yaml)
+
+```yaml
+# Contents available via above link
+--8<-- "target/docs/packages/apps/ai/bedrock-agentcore-runtime-app/sample_configs/sample-config-guardrail.yaml"
 ```
 
 #### Local Code Path Variant

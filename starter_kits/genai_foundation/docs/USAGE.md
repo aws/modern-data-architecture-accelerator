@@ -57,7 +57,7 @@ Names longer than a service allows are truncated with a hash suffix (always for 
 ## Agent Behavior
 
 - **Sessions**: A session ends after 10 minutes idle or 8 hours, and there is no memory across sessions.
-- **Guardrail**: `enterpriseguardrail` checks the default model's input and output, not tool results. A caller that passes its own `model` to `InvokeHarness` bypasses it, so grant `InvokeHarness` only to trusted principals. Contextual grounding checks aren't configured.
+- **Guardrail**: `enterpriseguardrail` checks model input and output, not tool results. The harness enforces it: a model call that does not name it is refused, including one with a `model` a caller passes to `InvokeHarness`. A caller can still keep parts of a prompt out of evaluation with guardrail input tags, so grant `InvokeHarness` only to trusted principals. Contextual grounding checks aren't configured.
 
 ## Private VPC
 

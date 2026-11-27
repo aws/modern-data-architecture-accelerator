@@ -3,21 +3,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { resolveModelArn, inferenceProfileFoundationModelArns } from '@aws-mdaa/ai-helper';
+import { GUARDRAIL_DRAFT_VERSION, inferenceProfileFoundationModelArns, resolveModelArn } from '@aws-mdaa/ai-helper';
 import {
   AgentcoreAuthorizerConfigProperty,
   buildDataProtectionPolicy,
+  buildGuardrailEnforcementStatement,
+  buildGuardrailUseStatements,
   createAgentCoreLogProtection,
+  GUARDRAIL_PROFILE_WILDCARD_REASON,
   DataProtectionProperty,
   parseEcrRepositoryArn,
   sanitizeBedrockAgentcoreName,
 } from '@aws-mdaa/agentcore-shared';
-import { MdaaNagSuppressions, MdaaParamAndOutput } from '@aws-mdaa/construct';
+import { isUnresolvedAtSynth, MdaaNagSuppressions, MdaaParamAndOutput } from '@aws-mdaa/construct';
 import { MdaaManagedPolicy, MdaaRole } from '@aws-mdaa/iam-constructs';
 import { MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { MdaaL3Construct, MdaaL3ConstructProps } from '@aws-mdaa/l3-construct';
 import { MdaaResourceType } from '@aws-mdaa/naming';
-import { aws_bedrockagentcore as bedrockagentcore, CfnResource, Stack } from 'aws-cdk-lib';
+import { Annotations, aws_bedrockagentcore as bedrockagentcore, CfnResource, Stack } from 'aws-cdk-lib';
 import { Effect, IRole, PolicyDocument, PolicyStatement, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { IKey } from 'aws-cdk-lib/aws-kms';
 import { Construct } from 'constructs';
@@ -29,6 +32,7 @@ import {
   buildSkills,
   buildTools,
   buildTruncation,
+  CONFIG_REF_PREFIX,
   validateHarnessConfig,
 } from './utils';
 
@@ -92,31 +96,36 @@ export enum HarnessGuardrailTrace {
  * AWS: `Model.BedrockModelConfig.AdditionalParams.guardrailConfig` (escape hatch - see class doc)
  *
  * Validation: `id` required; `version` required unless `id` is a `config:<name>` reference (the
- * referenced guardrail's published version is used, or `DRAFT` when it publishes none)
+ * referenced guardrail's published version is used, or `DRAFT` when it publishes none); `enforce`
+ * optional, default true, and required with a referenced `role`
  */
 export interface HarnessGuardrailAssociation {
   /**
    * Guardrail identifier: a `config:<name>` reference into a sibling `guardrails` map, or a literal
-   * guardrail id.
+   * guardrail id or unversioned guardrail ARN. An `id` resolved only at deploy, such as an SSM reference,
+   * is treated as a bare id, so reference the guardrail's `id` parameter, not its `arn`.
    *
    * Use cases: referencing a module-managed guardrail, referencing an externally created guardrail
    *
    * AWS: `GuardrailConfig.GuardrailIdentifier`
    *
-   * Validation: Required; String
+   * Validation: Required; String; `config:<name>`, a guardrail id such as `abc123def456`, or an unversioned
+   * guardrail ARN (arn:<partition>:bedrock:<region>:<account>:guardrail/<id>)
    **/
   readonly id: string;
   /**
    * Guardrail version. Required unless `id` is a `config:<name>` reference, which uses the
    * referenced guardrail's published version (see `versionPublishing`), or `DRAFT` when it
    * publishes none. Setting it with a `config:` reference pins an older published version, which
-   * stays available only when that guardrail sets `versionPublishing.retainVersions`.
+   * stays available only when that guardrail sets `versionPublishing.retainVersions`. Write `DRAFT`
+   * literally; any other value, including an SSM reference, is treated as a version number.
    *
    * Use cases: pinning a specific guardrail version
    *
    * AWS: `GuardrailConfig.GuardrailVersion`
    *
-   * Validation: Optional when `id` is a `config:` reference; otherwise Required; String
+   * Validation: Optional when `id` is a `config:` reference; otherwise Required; String; DRAFT or a
+   * version number 1-99999999
    **/
   readonly version?: string;
   /**
@@ -130,6 +139,35 @@ export interface HarnessGuardrailAssociation {
    * @default "enabled"
    **/
   readonly trace?: HarnessGuardrailTrace;
+  /**
+   * Adds an explicit Deny on `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` (which
+   * also govern Converse and ConverseStream) to the execution role, unless the request names this
+   * guardrail and version, so anything using the role's credentials is denied a model call that leaves
+   * the guardrail out. The harness then passes the guardrail as its ARN rather than its id: the
+   * `bedrock:GuardrailIdentifier` condition the Deny compares against is documented for ARNs. The Deny
+   * names a `DRAFT` guardrail by its bare ARN, so write `DRAFT` literally in `version`; any other value,
+   * including an SSM reference, is treated as a version number.
+   *
+   * It fails closed: a call naming any other guardrail or version is denied, so the harness stops
+   * answering rather than answering unfiltered. A referenced `role` would receive the Deny too, denying
+   * every other user of that role its model calls that do not name this guardrail version, so with
+   * `role` set `enforce` must be given explicitly, and `true` warns at synth. Synth also warns for an
+   * `endpoint` pinned with `targetVersion`, whose harness version is denied once it names another
+   * guardrail version than the Deny. Set `false` to leave the guardrail advisory. Do not let anything using the role call
+   * `RetrieveAndGenerate`, `InvokeAgent` or `InvokeInlineAgent`, some of whose internal model calls carry
+   * no guardrail. It cannot stop a caller excluding parts of a prompt from evaluation with guardrail
+   * input tags.
+   *
+   * Use cases: Making the guardrail mandatory for everything using the execution role, not only for
+   * the harness loop; Denying an unguarded model call made with the role's credentials, such as by code
+   * run in the harness environment
+   *
+   * AWS: IAM Deny with a `bedrock:GuardrailIdentifier` StringNotEquals condition; `guardrailConfig.guardrailIdentifier`
+   *
+   * Validation: Optional; Boolean; required when `role` is set
+   * @default true
+   **/
+  readonly enforce?: boolean;
 }
 
 /**
@@ -847,6 +885,14 @@ export interface HarnessConfigProps {
 export interface ResolvedGuardrailRef {
   readonly guardrailId: string;
   readonly guardrailVersion: string;
+  /** Guardrail profile id, when the guardrail uses cross-Region inference (Standard tier). */
+  readonly crossRegionProfileId?: string;
+  /**
+   * True when `guardrailVersion` resolves to `DRAFT` at deploy because the guardrail publishes no
+   * numbered version. The version is a token at synth, so `guardrail.enforce` cannot read this from it,
+   * and the Deny names a `DRAFT` guardrail by its bare ARN rather than `<ARN>:<version>`.
+   */
+  readonly draft?: boolean;
 }
 
 /**
@@ -915,11 +961,12 @@ interface ResolvedGuardrail {
   readonly guardrailIdentifier: string;
   readonly guardrailVersion: string;
   readonly trace: HarnessGuardrailTrace;
+  readonly crossRegionProfileId?: string;
+  readonly enforce: boolean;
 }
 
 // Session-lifecycle second bounds (idle timeout / max lifetime) now live in @aws-mdaa/agentcore-shared
 // as LIFECYCLE_MIN_SECONDS / LIFECYCLE_MAX_SECONDS, shared with the Runtime module.
-const CONFIG_REF_PREFIX = 'config:';
 // HarnessEndpoint EndpointName CFN pattern is `^[a-zA-Z][a-zA-Z0-9_]{0,47}$` (max 48 chars).
 const MAX_HARNESS_ENDPOINT_NAME_LENGTH = 48;
 // The AWS::BedrockAgentCore::HarnessEndpoint resource has no typed CfnHarnessEndpoint L1 class in the
@@ -965,7 +1012,7 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
     validateHarnessConfig(props);
 
     const modelArn = resolveModelArn(props.modelId, this.partition, this.region, this.account);
-    const guardrail = this.resolveGuardrail(props.guardrail, props.guardrails);
+    const guardrail = this.resolveGuardrail(props);
     const gatewayArns = this.resolveGatewayArns(props.tools, props.gateways);
     const endpointAccess = this.createVpcEndpointAccess(props);
 
@@ -1109,52 +1156,122 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
   }
 
   /**
-   * Resolves the guardrail association to its ARN (for the IAM `ApplyGuardrail` grant) and
-   * identifier/version pair (for the escape-hatch override), looking up `config:<name>` references
-   * in the orchestrating module's `guardrails` map, or treating a non-prefixed `id` as a literal
-   * guardrail id (which then requires an explicit `version`).
+   * Resolves the guardrail association to its ARN (for the IAM `ApplyGuardrail` grant and the
+   * enforcement Deny) and identifier/version pair (for the escape-hatch override), looking up
+   * `config:<name>` references in the orchestrating module's `guardrails` map, or treating a
+   * non-prefixed `id` as a literal guardrail id (which then requires an explicit `version`).
+   *
+   * With `enforce`, the override names the guardrail by its ARN, so the identifier the loop sends is
+   * the documented form of the `bedrock:GuardrailIdentifier` value the Deny compares against. Without
+   * it the identifier is passed as configured.
    */
-  private resolveGuardrail(
-    guardrail?: HarnessGuardrailAssociation,
-    guardrails?: ResolvedGuardrailRefMap,
-  ): ResolvedGuardrail | undefined {
+  private resolveGuardrail(props: BedrockAgentcoreHarnessL3ConstructProps): ResolvedGuardrail | undefined {
+    const { guardrail, guardrails } = props;
     if (!guardrail) {
       return undefined;
     }
-    let guardrailIdentifier: string;
-    let guardrailVersion: string;
-    if (guardrail.id.startsWith(CONFIG_REF_PREFIX)) {
-      const guardrailName = guardrail.id.slice(CONFIG_REF_PREFIX.length).trim();
-      const resolved = guardrails?.[guardrailName];
-      if (!resolved) {
-        throw new Error(
-          `Harness guardrail references unknown guardrail from config: "${guardrailName}". ` +
-            `Define it under the module's "guardrails" map or correct the reference.`,
-        );
-      }
-      guardrailIdentifier = resolved.guardrailId;
-      // `||` (not `??`): an empty-string version must fall back to the referenced guardrail's live
-      // version, matching the literal-id branch's `if (!guardrail.version)` treatment of '' as absent.
-      // validateGuardrail already rejects a provided-but-empty version, so this is defence in depth.
-      guardrailVersion = guardrail.version || resolved.guardrailVersion;
-    } else {
-      if (!guardrail.version) {
-        throw new Error('Harness guardrail "version" is required when "id" is a literal guardrail id.');
-      }
-      guardrailIdentifier = guardrail.id;
-      guardrailVersion = guardrail.version;
-    }
+    this.warnOnDeployTimeGuardrailId(props);
+    this.warnOnGuardrailEnforcement(props);
+    const enforce = guardrail.enforce !== false;
+    const { guardrailId, guardrailVersion, crossRegionProfileId } = guardrail.id.startsWith(CONFIG_REF_PREFIX)
+      ? this.resolveReferencedGuardrail(guardrail, enforce, guardrails)
+      : this.resolveLiteralGuardrail(guardrail);
     // A guardrail identifier may be a bare id or an already-qualified guardrail ARN; only wrap the
     // bare id so an ARN-shaped id is not double-wrapped into `...:guardrail/arn:aws:bedrock:...`.
-    const guardrailArn = guardrailIdentifier.startsWith('arn:')
-      ? guardrailIdentifier
-      : `arn:${this.partition}:bedrock:${this.region}:${this.account}:guardrail/${guardrailIdentifier}`;
+    const guardrailArn = guardrailId.startsWith('arn:')
+      ? guardrailId
+      : `arn:${this.partition}:bedrock:${this.region}:${this.account}:guardrail/${guardrailId}`;
     return {
-      guardrailIdentifier,
+      guardrailIdentifier: enforce ? guardrailArn : guardrailId,
       guardrailVersion,
       guardrailArn,
       trace: guardrail.trace ?? HarnessGuardrailTrace.ENABLED,
+      crossRegionProfileId,
+      enforce,
     };
+  }
+
+  /**
+   * Looks up a `config:<name>` guardrail reference in the orchestrating module's `guardrails` map. Under
+   * enforcement, a referenced guardrail that publishes no version is named as the literal `DRAFT`, so the
+   * Deny can compare against the bare ARN; otherwise the referenced version token is passed unchanged.
+   */
+  private resolveReferencedGuardrail(
+    guardrail: HarnessGuardrailAssociation,
+    enforce: boolean,
+    guardrails?: ResolvedGuardrailRefMap,
+  ): ResolvedGuardrailRef {
+    const guardrailName = guardrail.id.slice(CONFIG_REF_PREFIX.length).trim();
+    const resolved = guardrails?.[guardrailName];
+    if (!resolved) {
+      throw new Error(
+        `Harness guardrail references unknown guardrail from config: "${guardrailName}". ` +
+          `Define it under the module's "guardrails" map or correct the reference.`,
+      );
+    }
+    const referencedVersion = enforce && resolved.draft ? GUARDRAIL_DRAFT_VERSION : resolved.guardrailVersion;
+    return {
+      guardrailId: resolved.guardrailId,
+      // `||` (not `??`): an empty-string version must fall back to the referenced guardrail's live
+      // version, matching the literal-id branch's treatment of '' as absent. validateGuardrail already
+      // rejects a provided-but-empty version, so this is defence in depth.
+      guardrailVersion: guardrail.version || referencedVersion,
+      crossRegionProfileId: resolved.crossRegionProfileId,
+    };
+  }
+
+  /** Resolves a literal guardrail id or ARN, which requires an explicit `version`. */
+  private resolveLiteralGuardrail(guardrail: HarnessGuardrailAssociation): ResolvedGuardrailRef {
+    if (!guardrail.version) {
+      throw new Error('Harness guardrail "version" is required when "id" is a literal guardrail id.');
+    }
+    return { guardrailId: guardrail.id, guardrailVersion: guardrail.version };
+  }
+
+  /**
+   * Warns when a literal guardrail `id` is resolved only at deploy, such as an SSM reference. It is then
+   * treated as a bare id and qualified into an ARN, so an ARN in it would be qualified twice, and the
+   * guardrail grant and the Deny would name a guardrail that does not exist.
+   */
+  private warnOnDeployTimeGuardrailId(props: BedrockAgentcoreHarnessL3ConstructProps): void {
+    const id = props.guardrail?.id;
+    if (id && !id.startsWith(CONFIG_REF_PREFIX) && isUnresolvedAtSynth(id)) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-harness:guardrailIdResolvedAtDeploy',
+        `Harness '${props.harnessName}' guardrail id is resolved only at deploy, so it is treated as a bare ` +
+          'guardrail id. Reference the guardrail id parameter, not its ARN: an ARN would be qualified again, and ' +
+          'every model call would be refused.',
+      );
+    }
+  }
+
+  /**
+   * Warns where `guardrail.enforce` denies model calls beyond this harness's current version: on a
+   * referenced role, which other resources may share, and on an endpoint pinned to a harness version
+   * whose guardrail configuration may name another guardrail version than the Deny.
+   */
+  private warnOnGuardrailEnforcement(props: BedrockAgentcoreHarnessL3ConstructProps): void {
+    if (props.guardrail?.enforce === false) {
+      return;
+    }
+    if (props.role) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-harness:guardrailEnforceReferencedRole',
+        `Harness '${props.harnessName}' sets guardrail.enforce on a referenced execution role, which receives ` +
+          'the guardrail Deny: every other user of that role is denied model calls that do not name this ' +
+          'guardrail version. Omit role so the harness creates its own, or use a role only this harness uses.',
+      );
+    }
+    const pinnedVersion = props.endpoint?.targetVersion;
+    if (pinnedVersion !== undefined) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-harness:guardrailEnforcePinnedEndpoint',
+        `Harness '${props.harnessName}' endpoint pins harness version ${pinnedVersion}, but the guardrail Deny ` +
+          'applies to every harness version: a pinned version created with another guardrail version is denied ' +
+          'every model call, and one created before guardrail.enforce was set may be. Move the endpoint to a ' +
+          'harness version created with the current guardrail configuration.',
+      );
+    }
   }
 
   /**
@@ -1329,6 +1446,7 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
         'synth; the partition and model name are pinned, and the grant is bounded by a StringLike ' +
         'condition on bedrock:InferenceProfileArn so it is usable only through this profile ' +
         '(https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). ' +
+        (guardrail?.crossRegionProfileId ? `${GUARDRAIL_PROFILE_WILDCARD_REASON} ` : '') +
         'The remaining wildcards are narrowed to the service-managed harness resource prefixes ' +
         '(CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under ' +
         '/aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default ' +
@@ -1598,43 +1716,31 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
    * guardrail enforcement over the Converse API - plus GuardrailKmsDecrypt for the guardrail's CMK.
    * Not in the harness doc's execution-role sample (the harness applies the guardrail via the model's
    * additionalParams), so bedrock:ApplyGuardrail is granted on the resolved guardrail ARN following the
-   * standard Bedrock guardrail least-privilege pattern.
+   * standard Bedrock guardrail least-privilege pattern. With `guardrail.enforce`, also
+   * DenyModelCallsWithoutGuardrail, built from the same ARN and version the override passes.
+   *
+   * The KMS grant is always added: module-managed guardrails are encrypted with props.kmsKey, and a
+   * literal-id (externally created) guardrail's encryption is not knowable at synth, where the grant
+   * is harmless if unused. Under bedrock-builder props.kmsKey is the single module-wide CMK, which is
+   * why the shared builder bounds the grant with kms:ViaService.
    */
   private buildGuardrailStatements(guardrail: ResolvedGuardrail | undefined, kmsKey: IKey): PolicyStatement[] {
     if (!guardrail) {
       return [];
     }
-    const { region } = this;
+    const useStatements = buildGuardrailUseStatements(this, {
+      guardrailArn: guardrail.guardrailArn,
+      kmsKeyArn: kmsKey.keyArn,
+      crossRegionProfileId: guardrail.crossRegionProfileId,
+    });
+    if (!guardrail.enforce) {
+      return useStatements;
+    }
     return [
-      new PolicyStatement({
-        sid: 'AllowApplyBedrockGuardrail',
-        effect: Effect.ALLOW,
-        actions: ['bedrock:ApplyGuardrail'],
-        resources: [guardrail.guardrailArn],
-      }),
-      // GuardrailKmsDecrypt - a CMK-encrypted guardrail (module-managed guardrails are encrypted with
-      // props.kmsKey) requires kms:Decrypt on that key for ApplyGuardrail to read the policy material;
-      // read-only Decrypt (+ DescribeKey) is sufficient, no encrypt-side access is needed. A literal-id
-      // (externally created) guardrail's encryption is not knowable at synth, so the grant is always
-      // added when a guardrail is configured and is harmless when the guardrail is not CMK-encrypted.
-      //
-      // Scoping: under bedrock-builder props.kmsKey is the SINGLE module-wide CMK shared with the agent
-      // bucket, knowledge bases, the generated-Lambda pool, and gateways, so an unconditional grant would
-      // let this role decrypt any ciphertext under that key. The grant is therefore bounded by a
-      // kms:ViaService condition pinning it to bedrock.<region>.amazonaws.com - mirroring the module key
-      // policy's AllowExecutionRolesToUseKeyWithContext statement (bedrock-builder-l3-construct.ts) - so
-      // the role can use the key only when Bedrock (ApplyGuardrail's owning service) calls KMS on its
-      // behalf.
-      new PolicyStatement({
-        sid: 'GuardrailKmsDecrypt',
-        effect: Effect.ALLOW,
-        actions: ['kms:Decrypt', 'kms:DescribeKey'],
-        resources: [kmsKey.keyArn],
-        conditions: {
-          StringLike: {
-            'kms:ViaService': `bedrock.${region}.amazonaws.com`,
-          },
-        },
+      ...useStatements,
+      buildGuardrailEnforcementStatement({
+        guardrailArn: guardrail.guardrailArn,
+        guardrailVersion: guardrail.guardrailVersion,
       }),
     ];
   }

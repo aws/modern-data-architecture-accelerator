@@ -12,6 +12,8 @@ import {
   validateCustomJwtAuthorizer,
   validateLogRetentionDays,
 } from '@aws-mdaa/agentcore-shared';
+import { GUARDRAIL_ARN_PATTERN, GUARDRAIL_ID_PATTERN, GUARDRAIL_VERSION_PATTERN } from '@aws-mdaa/ai-helper';
+import { isUnresolvedAtSynth } from '@aws-mdaa/construct';
 import { aws_bedrockagentcore as bedrockagentcore } from 'aws-cdk-lib';
 import {
   BedrockAgentcoreHarnessL3ConstructProps,
@@ -28,6 +30,9 @@ import {
   NamedHarnessToolProps,
 } from './bedrock-agentcore-harness-l3-construct';
 import { validateHarnessVpcEndpoints } from './vpc-endpoint-access';
+
+/** Prefix of a reference into a sibling map of the harness props, such as `config:<guardrail name>`. */
+export const CONFIG_REF_PREFIX = 'config:';
 
 // allowedTools list upper bound from the CloudFormation `Harness.AllowedTools` spec. An empty list
 // is treated as unset (field omitted -> all tools allowed), so only the maximum is enforced.
@@ -81,6 +86,7 @@ export function validateHarnessConfig(props: BedrockAgentcoreHarnessL3ConstructP
   validateEndpoint(props.endpoint);
   validateTruncation(props.truncation);
   validateGuardrail(props.guardrail);
+  validateGuardrailEnforcementOnReferencedRole(props);
   if (props.authorizerConfiguration?.customJwt) {
     validateCustomJwtAuthorizer(props.authorizerConfiguration.customJwt);
   }
@@ -233,11 +239,14 @@ export function validateTruncation(truncation?: HarnessTruncationProperty): void
 }
 
 /**
- * Validates the optional guardrail's `trace` enum. No `apiFormat` pairing check is needed: the
- * construct always renders `converse_stream` (see `HarnessBedrockApiFormat`), which is the one format
- * Bedrock Guardrails support, so a guardrail can never be paired with an incompatible format. If the
- * OpenAI-compatible Bedrock Mantle formats (`responses` / `chat_completions`) are ever exposed as a
- * config option, restore a check here rejecting a guardrail paired with them (they do not carry
+ * Validates the optional guardrail's `id`, `version` and `trace`. A literal `id` known at synth must
+ * be a guardrail id or an unversioned guardrail ARN, and a provided `version` known at synth must be
+ * `DRAFT` or a version number: the only forms Converse accepts. Under `enforce` any other value would
+ * also render a Deny that matches no model call. No `apiFormat` pairing check is needed:
+ * the construct always renders `converse_stream` (see `HarnessBedrockApiFormat`), which is the one
+ * format Bedrock Guardrails support, so a guardrail can never be paired with an incompatible format.
+ * If the OpenAI-compatible Bedrock Mantle formats (`responses` / `chat_completions`) are ever exposed
+ * as a config option, restore a check here rejecting a guardrail paired with them (they do not carry
  * `guardrailConfig`).
  */
 export function validateGuardrail(guardrail?: HarnessGuardrailAssociation): void {
@@ -247,13 +256,44 @@ export function validateGuardrail(guardrail?: HarnessGuardrailAssociation): void
   if (!guardrail.id || guardrail.id.trim().length === 0) {
     throw new Error('Harness guardrail "id" is required and must be a non-empty string.');
   }
+  const { id } = guardrail;
+  if (
+    !id.startsWith(CONFIG_REF_PREFIX) &&
+    !isUnresolvedAtSynth(id) &&
+    !GUARDRAIL_ID_PATTERN.test(id) &&
+    !GUARDRAIL_ARN_PATTERN.test(id)
+  ) {
+    throw new Error(
+      `Harness guardrail "id" must be a ${CONFIG_REF_PREFIX}<name> reference, a guardrail id or an unversioned ` +
+        `guardrail ARN; received "${id}".`,
+    );
+  }
   // `version` is optional (a `config:` reference falls back to the referenced guardrail's live
   // version), but a provided value must be non-empty: an empty string would otherwise reach the
   // resolver as a literal and render `guardrailVersion: ""`.
-  if (guardrail.version?.trim().length === 0) {
+  const { version } = guardrail;
+  if (version?.trim().length === 0) {
     throw new Error('Harness guardrail "version", when provided, must be a non-empty string.');
   }
+  if (version && !isUnresolvedAtSynth(version) && !GUARDRAIL_VERSION_PATTERN.test(version)) {
+    throw new Error(`Harness guardrail "version" must be DRAFT or a version number 1-99999999; received "${version}".`);
+  }
   validateEnumMember(guardrail.trace, HarnessGuardrailTrace, 'guardrail.trace');
+}
+
+/**
+ * Requires an explicit `guardrail.enforce` on a harness with a referenced `role`. Enforcement is on by
+ * default and puts its Deny on the execution role, so on a role other resources share it would deny
+ * them every model call that does not name this guardrail version.
+ */
+function validateGuardrailEnforcementOnReferencedRole(props: BedrockAgentcoreHarnessL3ConstructProps): void {
+  if (props.guardrail && props.role && props.guardrail.enforce === undefined) {
+    throw new Error(
+      `Harness "${props.harnessName}" references a role, so guardrail "enforce" must be set: enforcement, on by ` +
+        'default, puts a Deny on the role that refuses every model call not naming this guardrail version, for ' +
+        'anything else using the role too. Set enforce: true for a role only this harness uses, or enforce: false.',
+    );
+  }
 }
 
 /**

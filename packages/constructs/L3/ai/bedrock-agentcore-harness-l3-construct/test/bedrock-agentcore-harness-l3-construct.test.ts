@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { GUARDRAIL_ENFORCEMENT_SID, GUARDRAIL_PROFILE_WILDCARD_REASON } from '@aws-mdaa/agentcore-shared';
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
-import { Match, Template } from 'aws-cdk-lib/assertions';
+import { Token } from 'aws-cdk-lib';
+import { Annotations, Match, Template } from 'aws-cdk-lib/assertions';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { IKey } from 'aws-cdk-lib/aws-kms';
 import {
@@ -567,14 +569,14 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
     });
 
     test('should render the full statement set and stay under the managed-policy size limit when every conditional grant fires', () => {
-      // Every config-conditional grant enabled at once: a guardrail, an agentcore_gateway tool, and a
-      // custom container image. This is the worst-case (largest) execution-role policy the construct
-      // can emit. (Memory is disabled, so there is no AgentCore Memory grant.)
+      // Every config-conditional grant enabled at once: an enforced guardrail, an agentcore_gateway tool,
+      // and a custom container image. This is the worst-case (largest) execution-role policy the
+      // construct can emit. (Memory is disabled, so there is no AgentCore Memory grant.)
       const constructProps: BedrockAgentcoreHarnessL3ConstructProps = {
         harnessName: 'max-policy-harness',
         modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
         systemPrompt: 'Be concise.',
-        guardrail: { id: 'abc123', version: '1' },
+        guardrail: { id: 'abc123', version: '1', enforce: true },
         tools: {
           gateway_tools: {
             agentCoreGateway: { gatewayArn: 'arn:aws:bedrock-agentcore:test-region:test-account:gateway/my-gw' },
@@ -601,7 +603,7 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
       expect(harnessPolicy).toBeDefined();
       const statements: { Sid?: string }[] = harnessPolicy!.Properties.PolicyDocument.Statement;
 
-      // The complete worst-case Sid set: 13 always-on statements + 3 conditional ones. The harness
+      // The complete worst-case Sid set: 13 always-on statements + 4 conditional ones. The harness
       // image ECR pull/token grants are always emitted with a single Sid pair (HarnessImageEcr*), scoped
       // here to BOTH the always-granted AWS-managed harness-<region> repo and the BYO container
       // repository. No ECR-Public/STS-bearer grants: VPC mode pulls from private ECR only.
@@ -621,6 +623,7 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
         'HarnessImageEcrToken',
         'AllowApplyBedrockGuardrail',
         'GuardrailKmsDecrypt',
+        GUARDRAIL_ENFORCEMENT_SID,
         'AllowInvokeGateway',
       ];
       expect(statements.map(s => s.Sid).sort()).toEqual([...expectedSids].sort());
@@ -1135,7 +1138,8 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
         harnessName: 'guardrail-literal-harness',
         modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
         systemPrompt: 'Be concise.',
-        guardrail: { id: 'abc123', version: '1' },
+        // Advisory: without enforce the id is passed as configured.
+        guardrail: { id: 'abc123', version: '1', enforce: false },
         networkConfiguration: NET,
         kmsKey,
         naming: testApp.naming,
@@ -1211,8 +1215,65 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
       expect(sids).not.toContain('GuardrailKmsDecrypt');
     });
 
+    test('should grant the guardrail profile of a referenced Standard-tier guardrail in every Region', () => {
+      const constructProps: BedrockAgentcoreHarnessL3ConstructProps = {
+        harnessName: 'guardrail-profile-harness',
+        modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+        systemPrompt: 'Be concise.',
+        guardrail: { id: 'config:standard' },
+        guardrails: {
+          standard: { guardrailId: 'abc123', guardrailVersion: '2', crossRegionProfileId: 'us.guardrail.v1:0' },
+        },
+        networkConfiguration: NET,
+        kmsKey,
+        naming: testApp.naming,
+        roleHelper,
+      };
+
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'guardrail-profile-harness-construct', constructProps);
+      const template = Template.fromStack(testApp.testStack);
+
+      template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Sid: 'AllowApplyBedrockGuardrail',
+              Action: 'bedrock:ApplyGuardrail',
+              Resource: [
+                'arn:test-partition:bedrock:test-region:test-account:guardrail/abc123',
+                'arn:test-partition:bedrock:*:test-account:guardrail-profile/us.guardrail.v1:0',
+              ],
+            }),
+          ]),
+        },
+      });
+    });
+
+    test.each([
+      ['a Standard-tier guardrail', 'us.guardrail.v1:0', true],
+      ['a guardrail without a profile', undefined, false],
+    ])('should justify the guardrail-profile wildcard only for %s', (_, crossRegionProfileId, expected) => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'guardrail-reason-harness-construct', {
+        harnessName: 'guardrail-reason-harness',
+        modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+        systemPrompt: 'Be concise.',
+        guardrail: { id: 'config:standard' },
+        guardrails: { standard: { guardrailId: 'abc123', guardrailVersion: '1', crossRegionProfileId } },
+        networkConfiguration: NET,
+        kmsKey,
+        naming: testApp.naming,
+        roleHelper,
+      });
+      const template = Template.fromStack(testApp.testStack);
+      const reasons = JSON.stringify(
+        Object.values(template.findResources('AWS::IAM::ManagedPolicy')).map(policy => policy.Metadata),
+      );
+
+      expect(reasons.includes(GUARDRAIL_PROFILE_WILDCARD_REASON)).toBe(expected);
+    });
+
     test('should not double-wrap a guardrail id that is already a full ARN', () => {
-      const guardrailArn = 'arn:aws:bedrock:test-region:test-account:guardrail/gr-abc123';
+      const guardrailArn = 'arn:aws:bedrock:test-region:123456789012:guardrail/abc123';
       const constructProps: BedrockAgentcoreHarnessL3ConstructProps = {
         harnessName: 'guardrail-arn-harness',
         modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
@@ -1289,7 +1350,7 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
         harnessName: 'guardrail-config-harness',
         modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
         systemPrompt: 'Be concise.',
-        guardrail: { id: 'config:my-guardrail' },
+        guardrail: { id: 'config:my-guardrail', enforce: false },
         guardrails: { 'my-guardrail': { guardrailId: 'resolved-id', guardrailVersion: '3' } },
         networkConfiguration: NET,
         kmsKey,
@@ -1421,6 +1482,260 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
         return statements.some((s: { Sid?: string }) => s.Sid === 'AllowApplyBedrockGuardrail');
       });
       expect(hasApplyGuardrailStatement).toBe(false);
+    });
+  });
+
+  describe('Guardrail enforcement', () => {
+    const LITERAL_ARN = 'arn:test-partition:bedrock:test-region:test-account:guardrail/abc123';
+
+    const synthEnforced = (overrides: Partial<BedrockAgentcoreHarnessL3ConstructProps>): Template => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'enforced-guardrail-harness-construct', {
+        harnessName: 'enforced-guardrail-harness',
+        modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+        systemPrompt: 'Be concise.',
+        networkConfiguration: NET,
+        kmsKey,
+        naming: testApp.naming,
+        roleHelper,
+        ...overrides,
+      });
+      return Template.fromStack(testApp.testStack);
+    };
+
+    const harnessPolicyStatements = (template: Template): { [key: string]: unknown }[] => {
+      const policy = Object.values(template.findResources('AWS::IAM::ManagedPolicy')).find(candidate =>
+        (candidate.Properties?.PolicyDocument?.Statement ?? []).some(
+          (statement: { Sid?: string }) => statement.Sid === 'BedrockModelInvocation',
+        ),
+      );
+      expect(policy).toBeDefined();
+      return policy?.Properties.PolicyDocument.Statement ?? [];
+    };
+
+    const guardrailConfig = (template: Template): { [key: string]: unknown } =>
+      Object.values(template.findResources('AWS::BedrockAgentCore::Harness'))[0].Properties.Model.BedrockModelConfig
+        .AdditionalParams.guardrailConfig;
+
+    const denyStatement = (guardrailIdentifier: unknown) => ({
+      Sid: GUARDRAIL_ENFORCEMENT_SID,
+      Effect: 'Deny',
+      Action: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
+      Resource: '*',
+      Condition: { StringNotEquals: { 'bedrock:GuardrailIdentifier': guardrailIdentifier } },
+    });
+
+    test('denies model calls that do not name the guardrail version, and passes the guardrail by ARN', () => {
+      const template = synthEnforced({ guardrail: { id: 'abc123', version: '1', enforce: true } });
+
+      expect(harnessPolicyStatements(template)).toEqual(expect.arrayContaining([denyStatement(`${LITERAL_ARN}:1`)]));
+      expect(guardrailConfig(template)).toEqual({
+        guardrailIdentifier: LITERAL_ARN,
+        guardrailVersion: '1',
+        trace: 'enabled',
+      });
+    });
+
+    test('makes the guardrail Deny the only Deny on model calls', () => {
+      const statements = harnessPolicyStatements(
+        synthEnforced({ guardrail: { id: 'abc123', version: '1', enforce: true } }),
+      );
+
+      const modelDenies = statements.filter(
+        statement =>
+          statement.Effect === 'Deny' &&
+          [statement.Action].flat().some(action => String(action).startsWith('bedrock:InvokeModel')),
+      );
+      expect(modelDenies).toEqual([denyStatement(`${LITERAL_ARN}:1`)]);
+    });
+
+    test('denies model calls that do not name the guardrail by default, when enforce is unset', () => {
+      const template = synthEnforced({ guardrail: { id: 'abc123', version: '1' } });
+
+      expect(harnessPolicyStatements(template)).toEqual(expect.arrayContaining([denyStatement(`${LITERAL_ARN}:1`)]));
+      expect(guardrailConfig(template).guardrailIdentifier).toBe(LITERAL_ARN);
+    });
+
+    test('adds no Deny and passes the id as configured when enforce is false', () => {
+      const template = synthEnforced({ guardrail: { id: 'abc123', version: '1', enforce: false } });
+
+      const sids = harnessPolicyStatements(template).map(statement => statement.Sid);
+      expect(sids).toContain('AllowApplyBedrockGuardrail');
+      expect(sids).not.toContain(GUARDRAIL_ENFORCEMENT_SID);
+      expect(guardrailConfig(template).guardrailIdentifier).toBe('abc123');
+    });
+
+    test('keeps the guardrail-profile grant of a referenced Standard-tier guardrail alongside the Deny', () => {
+      const template = synthEnforced({
+        guardrail: { id: 'config:standard', enforce: true },
+        guardrails: {
+          standard: {
+            guardrailId: 'abc123',
+            guardrailVersion: '1',
+            draft: false,
+            crossRegionProfileId: 'us.guardrail.v1:0',
+          },
+        },
+      });
+
+      const statements = harnessPolicyStatements(template);
+      expect(statements).toEqual(expect.arrayContaining([denyStatement(`${LITERAL_ARN}:1`)]));
+      const applyGuardrail = statements.find(statement => statement.Sid === 'AllowApplyBedrockGuardrail');
+      expect([applyGuardrail?.Resource].flat()).toEqual(
+        expect.arrayContaining([
+          LITERAL_ARN,
+          'arn:test-partition:bedrock:*:test-account:guardrail-profile/us.guardrail.v1:0',
+        ]),
+      );
+    });
+
+    test('uses a guardrail ARN given as the id verbatim', () => {
+      const guardrailArn = 'arn:aws:bedrock:test-region:123456789012:guardrail/abc123';
+      const template = synthEnforced({ guardrail: { id: guardrailArn, version: '2', enforce: true } });
+
+      expect(guardrailConfig(template).guardrailIdentifier).toBe(guardrailArn);
+      expect(harnessPolicyStatements(template)).toEqual(expect.arrayContaining([denyStatement(`${guardrailArn}:2`)]));
+    });
+
+    test('builds the Deny value from the referenced guardrail version the harness passes', () => {
+      const guardrailVersion = Token.asString({ Ref: 'GuardrailVersionParam' });
+      const template = synthEnforced({
+        guardrail: { id: 'config:published', enforce: true },
+        guardrails: { published: { guardrailId: 'resolved-id', guardrailVersion, draft: false } },
+      });
+
+      const resolvedArn = 'arn:test-partition:bedrock:test-region:test-account:guardrail/resolved-id';
+      expect(guardrailConfig(template)).toEqual(
+        expect.objectContaining({
+          guardrailIdentifier: resolvedArn,
+          guardrailVersion: { Ref: 'GuardrailVersionParam' },
+        }),
+      );
+      expect(harnessPolicyStatements(template)).toEqual(
+        expect.arrayContaining([
+          denyStatement({ 'Fn::Join': ['', [`${resolvedArn}:`, { Ref: 'GuardrailVersionParam' }]] }),
+        ]),
+      );
+    });
+
+    test('names a referenced guardrail that publishes no version as DRAFT, matched by its bare ARN', () => {
+      const template = synthEnforced({
+        guardrail: { id: 'config:unpublished', enforce: true },
+        guardrails: {
+          unpublished: {
+            guardrailId: 'resolved-id',
+            guardrailVersion: Token.asString({ 'Fn::GetAtt': ['Guardrail', 'Version'] }),
+            draft: true,
+          },
+        },
+      });
+
+      const resolvedArn = 'arn:test-partition:bedrock:test-region:test-account:guardrail/resolved-id';
+      expect(guardrailConfig(template)).toEqual(
+        expect.objectContaining({ guardrailIdentifier: resolvedArn, guardrailVersion: 'DRAFT' }),
+      );
+      expect(harnessPolicyStatements(template)).toEqual(expect.arrayContaining([denyStatement(resolvedArn)]));
+    });
+
+    test('keeps the referenced version token for a DRAFT guardrail when enforce is off', () => {
+      const template = synthEnforced({
+        guardrail: { id: 'config:unpublished', enforce: false },
+        guardrails: {
+          unpublished: {
+            guardrailId: 'resolved-id',
+            guardrailVersion: Token.asString({ 'Fn::GetAtt': ['Guardrail', 'Version'] }),
+            draft: true,
+          },
+        },
+      });
+
+      expect(guardrailConfig(template)).toEqual(
+        expect.objectContaining({
+          guardrailIdentifier: 'resolved-id',
+          guardrailVersion: { 'Fn::GetAtt': ['Guardrail', 'Version'] },
+        }),
+      );
+    });
+
+    test('enforces an explicit version pinned on a config:<name> reference', () => {
+      const template = synthEnforced({
+        guardrail: { id: 'config:unpublished', version: '2', enforce: true },
+        guardrails: { unpublished: { guardrailId: 'resolved-id', guardrailVersion: 'unused', draft: true } },
+      });
+
+      const resolvedArn = 'arn:test-partition:bedrock:test-region:test-account:guardrail/resolved-id';
+      expect(guardrailConfig(template).guardrailVersion).toBe('2');
+      expect(harnessPolicyStatements(template)).toEqual(expect.arrayContaining([denyStatement(`${resolvedArn}:2`)]));
+    });
+
+    describe('synth warnings', () => {
+      const REFERENCED_ROLE_WARNING = 'sets guardrail.enforce on a referenced execution role';
+      const PINNED_ENDPOINT_WARNING = 'endpoint pins harness version 1, but the guardrail Deny';
+
+      const warnings = (overrides: Partial<BedrockAgentcoreHarnessL3ConstructProps>) => {
+        synthEnforced(overrides);
+        return Annotations.fromStack(testApp.testStack);
+      };
+
+      test.each([
+        ['an unresolved token', Token.asString({ Ref: 'GuardrailIdParam' })],
+        ['a CloudFormation dynamic reference', '{{resolve:ssm:/org/domain/guardrail/id}}'],
+      ])('warns that a guardrail id resolved at deploy is treated as a bare id: %s', (_, id) => {
+        warnings({ guardrail: { id, version: '1' } }).hasWarning(
+          '*',
+          Match.stringLikeRegexp('guardrail id is resolved only at deploy'),
+        );
+      });
+
+      test.each([
+        ['a literal id', 'abc123'],
+        ['a config reference', 'config:published'],
+      ])('does not warn about the id for %s', (_, id) => {
+        warnings({
+          guardrail: { id, version: '1' },
+          guardrails: { published: { guardrailId: 'resolved-id', guardrailVersion: '1', draft: false } },
+        }).hasNoWarning('*', Match.stringLikeRegexp('guardrail id is resolved only at deploy'));
+      });
+
+      test('warns that a referenced role passes the Deny to its other users', () => {
+        warnings({
+          guardrail: { id: 'abc123', version: '1', enforce: true },
+          role: { arn: 'arn:test-partition:iam::test-account:role/shared-role' },
+        }).hasWarning('*', Match.stringLikeRegexp(REFERENCED_ROLE_WARNING));
+      });
+
+      test('does not warn for a referenced role when enforce is off', () => {
+        warnings({
+          guardrail: { id: 'abc123', version: '1', enforce: false },
+          role: { arn: 'arn:test-partition:iam::test-account:role/shared-role' },
+        }).hasNoWarning('*', Match.stringLikeRegexp(REFERENCED_ROLE_WARNING));
+      });
+
+      test('does not warn for a role the harness creates', () => {
+        warnings({ guardrail: { id: 'abc123', version: '1', enforce: true } }).hasNoWarning(
+          '*',
+          Match.stringLikeRegexp(REFERENCED_ROLE_WARNING),
+        );
+      });
+
+      test('warns that an endpoint pinned to a harness version can be denied', () => {
+        warnings({
+          guardrail: { id: 'abc123', version: '1', enforce: true },
+          endpoint: { name: 'prod', targetVersion: '1' },
+        }).hasWarning('*', Match.stringLikeRegexp(PINNED_ENDPOINT_WARNING));
+      });
+
+      test.each([
+        [
+          'enforce is off',
+          { guardrail: { id: 'abc123', version: '1', enforce: false }, endpoint: { targetVersion: '1' } },
+        ],
+        [
+          'the endpoint follows the current version',
+          { guardrail: { id: 'abc123', version: '1', enforce: true }, endpoint: { name: 'prod' } },
+        ],
+      ])('does not warn about the endpoint when %s', (_, overrides) => {
+        warnings(overrides).hasNoWarning('*', Match.stringLikeRegexp('endpoint pins harness version'));
+      });
     });
   });
 

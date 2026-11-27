@@ -29,10 +29,13 @@ harnesses:
       acknowledge that and offer to find more information or escalate the issue.
 
       When users ask about your functionality, provide guidance in natural language and do not include function names.
-    # Guardrail for the agent's model calls, by name from guardrails below. A caller that passes its own
-    # model on InvokeHarness replaces it, so who may call InvokeHarness is what enforces it.
+    # Guardrail for the agent's model calls, by name from guardrails below.
     guardrail:
       id: 'config:enterpriseguardrail'
+      # Deny the execution role every model call that does not name this guardrail, including one made
+      # with a model a caller passes on InvokeHarness. Required with a referenced role; this one, from
+      # roles.yaml, is used only by this harness.
+      enforce: true
     # A session keeps its conversation until it is idle this long, in seconds (60-28800).
     # (Optional) maxLifetime caps a session's total length. (default: 28800)
     lifecycleConfiguration:

@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { isUnresolvedAtSynth } from '@aws-mdaa/construct';
 import {
   GatewayTargetConfigurationProperty,
   GatewayTargetCredentialProperty,
   GatewayTargetToolSchemaProperty,
 } from '@aws-mdaa/bedrock-agentcore-gateway-l3-construct';
-import { Token } from 'aws-cdk-lib';
 
 /**
  * Search type a knowledge base connector requests from Retrieve.
@@ -235,8 +235,6 @@ const MAX_NUMBER_OF_RESULTS = 100;
 const SEARCH_TYPES = new Set<string>(Object.values(GatewayKnowledgeBaseSearchType));
 // The subnet limit of a Lambda function's VPC configuration.
 const MAX_CONNECTOR_SUBNETS = 16;
-// The value CDK returns for an SSM parameter lookup before the lookup has run.
-const SSM_LOOKUP_PLACEHOLDER_PREFIX = 'dummy-value-for-';
 
 /**
  * Validates a `knowledgeBase` gateway target: it is the only target type set, it has an id and a
@@ -269,17 +267,6 @@ export function validateKnowledgeBaseTarget(
   validateRetrievalSettings(targetName, knowledgeBase);
   validateConnectorNetwork(targetName, knowledgeBase.networkConfiguration);
   return knowledgeBase;
-}
-
-/**
- * Whether a value is unknown at synth time, so its format cannot be checked: an unresolved CDK token
- * (what an `ssm:` config reference becomes), a CloudFormation dynamic reference (`{{resolve:...}}`,
- * which some config reference forms produce), or CDK's placeholder for an SSM lookup
- * (`@mdaaLookupSSMValues`) whose value is not in context yet. Rejecting the placeholder would fail the
- * first synth pass and so stop the lookup from ever running.
- */
-export function isUnresolvedAtSynth(value: string): boolean {
-  return Token.isUnresolved(value) || value.includes('{{resolve:') || value.startsWith(SSM_LOOKUP_PLACEHOLDER_PREFIX);
 }
 
 /**

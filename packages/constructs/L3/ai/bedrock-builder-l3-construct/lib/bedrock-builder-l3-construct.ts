@@ -4,6 +4,7 @@
  */
 
 import { join } from 'node:path';
+import { GUARDRAIL_DRAFT_VERSION } from '@aws-mdaa/ai-helper';
 
 import {
   FunctionProps,
@@ -688,7 +689,8 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
     const guardrailName = id.slice(GUARDRAIL_CONFIG_REF_PREFIX.length).trim();
     const publishing = guardrails[guardrailName]?.versionPublishing;
     const version = harness.guardrail?.version;
-    const pinned = version !== 'DRAFT' && (version !== undefined || harness.endpoint?.targetVersion !== undefined);
+    const pinned =
+      version !== GUARDRAIL_DRAFT_VERSION && (version !== undefined || harness.endpoint?.targetVersion !== undefined);
     if (publishing && !publishing.retainVersions && pinned) {
       Annotations.of(this).addWarningV2(
         '@aws-mdaa/bedrock-builder:pinnedGuardrailVersionNotRetained',
@@ -701,7 +703,9 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
   /**
    * Builds the harness-facing {@link ResolvedGuardrailRefMap} from the module's guardrail
    * constructs, so a harness's `guardrail.id: config:<name>` reference resolves to the live
-   * guardrail id and its published version, or `DRAFT` when the guardrail publishes no version.
+   * guardrail id and its published version, or `DRAFT` when the guardrail publishes no version, and
+   * to the guardrail profile a Standard-tier guardrail needs the harness to be granted. Both versions
+   * are tokens at synth, so `draft` says which one it is, for a harness that enforces the guardrail.
    */
   private resolveHarnessGuardrailRefs(guardrails: {
     [name: string]: BedrockGuardrailL3Construct;
@@ -709,7 +713,12 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
     return Object.fromEntries(
       Object.entries(guardrails).map(([name, construct]) => [
         name,
-        { guardrailId: construct.guardrail.attrGuardrailId, guardrailVersion: construct.referenceVersion },
+        {
+          guardrailId: construct.guardrail.attrGuardrailId,
+          guardrailVersion: construct.referenceVersion,
+          crossRegionProfileId: construct.crossRegionProfileId,
+          draft: construct.guardrailVersion === undefined,
+        },
       ]),
     );
   }

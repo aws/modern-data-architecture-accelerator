@@ -8,6 +8,7 @@ export * from './authorizer';
 export * from './cognito-auth';
 export * from './container';
 export * from './eventbridge-rules';
+export * from './guardrail';
 export * from './lifecycle';
 export * from './log-protection';
 export * from './naming';

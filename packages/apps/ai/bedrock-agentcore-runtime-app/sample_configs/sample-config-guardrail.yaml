@@ -1,0 +1,71 @@
+# Bedrock AgentCore Runtime configuration with a mandatory Bedrock Guardrail.
+# The execution role may call a model only through the named guardrail version.
+# A separate config from the comprehensive one, whose roleArn is incompatible
+# with guardrail enforcement: enforcement needs the role this module creates.
+
+# Unique name for the Bedrock AgentCore Runtime
+agentRuntimeName: testAgentRuntimeGuardrail
+# Container deployment configuration specifying Docker image source
+agentRuntimeArtifact:
+  # Container configuration for the agent runtime Docker image
+  containerConfiguration:
+    # Pre-built container image URI from ECR
+    containerUri: '{{account}}.dkr.ecr.{{region}}.amazonaws.com/test-runtime:latest'
+# VPC network configuration for secure runtime deployment
+networkConfiguration:
+  # Security group IDs controlling inbound/outbound traffic
+  securityGroups:
+    - sg-12345678
+  # Subnet IDs for runtime instance placement
+  subnets:
+    - subnet-12345678
+# (Optional) Restrict model invocation to these model ARNs. The guardrail Deny
+# below applies on top of them, to every model.
+allowedModelArns:
+  - 'arn:{{partition}}:bedrock:{{region}}::foundation-model/anthropic.claude-sonnet-4-6-20250514-v1:0'
+# (Optional) Guardrail the agent's model calls must go through. MDAA passes it to the
+# container as BEDROCK_GUARDRAIL_IDENTIFIER and BEDROCK_GUARDRAIL_VERSION; the
+# agent passes both on each call. A bedrock-builder guardrail must be in an
+# earlier domain than this module.
+guardrail:
+  # Unversioned guardrail ARN, from the bedrock-builder module that owns it
+  guardrailArn: ssm-org:/governance/bedrock-builder/guardrail/agent-guardrail/arn
+  # The numbered version that module publishes (versionPublishing). DRAFT is
+  # also accepted, written literally, but is mutable.
+  version: ssm-org:/governance/bedrock-builder/guardrail/agent-guardrail/version
+  # (Optional) The guardrail's KMS key: the key bedrock-builder creates, or the
+  # one its kmsKeyArn names. Model calls through a CMK-encrypted guardrail fail
+  # without it.
+  kmsKeyArn: ssm-org:/governance/bedrock-builder/kms/arn
+  # (Optional) Guardrail profile of a Standard-tier guardrail, which that module
+  # publishes as guardrail/<name>/profile-id
+  crossRegionProfileId: ssm-org:/governance/bedrock-builder/guardrail/agent-guardrail/profile-id
+  # (Optional) Deny model calls that do not name this guardrail and version.
+  # Defaults to true; false grants the guardrail without making it mandatory.
+  enforce: true
+# (Optional) IAM policies to attach to the runtime execution role
+policies:
+  - # Inline policy document for custom permissions on the runtime role
+    policyDocument:
+      # IAM policy statements (at least one required)
+      Statement:
+        - # Statement identifier
+          Sid: ReadAgentConfig
+          # Effect of the policy statement (enum: Allow, Deny)
+          Effect: Allow
+          # IAM actions to allow
+          Action: 's3:GetObject'
+          # AWS resource ARNs this statement applies to
+          Resource: 'arn:{{partition}}:s3:::test-agent-config/*'
+          # (Optional) Conditions for when the statement is in effect: here,
+          # only for a bucket in this account, over TLS, with a request signed
+          # in the last 10 minutes. Values may be strings, booleans or numbers.
+          Condition:
+            StringEquals:
+              'aws:ResourceAccount': '{{account}}'
+            Bool:
+              'aws:SecureTransport': true
+            NumericLessThan:
+              's3:signatureAge': 600000
+# Protocol configuration
+protocolConfiguration: 'HTTP'

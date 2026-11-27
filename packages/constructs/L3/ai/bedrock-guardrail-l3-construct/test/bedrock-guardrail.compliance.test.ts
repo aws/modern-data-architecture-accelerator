@@ -5,7 +5,7 @@
 
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
-import { Aspects, Tags } from 'aws-cdk-lib';
+import { Aspects, Tags, Token } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { CfnGuardrail } from 'aws-cdk-lib/aws-bedrock';
 import { Key } from 'aws-cdk-lib/aws-kms';
@@ -732,6 +732,119 @@ describe('Bedrock Guardrail L3 Construct Tests', () => {
     });
   });
 
+  describe('Safeguard Tier', () => {
+    const investmentAdvice = {
+      name: 'Investment Advice',
+      definition: 'Recommendations about buying, selling, or holding financial securities or other investments.',
+    };
+
+    test('Leaves the tier and cross-Region inference to the Bedrock default when no tier is set', () => {
+      const template = synthGuardrail('test-guardrail-default-tier', {
+        ...basicGuardrail,
+        deniedTopics: [investmentAdvice],
+      });
+
+      template.hasResourceProperties('AWS::Bedrock::Guardrail', {
+        ContentPolicyConfig: { ContentFiltersTierConfig: Match.absent() },
+        TopicPolicyConfig: { TopicsTierConfig: Match.absent() },
+        CrossRegionConfig: Match.absent(),
+      });
+    });
+
+    test('Standard tier applies to content filters and denied topics through the guardrail profile', () => {
+      const template = synthGuardrail('test-guardrail-standard', {
+        ...basicGuardrail,
+        deniedTopics: [investmentAdvice],
+        tier: 'STANDARD',
+        crossRegionProfileId: 'us.guardrail.v1:0',
+      });
+
+      template.hasResourceProperties('AWS::Bedrock::Guardrail', {
+        ContentPolicyConfig: { ContentFiltersTierConfig: { TierName: 'STANDARD' } },
+        TopicPolicyConfig: { TopicsTierConfig: { TierName: 'STANDARD' } },
+        CrossRegionConfig: {
+          GuardrailProfileArn:
+            'arn:test-partition:bedrock:test-region:test-account:guardrail-profile/us.guardrail.v1:0',
+        },
+      });
+    });
+
+    test('An explicit Classic tier is rendered without cross-Region inference', () => {
+      const template = synthGuardrail('test-guardrail-classic', { ...basicGuardrail, tier: 'CLASSIC' });
+
+      template.hasResourceProperties('AWS::Bedrock::Guardrail', {
+        ContentPolicyConfig: { ContentFiltersTierConfig: { TierName: 'CLASSIC' } },
+        CrossRegionConfig: Match.absent(),
+      });
+    });
+
+    test('Standard tier accepts topic definitions up to 1000 characters', () => {
+      const definition = 'd'.repeat(1000);
+      const template = synthGuardrail('test-guardrail-standard-topic', {
+        ...basicGuardrail,
+        deniedTopics: [{ name: 'Long Topic', definition }],
+        tier: 'STANDARD',
+        crossRegionProfileId: 'eu.guardrail.v1:0',
+      });
+
+      template.hasResourceProperties('AWS::Bedrock::Guardrail', {
+        TopicPolicyConfig: { TopicsConfig: [Match.objectLike({ Definition: definition })] },
+      });
+    });
+
+    test('Standard tier accepts a crossRegionProfileId unresolved at synth, without the profile id format check', () => {
+      const profileId = Token.asString({ Ref: 'GuardrailProfileId' });
+      const template = synthGuardrail('test-guardrail-token-profile', {
+        ...basicGuardrail,
+        tier: 'STANDARD',
+        crossRegionProfileId: profileId,
+      });
+
+      template.hasResourceProperties('AWS::Bedrock::Guardrail', {
+        CrossRegionConfig: {
+          GuardrailProfileArn: {
+            'Fn::Join': [
+              '',
+              ['arn:test-partition:bedrock:test-region:test-account:guardrail-profile/', { Ref: 'GuardrailProfileId' }],
+            ],
+          },
+        },
+      });
+    });
+
+    test('Publishes the guardrail profile id of a Standard-tier guardrail to SSM, and none for Classic', () => {
+      const ssmParamValue = (template: Template, suffix: string): unknown[] =>
+        Object.values(template.findResources('AWS::SSM::Parameter'))
+          .filter(param => String(param.Properties.Name).endsWith(suffix))
+          .map(param => param.Properties.Value);
+
+      const standard = synthGuardrail('test-guardrail-standard-ssm', {
+        ...basicGuardrail,
+        tier: 'STANDARD',
+        crossRegionProfileId: 'us.guardrail.v1:0',
+      });
+      const classic = synthGuardrail('test-guardrail-classic-ssm', { ...basicGuardrail, tier: 'CLASSIC' });
+
+      expect(ssmParamValue(standard, '/guardrail/test-guardrail-standard-ssm/profile-id')).toEqual([
+        'us.guardrail.v1:0',
+      ]);
+      expect(ssmParamValue(classic, '/profile-id')).toHaveLength(0);
+    });
+
+    test('Exposes the guardrail profile for consumers that must be granted it', () => {
+      const testApp = new MdaaTestApp();
+      const construct = new BedrockGuardrailL3Construct(testApp.testStack, 'test-guardrail-profile-construct', {
+        guardrailName: 'test-guardrail-profile',
+        guardrailConfig: { ...basicGuardrail, tier: 'STANDARD', crossRegionProfileId: 'us.guardrail.v1:0' },
+        kmsKey: new Key(testApp.testStack, 'TestKey', { enableKeyRotation: true }),
+        roleHelper: new MdaaRoleHelper(testApp.testStack, testApp.naming),
+        naming: testApp.naming,
+      });
+
+      expect(construct.crossRegionProfileId).toBe('us.guardrail.v1:0');
+    });
+  });
+
   describe('Version Publishing', () => {
     const VERSION_TYPE = 'AWS::Bedrock::GuardrailVersion';
 
@@ -915,6 +1028,8 @@ describe('Bedrock Guardrail L3 Construct CDK Nag Compliance', () => {
         { name: 'Investment Advice', definition: 'Recommendations about financial securities.', inputAction: 'NONE' },
       ],
       wordFilters: { words: ['CompetitorBrandX'], profanity: true, outputEnabled: false },
+      tier: 'STANDARD',
+      crossRegionProfileId: 'us.guardrail.v1:0',
     },
     kmsKey: new Key(testApp.testStack, 'TestKey', { enableKeyRotation: true }),
     roleHelper: new MdaaRoleHelper(testApp.testStack, testApp.naming),

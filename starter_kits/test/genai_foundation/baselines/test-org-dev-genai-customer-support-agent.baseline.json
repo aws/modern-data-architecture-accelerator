@@ -7972,6 +7972,33 @@
               "Sid": "GuardrailKmsDecrypt"
             },
             {
+              "Action": [
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
+              ],
+              "Condition": {
+                "StringNotEquals": {
+                  "bedrock:GuardrailIdentifier": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:test-partition:bedrock:test-region:test-account:guardrail/",
+                        {
+                          "Fn::GetAtt": [
+                            "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail9AD0A567",
+                            "GuardrailId"
+                          ]
+                        }
+                      ]
+                    ]
+                  }
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*",
+              "Sid": "DenyModelCallsWithoutGuardrail"
+            },
+            {
               "Action": "bedrock-agentcore:InvokeGateway",
               "Effect": "Allow",
               "Resource": {
@@ -8147,17 +8174,20 @@
             "AdditionalParams": {
               "guardrailConfig": {
                 "guardrailIdentifier": {
-                  "Fn::GetAtt": [
-                    "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail9AD0A567",
-                    "GuardrailId"
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:test-partition:bedrock:test-region:test-account:guardrail/",
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail9AD0A567",
+                          "GuardrailId"
+                        ]
+                      }
+                    ]
                   ]
                 },
-                "guardrailVersion": {
-                  "Fn::GetAtt": [
-                    "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail9AD0A567",
-                    "Version"
-                  ]
-                },
+                "guardrailVersion": "DRAFT",
                 "trace": "enabled"
               }
             },

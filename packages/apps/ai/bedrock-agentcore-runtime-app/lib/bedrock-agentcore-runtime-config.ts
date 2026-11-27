@@ -16,6 +16,7 @@ import {
   AlarmsConfiguration,
   ContainmentProperty,
   EventBridgeConfiguration,
+  RuntimeGuardrailProperty,
 } from '@aws-mdaa/bedrock-agentcore-runtime-l3-construct';
 import { Schema } from 'ajv';
 import { Stack } from 'aws-cdk-lib';
@@ -307,6 +308,25 @@ export interface BedrockAgentcoreRuntimeConfigContents extends MdaaBaseConfigCon
    * Validation: Optional; ContainmentProperty
    **/
   readonly containment?: ContainmentProperty;
+  /**
+   * Bedrock Guardrail the agent's model calls go through. MDAA passes it to the container as
+   * `BEDROCK_GUARDRAIL_IDENTIFIER` and `BEDROCK_GUARDRAIL_VERSION`, grants the execution role
+   * `bedrock:ApplyGuardrail` (and `kms:Decrypt` and `kms:DescribeKey` on the guardrail's key,
+   * through Bedrock only), and unless `enforce` is false, denies the role's `InvokeModel` and
+   * `InvokeModelWithResponseStream` calls (which include Converse) that do not name this guardrail and
+   * version. The agent still passes the guardrail on each call; the Deny makes skipping it fail for
+   * calls made with the execution role's credentials.
+   *
+   * A guardrail from a bedrock-builder module must be in an earlier domain: bedrock-builder deploys
+   * after this module within a domain. See the module README's "Bedrock Guardrail" section.
+   *
+   * Use cases: Mandatory content filtering for an agent's model calls; Denying model calls that drop the guardrail
+   *
+   * AWS: Bedrock Guardrails; IAM `bedrock:GuardrailIdentifier` condition key
+   *
+   * Validation: Optional; RuntimeGuardrailProperty; enforce requires that roleArn is not set
+   **/
+  readonly guardrail?: RuntimeGuardrailProperty;
 }
 
 export class BedrockAgentcoreRuntimeConfigParser extends MdaaAppConfigParser<BedrockAgentcoreRuntimeConfigContents> {
@@ -330,6 +350,7 @@ export class BedrockAgentcoreRuntimeConfigParser extends MdaaAppConfigParser<Bed
   public readonly alarms?: AlarmsConfiguration;
   public readonly eventBridgeAlerts?: EventBridgeConfiguration;
   public readonly containment?: ContainmentProperty;
+  public readonly guardrail?: RuntimeGuardrailProperty;
 
   constructor(stack: Stack, props: MdaaAppConfigParserProps) {
     super(stack, props, configSchema as Schema);
@@ -354,5 +375,6 @@ export class BedrockAgentcoreRuntimeConfigParser extends MdaaAppConfigParser<Bed
     this.alarms = this.configContents.alarms;
     this.eventBridgeAlerts = this.configContents.eventBridgeAlerts;
     this.containment = this.configContents.containment;
+    this.guardrail = this.configContents.guardrail;
   }
 }

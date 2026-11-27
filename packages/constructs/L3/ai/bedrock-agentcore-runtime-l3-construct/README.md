@@ -14,6 +14,7 @@ This construct provides a high-level abstraction for creating Amazon Bedrock Age
 - **Runtime Endpoints**: Create endpoints for runtime invocation
 - **SSM Parameter Storage**: Automatic storage of runtime ARNs and IDs
 - **Containment Runbooks**: `contain` and `release` Systems Manager Automation runbooks that attach and detach a deny-all policy on the execution role, on by default (see [Containment](#containment))
+- **Bedrock Guardrail**: Optional guardrail passed to the container, with its grants and, by default, a Deny on model calls that do not name it
 
 ## Usage
 
@@ -26,35 +27,36 @@ const runtime = new BedrockAgentcoreRuntimeL3Construct(this, 'MyRuntime', {
   agentRuntimeArtifact: {
     containerConfiguration: {
       codePath: './agent-code',
-      platform: 'linux/arm64'
-    }
+      platform: 'linux/arm64',
+    },
   },
   networkConfiguration: {
     securityGroups: ['sg-12345678'],
-    subnets: ['subnet-12345678', 'subnet-87654321']
+    subnets: ['subnet-12345678', 'subnet-87654321'],
   },
   environmentVariables: {
     ENVIRONMENT: 'dev',
-    LOG_LEVEL: 'INFO'
+    LOG_LEVEL: 'INFO',
   },
   authorizerConfiguration: {
     customJwtAuthorizer: {
       discoveryUrl: 'https://cognito-idp.region.amazonaws.com/pool/.well-known/openid-configuration',
-      allowedAudience: ['client-id']
-    }
+      allowedAudience: ['client-id'],
+    },
   },
   runtimeEndpoint: {
     name: 'my_runtime_endpoint',
-    description: 'Runtime endpoint for invocation'
+    description: 'Runtime endpoint for invocation',
   },
   naming: naming,
-  roleHelper: roleHelper
+  roleHelper: roleHelper,
 });
 ```
 
 ## Configuration Options
 
 ### Runtime Properties
+
 - `agentRuntimeName`: Name of the runtime (required)
 - `description`: Optional description
 - `agentRuntimeArtifact`: Container configuration (required)
@@ -66,13 +68,16 @@ const runtime = new BedrockAgentcoreRuntimeL3Construct(this, 'MyRuntime', {
 - `runtimeEndpoint`: Endpoint configuration for runtime invocation
 - `enableTransactionSearch`: Enable X-Ray Transaction Search Config (default: true, set to false for multiple runtimes in same region)
 - `containment`: Containment runbooks for the execution role (default: enabled; set `enabled: false` to create none)
+- `guardrail`: Bedrock Guardrail for the agent's model calls. Sets `BEDROCK_GUARDRAIL_IDENTIFIER` and `BEDROCK_GUARDRAIL_VERSION`, grants `bedrock:ApplyGuardrail` (and the guardrail profile with `crossRegionProfileId`) and `kms:Decrypt`/`kms:DescribeKey` through Bedrock (with `kmsKeyArn`), and unless `enforce` is `false` adds `DenyModelCallsWithoutGuardrail`. `enforce` requires a created execution role. See the [module README](../../../../apps/ai/bedrock-agentcore-runtime-app/README.md#bedrock-guardrail)
 
 ### Container Configuration
+
 - `containerUri`: Pre-built ECR image URI
 - `codePath`: Local directory path for building Docker image
 - `platform`: Target platform (linux/arm64 or linux/amd64)
 
 ### Network Configuration
+
 - `securityGroups`: Array of security group IDs (1-16 items, required)
 - `subnets`: Array of subnet IDs (1-16 items, required)
 - `vpcId`: VPC ID (required when `enforceVpcOnly` or `vpcEndpoint` is set)
@@ -83,6 +88,7 @@ const runtime = new BedrockAgentcoreRuntimeL3Construct(this, 'MyRuntime', {
 Note: All runtimes are deployed in VPC mode for security. The network mode is automatically set to VPC.
 
 ### JWT Authorizer
+
 - `discoveryUrl`: OIDC discovery URL (required unless `cognito` is set)
 - `allowedAudience`: Array of allowed values for the token `aud` claim
 - `allowedClients`: Array of allowed values for the token `client_id` claim
@@ -90,6 +96,7 @@ Note: All runtimes are deployed in VPC mode for security. The network mode is au
 With `discoveryUrl`, at least one of `allowedAudience` or `allowedClients` is required; a config without one fails at synth (AgentCore would otherwise reject it at deploy). The `cognito` path supplies the created app client as `allowedAudience`.
 
 ### Lifecycle Configuration
+
 - `idleRuntimeSessionTimeout`: Idle timeout in seconds (60-28800)
 - `maxLifetime`: Maximum lifetime in seconds (60-28800)
 
@@ -100,6 +107,7 @@ By default, the construct creates an X-Ray Transaction Search Config resource fo
 ### When to Disable Transaction Search
 
 Set `enableTransactionSearch: false` in these scenarios:
+
 - Deploying multiple AgentCore runtimes in the same region
 - The TransactionSearchConfig resource already exists in your account/region
 - Another service or deployment has already configured X-Ray transaction search
@@ -133,6 +141,7 @@ Pass `UNIFIED_TRACES_DESTINATION_ENABLED: 'false'` in `environmentVariables` to 
 ## IAM Permissions
 
 The construct automatically creates IAM roles with permissions for:
+
 - ECR image access (GetAuthorizationToken, BatchGetImage, GetDownloadUrlForLayer)
 - CloudWatch Logs (CreateLogGroup, CreateLogStream, PutLogEvents)
 - CloudWatch Logs resource policy (PutResourcePolicy), scoped to this runtime's own log groups — AgentCore uses it to authorize X-Ray to deliver spans there. Omitted when the span destination is opted out. Supply your own role via `roleArn` and you must add this permission yourself
@@ -140,6 +149,7 @@ The construct automatically creates IAM roles with permissions for:
 - CloudWatch Metrics (PutMetricData for bedrock-agentcore namespace)
 - Bedrock AgentCore workload identity tokens
 - Bedrock model invocation
+- With `guardrail`: `bedrock:ApplyGuardrail` on the guardrail (and its guardrail profile in every Region, with `crossRegionProfileId`), `kms:Decrypt` and `kms:DescribeKey` on `kmsKeyArn` through Bedrock only, and unless `enforce` is `false`, the `DenyModelCallsWithoutGuardrail` Deny on model calls that do not name the guardrail and version
 
 ## Containment
 
@@ -150,6 +160,7 @@ For a created execution role, synth fails when the role has no managed-policy sl
 ## SSM Parameters
 
 The construct stores the following information in SSM Parameter Store:
+
 - Runtime ARN: `/mdaa/{env}/{runtime-name}-arn`
 - Runtime ID: `/mdaa/{env}/{runtime-name}-id`
 - Runtime Name: `/mdaa/{env}/{runtime-name}-name`

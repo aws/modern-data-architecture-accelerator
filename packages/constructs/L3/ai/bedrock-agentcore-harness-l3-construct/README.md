@@ -15,7 +15,7 @@ This construct exposes **only** the Harness `bedrockModelConfig` model surface -
 - **Declarative agent loop**: model, system prompt, `modelConfig` (temperature/topP/maxTokens), maxIterations, timeoutSeconds
 - **IAM Role Management**: create-or-reference execution role, scoped to the resolved model ARN (not `*`), plus scoped grants for guardrails and gateways
 - **Model API format**: fixed to Converse (`converse_stream`); the harness always calls the model over the Converse API (see below)
-- **Guardrail support**: applies a Bedrock Guardrail to the agent loop and grants scoped `bedrock:ApplyGuardrail` (see below)
+- **Guardrail support**: applies a Bedrock Guardrail to the agent loop and grants scoped `bedrock:ApplyGuardrail`, and with `guardrail.enforce` denies the execution role model calls that do not name it (see [Enforcing the guardrail](#enforcing-the-guardrail))
 - **JWT Authorization**: shared `customJwt` / AWS IAM inbound-auth model (same as AgentCore Runtime and Gateway); `customJwt` requires `allowedAudience` and/or `allowedClients`
 - **Tools**: `inline_function` (client-executed) and `agentcore_gateway` (gateway-fronted, `AWS_IAM` outbound auth)
 - **Tool allowlist**: `allowedTools` scopes which tools (including the built-in `shell` / `file_operations`) the agent may select at invocation time (see [Tool allowlist](#tool-allowlist))
@@ -87,7 +87,7 @@ The orchestrating module passes `gateways: { 'my-gateway': gatewayConstruct.gate
 
 ### Guardrails: `config:` references
 
-`guardrail.id` also accepts a `config:<name>` reference into a `guardrails` map of `{ guardrailId, guardrailVersion }`, resolved by the orchestrating module. When `id` is a literal guardrail id (not a `config:` reference), `version` is required.
+`guardrail.id` also accepts a `config:<name>` reference into a `guardrails` map of `{ guardrailId, guardrailVersion, crossRegionProfileId?, draft? }`, resolved by the orchestrating module. `draft` says that `guardrailVersion` resolves to `DRAFT`, which `guardrail.enforce` needs to know because the version is a token at synth. When `id` is a literal guardrail id (not a `config:` reference), `version` is required. A `version` known at synth must be `DRAFT`, in upper case, or a version number 1-99999999; synth rejects any other value. A referenced guardrail's `crossRegionProfileId` (Standard tier) adds `bedrock:ApplyGuardrail` on that guardrail profile in every Region. A literal-id Standard-tier guardrail gets no such grant: pass a `role` that already allows `bedrock:ApplyGuardrail` on `arn:<partition>:bedrock:*:<account>:guardrail-profile/<profile id>`.
 
 ## Tool allowlist
 
@@ -224,6 +224,26 @@ A configured `guardrail` is rendered as a Converse `guardrailConfig` on the harn
 
 `trace` accepts the Converse `GuardrailConfiguration` values `enabled` (default) / `disabled` / `enabled_full` via `guardrail.trace`.
 
+### Enforcing the guardrail
+
+The rendered `guardrailConfig` makes the harness loop pass the guardrail, but nothing would stop other code using the execution role's credentials from calling a model without it. `guardrail.enforce` (default `true`) makes the guardrail mandatory for the role; `false` leaves it advisory:
+
+```yaml
+guardrail:
+  id: 'config:enterprise-guardrail'
+  enforce: true
+```
+
+- **The Deny** - the execution role gets `DenyModelCallsWithoutGuardrail`: an explicit Deny on `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`, which also govern Converse and ConverseStream, on every resource, unless the request's `bedrock:GuardrailIdentifier` is this guardrail and version. A call naming no guardrail, another guardrail, or another version of this one is denied. The role's other Deny, on `sts:AssumeRole`, does not cover model calls.
+- **The identifier** - AWS documents `bedrock:GuardrailIdentifier` as the guardrail ARN, with `:<version>` for a numbered version. With `enforce`, `guardrailConfig.guardrailIdentifier` is therefore the guardrail ARN rather than its id, and the Deny's value is built from the same ARN and the same version the override passes. A `config:<name>` guardrail that publishes no version is passed as the literal `DRAFT`, and the Deny compares against its bare ARN.
+- **It fails closed** - a value that does not match what the loop sends denies every model call, so the harness stops answering rather than answering unfiltered. Whether every model call the managed loop makes carries the guardrail in the form the Deny matches is not documented by AWS; a deployed test with a multi-turn conversation and tool calls checks it. Check both directions after deploying: a conversation succeeds, and a model call by the role without the guardrail is denied.
+- **Referenced roles** - a `role` would receive the Deny too, so anything else using that role, such as other harnesses sharing it, would be denied its model calls that do not name this guardrail version. With `role` set, synth therefore fails unless `enforce` is set explicitly, and `true` warns. Use a role this harness creates, or set `true` for one only it uses.
+- **Pinned endpoints** - the Deny applies to every harness version. An `endpoint` with a `targetVersion` stays on a harness version whose guardrail configuration was fixed when it was created, so it is denied once that names another guardrail version, and may be if it was created before `enforce` was set. Synth warns.
+- **Deploys** - the harness depends on its execution-role policy, so a deploy that moves the harness to a new guardrail version updates the Deny first. Calls made on the previous configuration until the harness update completes may be denied.
+- **Some Bedrock APIs break** - do not let anything using the role call `RetrieveAndGenerate`, `InvokeAgent` or `InvokeInlineAgent`: some of the model calls they make on its behalf carry no guardrail, so they are denied even when the request names one.
+- **Summarization** - summarizing older context, the harness's default once a conversation outgrows the model's context window, makes a model call of its own with the harness model. Whether it carries the guardrail is not documented: check that a conversation long enough to be summarized still succeeds.
+- **Input tags are not covered** - a caller can exclude parts of its prompt from evaluation with guardrail input tags, and IAM cannot prevent that; the guardrail is still applied to the whole response. See [Enforce the use of specific guardrails](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html).
+
 ## IAM Permissions
 
 The execution role is either **created** (an `MdaaRole` trusting `bedrock-agentcore.amazonaws.com`, scoped via `aws:SourceAccount` plus an `aws:SourceArn` of `arn:<partition>:bedrock-agentcore:<region>:<account>:*`) or **referenced** via `role` (an `MdaaRoleRef`). Either way the permission set is attached through a customer-managed policy bound with `roles: [role]`, so a referenced role receives the same grants. The permission set mirrors the [AgentCore Harness sample execution-role policy](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-security.html) statement-for-statement (each `Sid` matches the doc), scoped tighter where possible. It grants:
@@ -233,9 +253,10 @@ The execution role is either **created** (an `MdaaRole` trusting `bedrock-agentc
 - CloudWatch Logs: `CreateLogGroup` / `DescribeLogStreams` on the runtime log-group prefix, `CreateLogStream` / `PutLogEvents` on its `:log-stream:*`, `DescribeLogGroups` on `log-group:*`, and `PutResourcePolicy` scoped to the `/aws/bedrock-agentcore/runtimes/*` log-group prefix; plus `cloudwatch:PutMetricData` restricted to the `bedrock-agentcore` metrics namespace
 - AgentCore workload-identity tokens (`GetWorkloadAccessToken` / `GetWorkloadAccessTokenForJWT`) on the `default` directory and a `harness_<name>*` workload prefix, where `<name>` is the MDAA-resolved harness resource name
 - The built-in AWS-managed browser and code-interpreter tool actions, scoped to the AWS-owned `browser/*` and `code-interpreter/*` prefixes
-- `bedrock:ApplyGuardrail`, scoped to the resolved guardrail ARN, when a guardrail is configured (a `guardrail.id` given as a full `arn:...:guardrail/...` is used verbatim; a bare id is wrapped into the account/region guardrail ARN), plus read-only `kms:Decrypt` / `kms:DescribeKey` on the module CMK bounded by `kms:ViaService: bedrock.<region>.amazonaws.com` (`GuardrailKmsDecrypt`) so a CMK-encrypted guardrail can be read - no encrypt-side access is granted
+- `bedrock:ApplyGuardrail`, scoped to the resolved guardrail ARN, when a guardrail is configured (a `guardrail.id` given as a full `arn:...:guardrail/...` is used verbatim; a bare id is wrapped into the account/region guardrail ARN; an `id` resolved only at deploy, such as an SSM reference, is treated as a bare id, so reference the guardrail's `id` parameter rather than its `arn`, and synth warns), plus read-only `kms:Decrypt` / `kms:DescribeKey` on the module CMK bounded by `kms:ViaService: bedrock.<region>.amazonaws.com` (`GuardrailKmsDecrypt`) so a CMK-encrypted guardrail can be read - no encrypt-side access is granted
 - `bedrock-agentcore:InvokeGateway`, scoped to the resolved gateway ARN(s), when one or more `agentcore_gateway` tools are configured
 - Harness-image ECR pull permissions (`ecr:GetDownloadUrlForLayer` / `BatchGetImage` / `BatchCheckLayerAvailability`) plus the resource-less `ecr:GetAuthorizationToken` (`HarnessImageEcrPull` / `HarnessImageEcrToken`). The grants are **additive**: the AWS-managed `harness-<region>` repository always (the service pulls that agent-loop image every session, including for a BYO container), plus the resolved repository of a configured `container`. See the AgentCore [execution-role guidance](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-security.html#harness-vpc-managed-ecr)
+- With `guardrail.enforce`, an explicit **Deny** on `bedrock:InvokeModel` / `InvokeModelWithResponseStream` for requests that do not name the guardrail and version (`DenyModelCallsWithoutGuardrail`; see [Enforcing the guardrail](#enforcing-the-guardrail))
 - An explicit **Deny** on `sts:AssumeRole` (`DenyRoleAssumption`): the harness never switches roles, and the [security guide](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-security.html) notes a caller can override model `additionalParams` (e.g. `aws_role_name`) at invoke time to attempt role assumption from the execution role - this Deny closes that path. It does not affect the role's trust policy (the service assuming the role), only this role assuming others.
 
 Aside from the guardrail `kms:Decrypt` grant above, no CMK grant is included on this role for logging. The log-protection Custom Resource associates the caller-provided KMS key with the service-created log groups directly.

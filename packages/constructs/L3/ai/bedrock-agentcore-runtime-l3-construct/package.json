@@ -62,6 +62,7 @@
   },
   "dependencies": {
     "@aws-mdaa/agentcore-shared": "1.10.1",
+    "@aws-mdaa/ai-helper": "1.10.1",
     "@aws-mdaa/construct": "1.10.1",
     "@aws-mdaa/ec2-constructs": "1.10.1",
     "@aws-mdaa/iam-constructs": "1.10.1",

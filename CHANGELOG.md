@@ -11,6 +11,16 @@
 #### Bedrock Builder Module
 
 - Added `memories` for AgentCore Memory, with semantic, summary, user preference and episodic strategies, explicit event and record expiry, and access and erasure roles. See [AgentCore memories](packages/apps/ai/bedrock-builder-app/README.md#agentcore-memories).
+- Added optional `tier` (`CLASSIC` or `STANDARD`) and `crossRegionProfileId` to guardrails, to opt in to the Standard safeguard tier, which adds language support and prompt leakage detection through a cross-Region guardrail profile. A Standard-tier guardrail publishes its profile ID to SSM as `guardrail/<name>/profile-id`. See [Guardrail safeguard tier](packages/apps/ai/bedrock-builder-app/README.md#guardrail-safeguard-tier).
+- Added `enforce` to a harness `guardrail`, refusing the harness's model calls that do not name the guardrail. On by default; `enforce: false` leaves the guardrail advisory. `Upgrade impact:` a harness with a guardrail starts refusing model calls that do not name it, and one with a referenced `role` fails synth until it sets `enforce`. See [Mandatory harness guardrail](packages/apps/ai/bedrock-builder-app/README.md#mandatory-harness-guardrail).
+
+#### Bedrock Settings Module
+
+- Added optional `enforcedGuardrail` to apply a numbered guardrail version to every Bedrock model invocation in the account and Region, including calls that name no guardrail, evaluating all of each request by default. See [Enforced guardrail](packages/apps/ai/bedrock-settings-app/README.md#enforced-guardrail).
+
+#### Bedrock AgentCore Runtime Module
+
+- Added optional `guardrail` to put the agent's model calls behind a Bedrock Guardrail, refusing calls that do not name it unless `enforce` is false. See [Bedrock Guardrail](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#bedrock-guardrail).
 
 #### DataOps Project Module
 
@@ -18,14 +28,14 @@
 
 ### Bug Fixes
 
+- Fixed the Bedrock Builder module publishing the gateway's ARN as each gateway target's `.../gateway-target/<name>/arn` SSM parameter and output. A target has no ARN of its own, so the value is now published as `.../gateway-target/<name>/gateway-arn`, and `arn` is no longer published. `Upgrade impact:` references to `.../gateway-target/<name>/arn` stop resolving; point them at `.../gateway-target/<name>/gateway-arn` or `.../gateway/<gateway>/arn`. See [Targets](packages/constructs/L3/ai/bedrock-agentcore-gateway-l3-construct/README.md#targets).
 - Fixed the DataOps Project module failing to deploy when `projectExecutionRoles` lists an `sso`, `immutable` or other-account role, which no longer gets the `catalog-key-access` policy. `Upgrade impact:` a same-account `immutable: true` execution role loses that policy on redeploy, and a project with no other execution role no longer has the policy, which is deleted.
 - The `Failed to resolve role` error now says that a role in another account must be referenced by a literal `arn:`.
 - Fixed Lake Formation database grants by name failing to deploy when they give a principal in another account `DROP` or `ALL`, which Lake Formation does not grant across accounts; those are now left out with a CDK warning. Affects the DataOps Project, Lake Formation Access Control and SageMaker Project modules, but not tag-based grants (`tagBasedGrants`).
 - Fixed the Roles module's `data-scientist` persona policy granting SageMaker log read access (`logs:Describe*`, `logs:Get*`) only in ca-central-1. It now applies in every region, so roles with `basePersona: data-scientist` can read their SageMaker log groups wherever the module is deployed. `Upgrade impact:` redeploying updates the `data-scientist-base-policy` managed policy in place; no resources are replaced.
-- Fixed the Bedrock Builder module publishing the gateway's ARN as each gateway target's `.../gateway-target/<name>/arn` SSM parameter and output. A target has no ARN of its own, so the value is now published as `.../gateway-target/<name>/gateway-arn`, and `arn` is no longer published. `Upgrade impact:` references to `.../gateway-target/<name>/arn` stop resolving; point them at `.../gateway-target/<name>/gateway-arn` or `.../gateway/<gateway>/arn`. See [Targets](packages/constructs/L3/ai/bedrock-agentcore-gateway-l3-construct/README.md#targets).
-
+- Fixed the Bedrock Builder module accepting a malformed literal harness `guardrail.id`, such as a versioned guardrail ARN, on which every model call of the harness then failed. `Upgrade impact:` such a config now fails at synth.
 - Fixed the DataOps DataBrew module rejecting profile job statistic override `parameters` with a config shape error; the parameters now pass through to the job's profile configuration.
-
+- Fixed the Bedrock AgentCore Runtime module rejecting every IAM `Condition` in `policies[].policyDocument` statements with a config shape error; conditions now pass through to the execution role's policy.
 - Fixed `AlreadyExists` failure when re-associating an AWS account to a SMUS/DataZone domain (`@aws-mdaa/datazone`, `@aws-mdaa/sagemaker`). DataZone has no DeleteUserProfile API, so a disassociated account's `AWS::DataZone::UserProfile` outlives the stack and is left in a status family (`NOT_ASSIGNED`/`DEACTIVATED`) the native resource's always-`ACTIVATED` request cannot adopt. A new `Custom::UserProfileAdoption` resource now runs before each associated-account CDK user and custom-resource role `AWS::DataZone::UserProfile`, resolving the existing profile's status family and overriding the native resource's requested status accordingly. Existing `AWS::DataZone::UserProfile` resources and logical ids are unchanged, so upgrading existing stacks does not replace or deactivate profiles.
 
 ### General Changes

@@ -135,6 +135,35 @@ describe('BedrockAgentcoreRuntimeL3Construct Compliance Tests', () => {
     testApp.checkCdkNagCompliance(stack);
   });
 
+  describe('Runtime with an enforced Standard-tier guardrail', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    const constructProps: BedrockAgentcoreRuntimeL3ConstructProps = {
+      agentRuntimeName: 'guardrail-compliant-runtime',
+      agentRuntimeArtifact: {
+        containerConfiguration: {
+          containerUri: '123456789012.dkr.ecr.us-east-1.amazonaws.com/my-runtime:latest',
+        },
+      },
+      networkConfiguration: {
+        securityGroups: ['sg-12345678'],
+        subnets: ['subnet-12345678'],
+      },
+      guardrail: {
+        guardrailArn: 'arn:aws:bedrock:test-region:123456789012:guardrail/abc123',
+        version: '1',
+        kmsKeyArn: 'arn:aws:kms:test-region:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab',
+        crossRegionProfileId: 'us.guardrail.v1:0',
+      },
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new BedrockAgentcoreRuntimeL3Construct(stack, 'guardrail-compliant-runtime-construct', constructProps);
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
   describe('Runtime with VPC endpoint', () => {
     const testApp = new MdaaTestApp();
     const stack = testApp.testStack;

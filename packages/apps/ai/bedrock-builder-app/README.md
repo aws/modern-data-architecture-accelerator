@@ -30,7 +30,7 @@ This module deploys and integrates the following resources:
 ## Related Modules
 
 - [Bedrock Settings](../bedrock-settings-app/README.md) — Configure Bedrock model invocation audit logging before deploying agents
-- [Bedrock AgentCore Runtime](../bedrock-agentcore-runtime-app/README.md) — Deploy custom agent runtimes as an alternative to declarative AgentCore Harnesses
+- [Bedrock AgentCore Runtime](../bedrock-agentcore-runtime-app/README.md) — Deploy custom agent runtimes as an alternative to declarative AgentCore Harnesses; a runtime's `guardrail` can reference a guardrail this module creates
 - [DataOps Lambda](../../dataops/dataops-lambda-app/README.md) — Deploy Lambda functions independently that can be referenced as gateway targets via ARN
 - [Roles](../../governance/roles-app/README.md) — Create IAM roles for harness, knowledge base, or Lambda function execution
 
@@ -80,6 +80,9 @@ This module is designed in alignment with MDAA security/compliance principles an
   - Content filters, denied topics and word filters support a detect-only `NONE` action for tuning before enforcement. See the [Bedrock Guardrail construct README](../../../constructs/L3/ai/bedrock-guardrail-l3-construct/README.md)
   - AgentCore Harness log groups apply an always-on PII masking floor, extensible via config
   - Optional intervention count and rate alarms on each guardrail notify one SNS topic, such as a security team's
+  - A harness guardrail is mandatory by default: the harness execution role is denied any model call that does not name the guardrail (see [Mandatory harness guardrail](#mandatory-harness-guardrail))
+- **Data Residency**:
+  - Guardrails evaluate in the deployment Region by default. `tier: STANDARD` is opt-in, and evaluates prompts and responses in any Region of the guardrail profile's geography (see [Guardrail safeguard tier](#guardrail-safeguard-tier))
 
 ---
 
@@ -296,6 +299,7 @@ guardrails:
 
   A version whose creating deploy rolls back is deleted, not retained. After any failed deploy, `aws bedrock list-guardrails --guardrail-identifier <id>` lists the guardrail's versions; one that SSM does not name and nothing uses can be deleted the same way.
 
+- **Consumed by an AgentCore Runtime** - set `retainVersions: true` on a guardrail a `bedrock-agentcore-runtime` module consumes, and deploy this module in an earlier domain than the runtime. See [Bedrock Guardrail](../bedrock-agentcore-runtime-app/README.md#bedrock-guardrail).
 - **Turning publishing off** - removes the `version` and `version-arn` parameters, and deletes the published version unless `retainVersions` is set. Consumers pinned to its number then fail, and those reading `ssm:.../version` or `ssm:.../version-arn` fail at their next deploy. Move them to another version or to `DRAFT` first.
 - **KMS** - CloudFormation creates and deletes versions as the stack's CloudFormation execution role (with the default CDK bootstrap, `cdk-<qualifier>-cfn-exec-role-<account>-<region>`), which needs `kms:CreateGrant` and `kms:Decrypt` on the guardrail's key to publish a version, as it already does to create the guardrail, and `kms:RetireGrant` to delete one. The key this module creates delegates to IAM, so the role's IAM permissions are enough. With `kmsKeyArn`, a key policy that does not delegate to IAM must allow these actions, `kms:RetireGrant` included, for that role. A missing `kms:RetireGrant` does not fail the deploy: superseded versions are deleted during update cleanup, so they would be left behind unnoticed.
 
@@ -333,6 +337,53 @@ The memory's ARN and id are published to SSM as `memory/<name>/arn` and `memory/
 
 ---
 
+## Guardrail safeguard tier
+
+Set `tier: STANDARD` and `crossRegionProfileId` on a guardrail to move its content filters and denied topics to the Standard safeguard tier:
+
+```yaml
+guardrails:
+  enterprise-guardrail:
+    contentFilters:
+      promptAttack: { inputStrength: 'HIGH', outputStrength: 'NONE' }
+    tier: 'STANDARD'
+    crossRegionProfileId: 'us.guardrail.v1:0'
+```
+
+- **Data residency** - Standard tier evaluates through cross-Region inference, so prompts and responses may be evaluated in any Region of the profile's geography. It is opt-in for that reason.
+- **SSM** - the guardrail also publishes its profile id as `guardrail/<name>/profile-id`, for consumers outside the module, such as an AgentCore Runtime's `guardrail.crossRegionProfileId`.
+- **Harnesses** - a harness that references the guardrail with `config:<name>` is granted `bedrock:ApplyGuardrail` on the profile in every Region. A harness that names a Standard-tier guardrail by literal id is not: reference its execution role through `role`, and grant that role `bedrock:ApplyGuardrail` on `arn:<partition>:bedrock:*:<account>:guardrail-profile/<profile id>`.
+- **Rollout** - Standard tier can classify an input differently from Classic. Test representative inputs and switch noncritical workloads first. The change publishes a new guardrail version when `versionPublishing` is set.
+
+See [Safeguard Tier](../../../constructs/L3/ai/bedrock-guardrail-l3-construct/README.md#safeguard-tier) for the tier differences and validation rules.
+
+---
+
+## Mandatory harness guardrail
+
+A harness `guardrail` makes the managed agent loop pass the guardrail on its model calls. By default it is also mandatory for the execution role, so other code using the role's credentials cannot call a model without it. `enforce: false` leaves it advisory:
+
+```yaml
+harnesses:
+  support-harness:
+    guardrail:
+      id: 'config:enterprise-guardrail'
+      enforce: true # optional, default true; required with a referenced role
+```
+
+- **What it adds** - an explicit Deny on the execution role for `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`, which also govern Converse and ConverseStream, unless the request names this guardrail and version. The harness then passes the guardrail by its ARN instead of its id, the form the Deny's `bedrock:GuardrailIdentifier` condition is documented in. A harness that had a guardrail before `enforce` existed gains the Deny on upgrade.
+- **It fails closed** - a call naming no guardrail, another guardrail or another version is denied, so a mismatch stops the harness answering rather than letting it answer unfiltered. AWS does not document whether every model call the managed loop makes carries the guardrail, so after deploying, check that a multi-turn conversation with tool calls succeeds.
+- **Guardrail versions** - the Deny and the harness move to a new version of a `config:` guardrail in the same deploy, the Deny first, so calls on the previous version may be denied until the harness update completes. A guardrail without `versionPublishing` is enforced at `DRAFT`, which is mutable.
+- **Shared roles** - with `role`, the Deny would land on that role, and every other resource or principal using it would be denied model calls that do not name this guardrail version. So with `role` set, synth fails until `enforce` is set explicitly, and `enforce: true` warns. Set `true` for a role only this harness uses, or let the harness create its own role.
+- **Pinned endpoints** - an `endpoint` with a `targetVersion` stays on a harness version that names the guardrail version current when it was created, and is denied once the guardrail publishes a new one. Synth warns.
+- **Summarization** - summarizing older turns, the harness's default once a conversation outgrows the model's context window, makes a model call of its own with the harness model. Whether it carries the guardrail is not documented: check that a conversation long enough to be summarized still succeeds.
+- **Some Bedrock APIs break** - nothing using the role can call `RetrieveAndGenerate`, `InvokeAgent` or `InvokeInlineAgent`: some of the model calls they make carry no guardrail, so they are denied. Knowledge base gateway tools are not affected: their connectors call `Retrieve` with their own roles.
+- **Input tags are not covered** - a caller can exclude parts of its prompt from evaluation with guardrail input tags, and IAM cannot prevent that; the guardrail is still applied to the whole response.
+
+To apply a guardrail to every model call in the account instead, whoever makes it, see the Bedrock Settings module's [Enforced guardrail](../bedrock-settings-app/README.md#enforced-guardrail). See [Enforcing the guardrail](../../../constructs/L3/ai/bedrock-agentcore-harness-l3-construct/README.md#enforcing-the-guardrail) for the rendered Deny and identifier.
+
+---
+
 ## Configuration
 
 ### MDAA Config
@@ -363,7 +414,7 @@ Deploys a single AgentCore Harness - a declarative agent loop (foundation model 
 
 #### Comprehensive Configuration
 
-Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base, shared VPC endpoints, an AgentCore Harness with production settings - JWT auth, a guardrail, a tool allowlist, private networking, PII masking, log retention, and a pinned endpoint - and two AgentCore memories covering all four strategy types, access and erasure roles, per-user scoping by principal tag, a resource-based policy, and log delivery. Use this as a reference for a production deployment and for the full harness, knowledge base, guardrail, and memory option surface.
+Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base, shared VPC endpoints, an AgentCore Harness with production settings - JWT auth, an enforced guardrail, a tool allowlist, private networking, PII masking, log retention, and a named endpoint - and two AgentCore memories covering all four strategy types, access and erasure roles, per-user scoping by principal tag, a resource-based policy, and log delivery. Use this as a reference for a production deployment and for the full harness, knowledge base, guardrail, and memory option surface.
 
 [sample-config-comprehensive.yaml](sample_configs/sample-config-comprehensive.yaml)
 

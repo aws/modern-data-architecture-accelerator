@@ -38,6 +38,9 @@
       "path": "../agentcore-shared"
     },
     {
+      "path": "../../../../utilities/ai-helper"
+    },
+    {
       "path": "../../../L2/construct"
     },
     {

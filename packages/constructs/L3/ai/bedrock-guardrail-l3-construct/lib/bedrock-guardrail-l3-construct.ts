@@ -8,7 +8,8 @@ import { MdaaResourceType } from '@aws-mdaa/naming';
 import { aws_bedrock as bedrock, Fn, Lazy, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { IKey } from 'aws-cdk-lib/aws-kms';
 import { Construct } from 'constructs';
-import { MdaaParamAndOutput } from '@aws-mdaa/construct';
+import { GUARDRAIL_PROFILE_ID_PATTERN } from '@aws-mdaa/ai-helper';
+import { isUnresolvedAtSynth, MdaaParamAndOutput } from '@aws-mdaa/construct';
 import {
   createGuardrailInterventionAlarms,
   GuardrailAlarmSettings,
@@ -24,6 +25,9 @@ export type Strength = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
 
 /** Action a guardrail policy takes on a detection. NONE is detect-only: content passes and the detection is reported in the guardrail trace. */
 export type GuardrailAction = 'BLOCK' | 'NONE';
+
+/** Bedrock Guardrails safeguard tier. */
+export type GuardrailTier = 'CLASSIC' | 'STANDARD';
 
 /** Per-direction controls shared by content filters, denied topics and word filters. Unset fields are left to the Bedrock default. */
 export interface GuardrailDirectionControls {
@@ -126,9 +130,9 @@ export interface DeniedTopic extends GuardrailDirectionControls {
    *
    * AWS: Bedrock Guardrail topicPolicyConfig.topicsConfig[].definition
    *
-   * Validation: Required; 1-200 characters (Classic safeguard tier limit)
+   * Validation: Required; 1-200 characters, or 1-1000 with `tier: STANDARD`
    * @minLength 1
-   * @maxLength 200
+   * @maxLength 1000
    */
   readonly definition: string;
   /**
@@ -268,6 +272,41 @@ export interface BedrockGuardrailProps {
    * Validation: Optional; GuardrailVersionPublishingProps; presence opts in
    */
   readonly versionPublishing?: GuardrailVersionPublishingProps;
+  /**
+   * Safeguard tier for the content filters (including prompt attacks) and denied topics. STANDARD
+   * supports more languages than CLASSIC (English, French and Spanish), adds prompt leakage
+   * detection, handles code in prompts and responses, and allows 1000-character topic definitions.
+   * It evaluates through cross-Region inference, so it requires `crossRegionProfileId` and sends
+   * prompts and responses to other Regions in the profile's geography: a data-residency decision.
+   * Test representative inputs before switching an existing guardrail, and roll the change out to
+   * noncritical workloads first. Contextual grounding checks stay on the Bedrock default tier.
+   *
+   * Use cases: Multilingual applications; Prompt leakage detection; Coding assistants
+   *
+   * AWS: Bedrock Guardrail contentPolicyConfig.contentFiltersTierConfig and
+   * topicPolicyConfig.topicsTierConfig
+   *
+   * Validation: Optional; CLASSIC or STANDARD; STANDARD requires crossRegionProfileId
+   * @default CLASSIC
+   */
+  readonly tier?: GuardrailTier;
+  /**
+   * Guardrail profile id that routes guardrail evaluation across Regions, for example
+   * `us.guardrail.v1:0`, `eu.guardrail.v1:0` or `apac.guardrail.v1:0`. Required by, and only valid
+   * with, `tier: STANDARD`. The profile must support this deployment's Region as a source Region.
+   * Every role that applies the guardrail also needs `bedrock:ApplyGuardrail` on the profile in each
+   * destination Region; harnesses in this module that reference the guardrail by `config:<name>` get
+   * that grant.
+   *
+   * Use cases: Multilingual guardrails; Prompt leakage detection; Keeping guardrail evaluation within one
+   * geography (US, EU or APAC)
+   *
+   * AWS: Bedrock Guardrail crossRegionConfig.guardrailProfileArn
+   *
+   * Validation: Optional; guardrail profile id such as us.guardrail.v1:0; requires tier STANDARD
+   * @pattern ^[a-z-]+\.guardrail\.v[0-9]+:[0-9]+$
+   */
+  readonly crossRegionProfileId?: string;
 }
 
 /**
@@ -349,6 +388,16 @@ function directionControls(controls: GuardrailDirectionControls): GuardrailDirec
 
 const MAX_ENTRY_LENGTH = 100;
 
+/** Topic definition limit of the Classic tier; Standard raises it to the schema's 1000. */
+const MAX_CLASSIC_TOPIC_DEFINITION_LENGTH = 200;
+
+const STANDARD_TIER: GuardrailTier = 'STANDARD';
+
+/** The tier config a policy renders, left absent when no tier is configured. */
+function tierConfig(tier?: GuardrailTier): { tierName: GuardrailTier } | undefined {
+  return tier ? { tierName: tier } : undefined;
+}
+
 /**
  * Bedrock limits each topic example and filtered word to 1-100 characters. Checked here rather
  * than in the config schema, which cannot constrain the items of a string array.
@@ -358,6 +407,32 @@ function assertEntryLengths(guardrailName: string, field: string, entries: strin
   if (invalid !== undefined) {
     throw new Error(
       `Guardrail '${guardrailName}': ${field} entries must be 1-${MAX_ENTRY_LENGTH} characters, got '${invalid}'.`,
+    );
+  }
+}
+
+/**
+ * Standard tier evaluates through cross-Region inference, which needs a guardrail profile; Classic
+ * does not support cross-Region inference at all.
+ */
+function validateTier(guardrailName: string, config: BedrockGuardrailProps): void {
+  if (config.tier === STANDARD_TIER && !config.crossRegionProfileId) {
+    throw new Error(
+      `Guardrail '${guardrailName}': tier STANDARD requires crossRegionProfileId, the guardrail profile ` +
+        '(for example us.guardrail.v1:0) that Standard tier evaluates through.',
+    );
+  }
+  if (config.tier !== STANDARD_TIER && config.crossRegionProfileId) {
+    throw new Error(
+      `Guardrail '${guardrailName}': crossRegionProfileId requires tier: STANDARD; the Classic tier does not ` +
+        'support cross-Region inference.',
+    );
+  }
+  const profileId = config.crossRegionProfileId;
+  if (profileId && !isUnresolvedAtSynth(profileId) && !GUARDRAIL_PROFILE_ID_PATTERN.test(profileId)) {
+    throw new Error(
+      `Guardrail '${guardrailName}': crossRegionProfileId must be a guardrail profile id such as ` +
+        `us.guardrail.v1:0, got '${profileId}'.`,
     );
   }
 }
@@ -388,11 +463,14 @@ export class BedrockGuardrailL3Construct extends MdaaL3Construct {
   public readonly guardrailVersion?: bedrock.CfnGuardrailVersion;
   /** The version consumers should reference: the published version number, otherwise `DRAFT`. */
   public readonly referenceVersion: string;
+  /** Guardrail profile id the guardrail evaluates through, when it uses the Standard tier. */
+  public readonly crossRegionProfileId?: string;
   protected readonly props: BedrockGuardrailL3ConstructProps;
 
   constructor(scope: Construct, id: string, props: BedrockGuardrailL3ConstructProps) {
     super(scope, id, props);
     this.props = props;
+    this.crossRegionProfileId = props.guardrailConfig.crossRegionProfileId;
 
     this.guardrail = this.createGuardrail(props.guardrailName, props.guardrailConfig, props.kmsKey);
     this.guardrailVersion = props.guardrailConfig.versionPublishing
@@ -419,10 +497,11 @@ export class BedrockGuardrailL3Construct extends MdaaL3Construct {
   }
 
   private createGuardrail(guardrailName: string, config: BedrockGuardrailProps, kmsKey: IKey): bedrock.CfnGuardrail {
-    const contentPolicyConfig = this.createContentPolicyConfig(guardrailName, config.contentFilters);
+    validateTier(guardrailName, config);
+    const contentPolicyConfig = this.createContentPolicyConfig(guardrailName, config.contentFilters, config.tier);
     const contextualGroundingConfig = this.createContextualGroundingConfig(config.contextualGroundingFilters);
     const sensitiveInformationPolicyConfig = this.createSensitiveInformationConfig(config.sensitiveInformationFilters);
-    const topicPolicyConfig = this.createTopicPolicyConfig(guardrailName, config.deniedTopics);
+    const topicPolicyConfig = this.createTopicPolicyConfig(guardrailName, config.deniedTopics, config.tier);
     const wordPolicyConfig = this.createWordPolicyConfig(guardrailName, config.wordFilters);
     const policies = [
       contentPolicyConfig,
@@ -450,31 +529,49 @@ export class BedrockGuardrailL3Construct extends MdaaL3Construct {
       sensitiveInformationPolicyConfig: sensitiveInformationPolicyConfig,
       topicPolicyConfig: topicPolicyConfig,
       wordPolicyConfig: wordPolicyConfig,
+      crossRegionConfig: this.crossRegionConfig(config.crossRegionProfileId),
     };
 
     const cfnGuardrail = new bedrock.CfnGuardrail(this, `${guardrailName}-guardrail`, guardrailProps);
-
-    new MdaaParamAndOutput(this, {
-      resourceType: 'guardrail',
-      resourceId: guardrailName,
-      name: 'arn',
-      value: cfnGuardrail.attrGuardrailArn,
-      ...this.props,
-    });
-    new MdaaParamAndOutput(this, {
-      resourceType: 'guardrail',
-      resourceId: guardrailName,
-      name: 'id',
-      value: cfnGuardrail.attrGuardrailId,
-      ...this.props,
-    });
-
+    this.publishGuardrailParams(guardrailName, cfnGuardrail, config.crossRegionProfileId);
     return cfnGuardrail;
+  }
+
+  /** The cross-Region config of a Standard-tier guardrail, absent for a Classic one. */
+  private crossRegionConfig(profileId?: string): bedrock.CfnGuardrail.GuardrailCrossRegionConfigProperty | undefined {
+    if (!profileId) {
+      return undefined;
+    }
+    return {
+      guardrailProfileArn: `arn:${this.partition}:bedrock:${this.region}:${this.account}:guardrail-profile/${profileId}`,
+    };
+  }
+
+  /**
+   * Publishes the guardrail's `arn` and `id` to SSM and as outputs, and for a Standard-tier guardrail its
+   * `profile-id`, so consumers outside this module can reference the profile they must be granted.
+   */
+  private publishGuardrailParams(guardrailName: string, cfnGuardrail: bedrock.CfnGuardrail, profileId?: string): void {
+    const params: { name: string; value: string }[] = [
+      { name: 'arn', value: cfnGuardrail.attrGuardrailArn },
+      { name: 'id', value: cfnGuardrail.attrGuardrailId },
+      ...(profileId ? [{ name: 'profile-id', value: profileId }] : []),
+    ];
+    for (const { name, value } of params) {
+      new MdaaParamAndOutput(this, {
+        resourceType: 'guardrail',
+        resourceId: guardrailName,
+        name,
+        value,
+        ...this.props,
+      });
+    }
   }
 
   private createContentPolicyConfig(
     guardrailName: string,
     contentFilters: ContentFilters,
+    tier?: GuardrailTier,
   ): bedrock.CfnGuardrail.ContentPolicyConfigProperty | undefined {
     const contentTypeMap: { [contentType: string]: string } = {
       promptAttack: 'PROMPT_ATTACK',
@@ -499,14 +596,23 @@ export class BedrockGuardrailL3Construct extends MdaaL3Construct {
     });
 
     // Bedrock requires at least one entry in filtersConfig, so an empty contentFilters omits the policy.
-    return filtersConfig.length > 0 ? { filtersConfig: filtersConfig } : undefined;
+    return filtersConfig.length > 0 ? { filtersConfig, contentFiltersTierConfig: tierConfig(tier) } : undefined;
   }
 
   private createTopicPolicyConfig(
     guardrailName: string,
     deniedTopics?: DeniedTopic[],
+    tier?: GuardrailTier,
   ): bedrock.CfnGuardrail.TopicPolicyConfigProperty | undefined {
     if (!deniedTopics?.length) return undefined;
+
+    const longDefinition = deniedTopics.find(topic => topic.definition.length > MAX_CLASSIC_TOPIC_DEFINITION_LENGTH);
+    if (tier !== STANDARD_TIER && longDefinition) {
+      throw new Error(
+        `Guardrail '${guardrailName}': deniedTopics '${longDefinition.name}' definition is longer than ` +
+          `${MAX_CLASSIC_TOPIC_DEFINITION_LENGTH} characters, the Classic tier limit. Shorten it, or set tier: STANDARD.`,
+      );
+    }
 
     deniedTopics.forEach(topic =>
       assertEntryLengths(guardrailName, `deniedTopics '${topic.name}' examples`, topic.examples ?? []),
@@ -525,6 +631,7 @@ export class BedrockGuardrailL3Construct extends MdaaL3Construct {
         examples: topic.examples,
         ...directionControls(topic),
       })),
+      topicsTierConfig: tierConfig(tier),
     };
   }
 

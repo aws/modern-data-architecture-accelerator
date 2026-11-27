@@ -181,7 +181,8 @@ describe('BedrockBuilderL3Construct AgentCore harness wiring', () => {
           modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
           systemPrompt: 'Be helpful.',
           networkConfiguration: NET,
-          guardrail: { id: 'config:enterprise-guardrail' },
+          // Advisory, so the unpublished guardrail's version token is passed rather than the literal DRAFT.
+          guardrail: { id: 'config:enterprise-guardrail', enforce: false },
         },
       },
     });
@@ -205,6 +206,55 @@ describe('BedrockBuilderL3Construct AgentCore harness wiring', () => {
         Statement: Match.arrayWith([Match.objectLike({ Sid: 'AllowApplyBedrockGuardrail' })]),
       },
     });
+  });
+
+  test('grants a harness the guardrail profile of a Standard-tier guardrail it references by config:<name>', () => {
+    const t = template({
+      guardrails: {
+        'standard-guardrail': {
+          contentFilters: HATE_FILTER,
+          tier: 'STANDARD',
+          crossRegionProfileId: 'us.guardrail.v1:0',
+        },
+      },
+      harnesses: {
+        'guardrail-harness': {
+          modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+          systemPrompt: 'Be helpful.',
+          networkConfiguration: NET,
+          guardrail: { id: 'config:standard-guardrail' },
+        },
+      },
+    });
+
+    t.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Sid: 'AllowApplyBedrockGuardrail',
+            Resource: Match.arrayWith([
+              'arn:test-partition:bedrock:*:test-account:guardrail-profile/us.guardrail.v1:0',
+            ]),
+          }),
+        ]),
+      },
+    });
+  });
+
+  test('grants no guardrail profile for a Classic-tier guardrail', () => {
+    const t = template({
+      guardrails: { 'classic-guardrail': { contentFilters: HATE_FILTER } },
+      harnesses: {
+        'guardrail-harness': {
+          modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+          systemPrompt: 'Be helpful.',
+          networkConfiguration: NET,
+          guardrail: { id: 'config:classic-guardrail' },
+        },
+      },
+    });
+
+    expect(JSON.stringify(t.findResources('AWS::IAM::ManagedPolicy'))).not.toContain('guardrail-profile');
   });
 
   describe('pinning a version of a config:<name> guardrail that publishes versions', () => {
@@ -295,6 +345,74 @@ describe('BedrockBuilderL3Construct AgentCore harness wiring', () => {
       const { guardrailConfig } = harnessGuardrailConfig('3');
 
       expect(guardrailConfig.guardrailVersion).toBe('3');
+    });
+  });
+
+  describe('harness enforcing a config:<name> guardrail', () => {
+    const enforcedHarness = (versionPublishing?: NamedGuardrailProps[string]['versionPublishing']) => {
+      const t = template({
+        guardrails: { 'enterprise-guardrail': { contentFilters: HATE_FILTER, versionPublishing } },
+        harnesses: {
+          'guardrail-harness': {
+            modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+            systemPrompt: 'Be helpful.',
+            networkConfiguration: NET,
+            guardrail: { id: 'config:enterprise-guardrail', enforce: true },
+          },
+        },
+      });
+      const harness = Object.values(t.findResources('AWS::BedrockAgentCore::Harness'))[0];
+      const statements: { Sid?: string; Condition?: unknown }[] = Object.values(
+        t.findResources('AWS::IAM::ManagedPolicy'),
+      ).flatMap(policy => policy.Properties.PolicyDocument.Statement);
+      return {
+        guardrailLogicalId: Object.keys(t.findResources('AWS::Bedrock::Guardrail'))[0],
+        versionLogicalId: Object.keys(t.findResources('AWS::Bedrock::GuardrailVersion'))[0],
+        guardrailConfig: harness.Properties.Model.BedrockModelConfig.AdditionalParams.guardrailConfig,
+        deny: statements.find(statement => statement.Sid === 'DenyModelCallsWithoutGuardrail'),
+      };
+    };
+
+    const guardrailArn = (guardrailLogicalId: string) => ({
+      'Fn::Join': [
+        '',
+        [
+          'arn:test-partition:bedrock:test-region:test-account:guardrail/',
+          { 'Fn::GetAtt': [guardrailLogicalId, 'GuardrailId'] },
+        ],
+      ],
+    });
+
+    test('enforces the published version, named by the guardrail ARN', () => {
+      const { guardrailLogicalId, versionLogicalId, guardrailConfig, deny } = enforcedHarness({});
+
+      expect(guardrailConfig.guardrailIdentifier).toEqual(guardrailArn(guardrailLogicalId));
+      expect(guardrailConfig.guardrailVersion).toEqual({ 'Fn::GetAtt': [versionLogicalId, 'Version'] });
+      expect(deny?.Condition).toEqual({
+        StringNotEquals: {
+          'bedrock:GuardrailIdentifier': {
+            'Fn::Join': [
+              '',
+              [
+                'arn:test-partition:bedrock:test-region:test-account:guardrail/',
+                { 'Fn::GetAtt': [guardrailLogicalId, 'GuardrailId'] },
+                ':',
+                { 'Fn::GetAtt': [versionLogicalId, 'Version'] },
+              ],
+            ],
+          },
+        },
+      });
+    });
+
+    test('enforces DRAFT, matched by the bare ARN, for a guardrail that publishes no version', () => {
+      const { guardrailLogicalId, guardrailConfig, deny } = enforcedHarness(undefined);
+
+      expect(guardrailConfig.guardrailIdentifier).toEqual(guardrailArn(guardrailLogicalId));
+      expect(guardrailConfig.guardrailVersion).toBe('DRAFT');
+      expect(deny?.Condition).toEqual({
+        StringNotEquals: { 'bedrock:GuardrailIdentifier': guardrailArn(guardrailLogicalId) },
+      });
     });
   });
 

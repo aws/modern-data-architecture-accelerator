@@ -6,6 +6,7 @@
 import { MdaaAppConfigParser, MdaaAppConfigParserProps, MdaaBaseConfigContents } from '@aws-mdaa/app';
 import {
   DataProtectionProperty,
+  EnforcedGuardrailProps,
   LogRetentionDays,
   TokenUsageAlarmsProps,
 } from '@aws-mdaa/bedrock-settings-l3-construct';
@@ -128,6 +129,23 @@ export interface BedrockSettingsConfigContents extends MdaaBaseConfigContents {
    * @default - no principal can read the bucket's objects
    */
   readonly readRoles?: MdaaRoleRef[];
+
+  /**
+   * A numbered Bedrock Guardrail version applied to every model invocation in this account and Region,
+   * including calls that name no guardrail. It adds to any guardrails a request names, and the most
+   * restrictive control wins. It applies to every Bedrock caller in the account and Region, not only to
+   * MDAA-deployed workloads. Reference a bedrock-builder guardrail from an earlier domain: that module
+   * deploys after this one within a domain.
+   *
+   * Use cases: A baseline guardrail no Bedrock caller in the account can leave out; Organization-wide
+   * content policy applied below per-application guardrails
+   *
+   * AWS: AWS::Bedrock::EnforcedGuardrailConfiguration
+   *
+   * Validation: Optional; EnforcedGuardrailProps; version must be a number, not DRAFT
+   * @default - no guardrail is enforced on the account
+   */
+  readonly enforcedGuardrail?: EnforcedGuardrailProps;
 }
 
 /**
@@ -161,6 +179,9 @@ export class BedrockSettingsConfigParser extends MdaaAppConfigParser<BedrockSett
   /** Roles allowed to read the invocation logs in the module's S3 bucket */
   public readonly readRoleRefs?: MdaaRoleRef[];
 
+  /** Guardrail version enforced on every model invocation in the account and Region, when configured */
+  public readonly enforcedGuardrail?: EnforcedGuardrailProps;
+
   /**
    * Creates a new BedrockSettingsConfigParser instance.
    * @param stack - The CDK stack context
@@ -177,5 +198,6 @@ export class BedrockSettingsConfigParser extends MdaaAppConfigParser<BedrockSett
     this.logRetentionDays = this.configContents.logRetentionDays;
     this.s3RetentionDays = this.configContents.s3RetentionDays;
     this.readRoleRefs = this.configContents.readRoles;
+    this.enforcedGuardrail = this.configContents.enforcedGuardrail;
   }
 }

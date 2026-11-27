@@ -19,11 +19,7 @@ import {
   NamedHarnessProps,
   NamedVpcEndpointSetProps,
 } from '../lib';
-import {
-  buildKnowledgeBaseConnectorEnvironment,
-  isUnresolvedAtSynth,
-  validateKnowledgeBaseTarget,
-} from '../lib/gateway-knowledge-base';
+import { buildKnowledgeBaseConnectorEnvironment, validateKnowledgeBaseTarget } from '../lib/gateway-knowledge-base';
 import {
   KNOWLEDGE_BASE_CONNECTOR_ENDPOINT_SERVICE,
   knowledgeBaseConnectorVpcEndpointConsumer,
@@ -936,13 +932,6 @@ describe('BedrockBuilderL3Construct knowledgeBase gateway targets', () => {
 });
 
 describe('gateway knowledge base helpers', () => {
-  test('isUnresolvedAtSynth recognizes tokens, dynamic references and the SSM lookup placeholder', () => {
-    expect(isUnresolvedAtSynth(Token.asString({ Ref: 'KnowledgeBaseId' }))).toBe(true);
-    expect(isUnresolvedAtSynth('{{resolve:ssm:/kb/id}}')).toBe(true);
-    expect(isUnresolvedAtSynth('dummy-value-for-/shared-kb/knowledgebase/kb-runbooks/id')).toBe(true);
-    expect(isUnresolvedAtSynth('ABCDE12345')).toBe(false);
-  });
-
   test('buildKnowledgeBaseConnectorEnvironment sets only the configured retrieval settings', () => {
     expect(buildKnowledgeBaseConnectorEnvironment('ABCDE12345', { id: 'x', description: 'x' })).toEqual({
       KNOWLEDGE_BASE_ID: 'ABCDE12345',

@@ -38,3 +38,40 @@ describe('guardrailAlarms notification target schema', () => {
     expect(() => parse(guardrailAlarms)).toThrow(/shape errors/);
   });
 });
+
+describe('harness guardrail enforce schema', () => {
+  const parseHarnessGuardrail = (guardrail: object): BedrockBuilderConfigParser => {
+    const app = new MdaaTestApp();
+    return new BedrockBuilderConfigParser(app.testStack, {
+      org: 'test-org',
+      domain: 'test-domain',
+      environment: 'test-env',
+      module_name: 'test-module',
+      naming: app.naming,
+      rawConfig: {
+        dataAdminRoles: [{ name: 'Admin' }],
+        harnesses: {
+          agent: {
+            modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+            systemPrompt: 'Be helpful.',
+            networkConfiguration: { securityGroups: ['sg-test'], subnets: ['subnet-test'] },
+            guardrail,
+          },
+        },
+      },
+    });
+  };
+
+  test('accepts enforce on a config:<name> guardrail reference', () => {
+    const guardrail = { id: 'config:agent', enforce: true };
+    expect(parseHarnessGuardrail(guardrail).harnesses?.agent.guardrail).toEqual(guardrail);
+  });
+
+  // A string 'true' or 'false' is coerced, as for values from context, so only other strings are rejected.
+  test.each([
+    ['an enforce that is not a boolean', { id: 'config:agent', enforce: 'always' }],
+    ['a misspelt enforce', { id: 'config:agent', enforced: true }],
+  ])('rejects %s', (_, guardrail) => {
+    expect(() => parseHarnessGuardrail(guardrail)).toThrow(/shape errors/);
+  });
+});

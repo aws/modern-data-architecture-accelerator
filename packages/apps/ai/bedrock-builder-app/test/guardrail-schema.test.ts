@@ -7,8 +7,9 @@ import Ajv from 'ajv';
 import * as configSchema from '../lib/config-schema.json';
 
 // Validates guardrail config against the generated module schema, as MdaaAppConfigParser does
-// before synth. Per-item lengths of `examples` and `words` are not schema-enforced; the guardrail
-// construct rejects them at synth (see its constructor-exceptions tests).
+// before synth. Per-item lengths of `examples` and `words`, and the 200-character Classic-tier topic
+// definition limit, are not schema-enforced; the guardrail construct rejects them at synth (see its
+// constructor-exceptions tests).
 describe('Bedrock Builder Guardrail Config Schema', () => {
   const validate = new Ajv({ allErrors: true }).compile(configSchema);
 
@@ -28,6 +29,14 @@ describe('Bedrock Builder Guardrail Config Schema', () => {
       { deniedTopics: [{ ...topic('Investment Advice'), definition: 'x'.repeat(200), examples: Array(5).fill('e') }] },
     ],
     ['a topic name using every allowed character class', { deniedTopics: [topic('Topic_1 - Advice? Yes! v1.0')] }],
+    [
+      'a 1000-character definition with the Standard tier',
+      {
+        deniedTopics: [{ ...topic('Investment Advice'), definition: 'x'.repeat(1000) }],
+        tier: 'STANDARD',
+        crossRegionProfileId: 'us.guardrail.v1:0',
+      },
+    ],
     [
       'direction controls on every policy type',
       {
@@ -51,9 +60,18 @@ describe('Bedrock Builder Guardrail Config Schema', () => {
 
   test.each([
     [
-      'a definition longer than 200 characters',
-      { deniedTopics: [{ ...topic('Investment Advice'), definition: 'x'.repeat(201) }] },
+      'a definition longer than 1000 characters',
+      { deniedTopics: [{ ...topic('Investment Advice'), definition: 'x'.repeat(1001) }] },
       '/guardrails/test-guardrail/deniedTopics/0/definition',
+    ],
+    ['an unknown tier', { tier: 'PREMIUM' }, '/guardrails/test-guardrail/tier'],
+    [
+      'a guardrail profile ARN instead of an id',
+      {
+        tier: 'STANDARD',
+        crossRegionProfileId: 'arn:aws:bedrock:us-east-1:123456789012:guardrail-profile/us.guardrail.v1:0',
+      },
+      '/guardrails/test-guardrail/crossRegionProfileId',
     ],
     [
       'more than 5 examples',

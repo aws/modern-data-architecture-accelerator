@@ -825,6 +825,61 @@ describe('BedrockAgentcoreRuntimeL3Construct Unit Tests', () => {
     });
   });
 
+  describe('Custom Policy Conditions', () => {
+    test('renders conditioned statements unchanged, including list, boolean and number values', () => {
+      const condition = {
+        StringEquals: { 'aws:ResourceAccount': '123456789012' },
+        ArnLike: { 'aws:SourceArn': ['arn:aws:s3:::a', 'arn:aws:s3:::b'] },
+        Bool: { 'aws:SecureTransport': true },
+        NumericLessThanEquals: { 's3:max-keys': 10 },
+      };
+      new BedrockAgentcoreRuntimeL3Construct(testApp.testStack, 'condition-runtime-construct', {
+        agentRuntimeName: 'condition-runtime',
+        agentRuntimeArtifact: {
+          containerConfiguration: {
+            containerUri: '123456789012.dkr.ecr.us-east-1.amazonaws.com/my-runtime:latest',
+          },
+        },
+        networkConfiguration: {
+          securityGroups: ['sg-12345678'],
+          subnets: ['subnet-12345678'],
+        },
+        policies: [
+          {
+            policyDocument: {
+              Statement: [
+                {
+                  Sid: 'Conditioned',
+                  Effect: 'Allow',
+                  Action: 's3:GetObject',
+                  Resource: 'arn:aws:s3:::a/*',
+                  Condition: condition,
+                },
+              ],
+            },
+          },
+        ],
+        naming: testApp.naming,
+        roleHelper,
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            {
+              Sid: 'Conditioned',
+              Effect: 'Allow',
+              Action: 's3:GetObject',
+              Resource: 'arn:aws:s3:::a/*',
+              Condition: condition,
+            },
+          ]),
+        },
+      });
+    });
+  });
+
   describe('Model ARN Scoping', () => {
     test('should use broad permissions when allowedModelArns is not provided', () => {
       const constructProps: BedrockAgentcoreRuntimeL3ConstructProps = {

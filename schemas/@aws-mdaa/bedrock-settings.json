@@ -821,6 +821,63 @@
             ],
             "type": "object"
         },
+        "EnforcedGuardrailContentGuardingProps": {
+            "additionalProperties": false,
+            "description": "Which parts of a request the enforced guardrail evaluates. Under `SELECTIVE`, a caller that tags only\npart of its prompt keeps the rest out of evaluation; `COMPREHENSIVE` closes that bypass.\n\nUse cases: Evaluating every prompt in full whatever callers tag; Letting trusted callers that tag\nuser-generated content limit evaluation to it\n\nAWS: `SelectiveContentGuarding` of `AWS::Bedrock::EnforcedGuardrailConfiguration`\n\nValidation: Optional; each field SELECTIVE or COMPREHENSIVE",
+            "properties": {
+                "messages": {
+                    "default": "COMPREHENSIVE",
+                    "description": "How the enforced guardrail evaluates user and assistant messages. `SELECTIVE` evaluates only tagged\ncontent, and all of a message that has no tags.\n\nUse cases: Evaluating every message in full; Limiting evaluation to tagged user-generated content\n\nAWS: `SelectiveContentGuarding.Messages`\n\nValidation: Optional; SELECTIVE or COMPREHENSIVE",
+                    "enum": [
+                        "COMPREHENSIVE",
+                        "SELECTIVE"
+                    ],
+                    "type": "string"
+                },
+                "system": {
+                    "default": "COMPREHENSIVE",
+                    "description": "How the enforced guardrail evaluates system prompts. `SELECTIVE` evaluates only tagged content,\nand nothing in a system prompt that has no tags.\n\nUse cases: Evaluating every system prompt in full; Skipping system prompts that callers control\n\nAWS: `SelectiveContentGuarding.System`\n\nValidation: Optional; SELECTIVE or COMPREHENSIVE",
+                    "enum": [
+                        "COMPREHENSIVE",
+                        "SELECTIVE"
+                    ],
+                    "type": "string"
+                }
+            },
+            "type": "object"
+        },
+        "EnforcedGuardrailProps": {
+            "additionalProperties": false,
+            "description": "A Bedrock Guardrail version applied to every Bedrock model invocation in this account and Region,\nincluding calls that name no guardrail. It adds to any guardrails a request names rather than\nreplacing them: Bedrock applies both, and the most restrictive control wins. It is a setting of the\nwhole account and Region, so it applies to every caller there, not only to MDAA-deployed workloads.\n\nUse cases: A baseline guardrail no Bedrock caller in the account can leave out; Organization-wide\ncontent policy applied below per-application guardrails\n\nAWS: `AWS::Bedrock::EnforcedGuardrailConfiguration` (account-level guardrail enforcement)\n\nValidation: guardrailArn and version are required; version must be a number, not DRAFT",
+            "properties": {
+                "excludedModels": {
+                    "description": "Foundation model IDs the guardrail is not enforced on, for every caller in the account and Region.\nList the embedding model of every knowledge base there: Bedrock cannot apply a guardrail to an\nembedding model, so while it is enforced, knowledge bases on that model fail to ingest. An embedding\nmodel returns vectors, not text, so exempting it leaves every text-generating call enforced.\nA knowledge base that parses documents with a foundation model (`parsingStrategy:\nBEDROCK_FOUNDATION_MODEL`) may also fail to ingest; if it does, list the parsing model too, which lets\nany caller in the account and Region call that model without the enforced guardrail. Omit to enforce\non every model.\n\nUse cases: Exempting knowledge base embedding models; Exempting a knowledge base's document parsing model\n\nAWS: `ModelEnforcement.ExcludedModels`, with `IncludedModels: [ALL]`\n\nValidation: Optional; String[]; unique foundation model IDs such as amazon.titan-embed-text-v2:0",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                },
+                "guardrailArn": {
+                    "description": "Unversioned ARN of the guardrail to enforce, for example the `guardrail/<name>/arn` SSM parameter a\nbedrock-builder module publishes. Reference a bedrock-builder guardrail from an earlier domain:\nthat module deploys after this one within a domain.\n\nUse cases: Guardrail from a bedrock-builder module in an earlier domain; Externally created guardrail\n\nAWS: `GuardrailIdentifier` of `AWS::Bedrock::EnforcedGuardrailConfiguration`\n\nValidation: Required; String; arn:<partition>:bedrock:<region>:<account>:guardrail/<id>, with no version suffix",
+                    "type": "string"
+                },
+                "selectiveContentGuarding": {
+                    "$ref": "#/definitions/EnforcedGuardrailContentGuardingProps",
+                    "description": "Which parts of a request the guardrail evaluates. Both default to `COMPREHENSIVE`, so guardrail input\ntags cannot keep content out of evaluation.\n\nUse cases: Honoring input tags from callers trusted to tag the right content\n\nAWS: `SelectiveContentGuarding` of `AWS::Bedrock::EnforcedGuardrailConfiguration`\n\nValidation: Optional; EnforcedGuardrailContentGuardingProps"
+                },
+                "version": {
+                    "description": "Numbered guardrail version to enforce, for example the `guardrail/<name>/version` SSM parameter a\nbedrock-builder guardrail with `versionPublishing` publishes. Account-level enforcement does not\naccept `DRAFT`. The version is read when CloudFormation updates this module's stack, so a version the\nguardrail publishes later is not enforced until this module deploys again.\n\nUse cases: Pinning the account to a reviewed guardrail configuration\n\nAWS: `GuardrailVersion` of `AWS::Bedrock::EnforcedGuardrailConfiguration`\n\nValidation: Required; String; a version number 1-99999999, not DRAFT",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "guardrailArn",
+                "version"
+            ],
+            "type": "object"
+        },
         "FunctionReference": {
             "additionalProperties": false,
             "description": "A reference to a Function resource.",
@@ -3218,6 +3275,11 @@
             "default": false,
             "description": "Enables S3 audit logging for Bedrock model invocations, delivered to the module's encrypted bucket.\nThe bucket is created either way, because it also receives the CloudWatch large-data overflow.\nAt least one logging destination must be enabled.\n\nUse cases: Regulatory compliance auditing, long-term log retention, security monitoring of AI usage\n\nAWS: Amazon Bedrock ModelInvocationLogging with S3 destination\n\nValidation: Required; Boolean",
             "type": "boolean"
+        },
+        "enforcedGuardrail": {
+            "$ref": "#/definitions/EnforcedGuardrailProps",
+            "default": "- no guardrail is enforced on the account",
+            "description": "A numbered Bedrock Guardrail version applied to every model invocation in this account and Region,\nincluding calls that name no guardrail. It adds to any guardrails a request names, and the most\nrestrictive control wins. It applies to every Bedrock caller in the account and Region, not only to\nMDAA-deployed workloads. Reference a bedrock-builder guardrail from an earlier domain: that module\ndeploys after this one within a domain.\n\nUse cases: A baseline guardrail no Bedrock caller in the account can leave out; Organization-wide\ncontent policy applied below per-application guardrails\n\nAWS: AWS::Bedrock::EnforcedGuardrailConfiguration\n\nValidation: Optional; EnforcedGuardrailProps; version must be a number, not DRAFT"
         },
         "logDataProtection": {
             "$ref": "#/definitions/DataProtectionProperty",

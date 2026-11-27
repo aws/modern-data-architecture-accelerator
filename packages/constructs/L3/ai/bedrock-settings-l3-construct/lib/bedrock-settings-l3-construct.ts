@@ -25,6 +25,11 @@ import { MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { DECRYPT_ACTIONS, MdaaKmsKey } from '@aws-mdaa/kms-constructs';
 import { MdaaL3Construct, MdaaL3ConstructProps } from '@aws-mdaa/l3-construct';
 import { MdaaBucket } from '@aws-mdaa/s3-constructs';
+import {
+  createEnforcedGuardrailConfiguration,
+  EnforcedGuardrailProps,
+  validateEnforcedGuardrail,
+} from './enforced-guardrail';
 import { createTokenUsageAlarms, TokenUsageAlarmsProps } from './token-usage-alarms';
 
 // Lambda configuration constants for the custom resource
@@ -144,6 +149,21 @@ export interface BedrockSettingsL3ConstructProps extends MdaaL3ConstructProps {
    * @default - no principal can read the bucket's objects
    **/
   readonly readRoleRefs?: MdaaRoleRef[];
+  /**
+   * A numbered Bedrock Guardrail version applied to every model invocation in this account and Region,
+   * including calls that name no guardrail. It adds to any guardrails a request names, and the most
+   * restrictive control wins. It applies to every Bedrock caller in the account and Region, not only to
+   * MDAA-deployed workloads, so a misconfigured guardrail affects all of them.
+   *
+   * Use cases: A baseline guardrail no Bedrock caller in the account can leave out; Organization-wide
+   * content policy applied below per-application guardrails
+   *
+   * AWS: AWS::Bedrock::EnforcedGuardrailConfiguration
+   *
+   * Validation: Optional; EnforcedGuardrailProps; version must be a number, not DRAFT
+   * @default - no guardrail is enforced on the account
+   **/
+  readonly enforcedGuardrail?: EnforcedGuardrailProps;
 }
 
 /**
@@ -158,6 +178,7 @@ export interface BedrockSettingsL3ConstructProps extends MdaaL3ConstructProps {
  * - Always masks PII in the CloudWatch invocation log group with a data protection policy
  * - Applies optional CloudWatch and S3 retention (never-expire by default)
  * - Denies reads of the logging bucket's objects to every principal except the configured read roles
+ * - Optionally enforces a numbered guardrail version on every model invocation in the account and Region
  * - Uses custom resource to configure Bedrock logging settings * new BedrockSettingsL3Construct(this, 'BedrockSettings', {
  *   enableAuditLoggingToS3: true,
  *   enableAuditLoggingToCloudwatch: true,
@@ -199,14 +220,21 @@ export class BedrockSettingsL3Construct extends MdaaL3Construct {
         masterKey: encryptionKey,
       });
     }
+
+    if (this.props.enforcedGuardrail) {
+      createEnforcedGuardrailConfiguration(this, this.props.enforcedGuardrail);
+    }
   }
 
   /**
    * Validates the construct properties
    * @throws Error if both logging options are disabled, a CloudWatch-only setting is used without
-   *   CloudWatch logging, or a retention value is invalid
+   *   CloudWatch logging, a retention value is invalid, or the enforced guardrail is malformed
    */
   private validateProps(): void {
+    if (this.props.enforcedGuardrail) {
+      validateEnforcedGuardrail(this.props.enforcedGuardrail);
+    }
     if (!this.props.enableAuditLoggingToCloudwatch && !this.props.enableAuditLoggingToS3) {
       throw new Error('At least one of enableAuditLoggingToCloudwatch or enableAuditLoggingToS3 must be true.');
     }

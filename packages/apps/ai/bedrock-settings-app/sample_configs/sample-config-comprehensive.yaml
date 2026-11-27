@@ -2,8 +2,9 @@
 # Configures audit logging for Bedrock model invocations to both
 # S3 (long-term retention) and CloudWatch (real-time monitoring),
 # with extra PII identifiers masked, retention set for both,
-# reads of the S3 copies limited to named roles, and alarms on
-# model token use in the account.
+# reads of the S3 copies limited to named roles, alarms on
+# model token use in the account, and a guardrail enforced on
+# every model call in the account.
 
 # Enables S3 audit logging for Bedrock model invocations,
 # delivered to the module's encrypted bucket.
@@ -76,3 +77,25 @@ readRoles:
   - id: ssm:/sample-org/domain1/generated-role/security-auditor/id
   # Cross-account role by ARN
   - arn: 'arn:{{partition}}:iam::{{context:account-2}}:role/log-analytics'
+
+# (Optional) Applies this guardrail version to every Bedrock model call in the
+# account and Region, including calls that name no guardrail. Deploy the
+# guardrail in an earlier domain than this module; see the module README.
+enforcedGuardrail:
+  # Unversioned guardrail ARN, from the bedrock-builder module that owns it
+  guardrailArn: ssm-org:/governance/bedrock-builder/guardrail/account-guardrail/arn
+  # The numbered version that module publishes (versionPublishing). DRAFT is
+  # rejected.
+  version: ssm-org:/governance/bedrock-builder/guardrail/account-guardrail/version
+  # (Optional) Whether callers' guardrail input tags limit what is evaluated
+  # (enum: SELECTIVE, COMPREHENSIVE). (default: COMPREHENSIVE)
+  selectiveContentGuarding:
+    # System prompts
+    system: COMPREHENSIVE
+    # User and assistant messages
+    messages: COMPREHENSIVE
+  # (Optional) Foundation models exempt from enforcement, for every caller in
+  # the account and Region: list each knowledge base's embedding model. See
+  # SCHEMA.md.
+  excludedModels:
+    - 'amazon.titan-embed-text-v2:0'

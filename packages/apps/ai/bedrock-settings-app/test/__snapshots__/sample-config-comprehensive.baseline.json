@@ -9,6 +9,14 @@
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/sample-org/domain1/generated-role/security-auditor/id"
     },
+    "SsmParameterValuetestorggovernancebedrockbuilderguardrailaccountguardrailarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/governance/bedrock-builder/guardrail/account-guardrail/arn"
+    },
+    "SsmParameterValuetestorggovernancebedrockbuilderguardrailaccountguardrailversionC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/governance/bedrock-builder/guardrail/account-guardrail/version"
+    },
     "BootstrapVersion": {
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/cdk-bootstrap/hnb659fds/version",
@@ -1541,6 +1549,29 @@
               "id": "AwsSolutions-SSM4"
             }
           ]
+        }
+      }
+    },
+    "constructenforcedguardrailBCA22A81": {
+      "Type": "AWS::Bedrock::EnforcedGuardrailConfiguration",
+      "Properties": {
+        "GuardrailIdentifier": {
+          "Ref": "SsmParameterValuetestorggovernancebedrockbuilderguardrailaccountguardrailarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "GuardrailVersion": {
+          "Ref": "SsmParameterValuetestorggovernancebedrockbuilderguardrailaccountguardrailversionC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "ModelEnforcement": {
+          "ExcludedModels": [
+            "amazon.titan-embed-text-v2:0"
+          ],
+          "IncludedModels": [
+            "ALL"
+          ]
+        },
+        "SelectiveContentGuarding": {
+          "Messages": "COMPREHENSIVE",
+          "System": "COMPREHENSIVE"
         }
       }
     },

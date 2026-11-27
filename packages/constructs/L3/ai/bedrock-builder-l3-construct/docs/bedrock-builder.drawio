@@ -658,6 +658,18 @@
             </Array>
           </mxGeometry>
         </mxCell>
+        <mxCell id="guardrail-tier-container" value="Safeguard Tier (Optional)" style="rounded=0;whiteSpace=wrap;html=1;labelPosition=center;verticalLabelPosition=bottom;align=center;verticalAlign=top;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="510" y="466" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="guardrail-tier-classic" value="CLASSIC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" parent="1" vertex="1">
+          <mxGeometry x="525" y="481" width="70" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="guardrail-tier-standard" value="STANDARD" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" parent="1" vertex="1">
+          <mxGeometry x="610" y="481" width="85" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="guardrail-tier-to-guardrail" value="Applied to" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.2;entryDx=0;entryDy=0;entryPerimeter=0;fontSize=10;" parent="1" source="guardrail-tier-container" target="e97OAg_2nZa1Qcyz_muM-38" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

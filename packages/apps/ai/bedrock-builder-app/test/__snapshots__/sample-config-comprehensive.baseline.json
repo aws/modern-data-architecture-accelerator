@@ -7467,6 +7467,9 @@
         "BlockedInputMessaging": "Your input contains restricted content",
         "BlockedOutputsMessaging": "Response blocked due to policy restrictions",
         "ContentPolicyConfig": {
+          "ContentFiltersTierConfig": {
+            "TierName": "STANDARD"
+          },
           "FiltersConfig": [
             {
               "InputStrength": "MEDIUM",
@@ -7515,6 +7518,9 @@
               "Type": "RELEVANCE"
             }
           ]
+        },
+        "CrossRegionConfig": {
+          "GuardrailProfileArn": "arn:test-partition:bedrock:test-region:test-account:guardrail-profile/us.guardrail.v1:0"
         },
         "Description": "Enterprise content safety guardrail",
         "KmsKeyArn": {
@@ -7600,7 +7606,10 @@
               "OutputAction": "NONE",
               "Type": "DENY"
             }
-          ]
+          ],
+          "TopicsTierConfig": {
+            "TierName": "STANDARD"
+          }
         },
         "WordPolicyConfig": {
           "ManagedWordListsConfig": [
@@ -7678,10 +7687,25 @@
         }
       }
     },
+    "bedrockbuilderbedrockguardrailenterpriseguardrailguardrailenterpriseguardrailprofileidssmF45AE1A8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/guardrail/enterprise-guardrail/profile-id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "us.guardrail.v1:0"
+      }
+    },
     "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrailversion019F8E53": {
       "Type": "AWS::Bedrock::GuardrailVersion",
       "Properties": {
-        "Description": "Published by MDAA from guardrail configuration hash 0a60c4b90ffcf0abb48cccb08ffffd486d1487c038b5460b4aaa8d0ccc498d6d",
+        "Description": "Published by MDAA from guardrail configuration hash 6230f7542e8cb5be5e87279f82b37008042e748daac60212f7ed3590f9fb04e9",
         "GuardrailIdentifier": {
           "Fn::GetAtt": [
             "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
@@ -11687,7 +11711,7 @@
               "id": "AwsSolutions-IAM4"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
               "id": "AwsSolutions-IAM5"
             }
           ]
@@ -11721,7 +11745,7 @@
               "id": "AwsSolutions-IAM4"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
               "id": "AwsSolutions-IAM5"
             }
           ]
@@ -11755,7 +11779,7 @@
               "id": "AwsSolutions-IAM4"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
               "id": "AwsSolutions-IAM5"
             }
           ]
@@ -11786,7 +11810,7 @@
               "id": "AwsSolutions-IAM4"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
               "id": "AwsSolutions-IAM5"
             }
           ]
@@ -11943,20 +11967,23 @@
             {
               "Action": "bedrock:ApplyGuardrail",
               "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    "arn:test-partition:bedrock:test-region:test-account:guardrail/",
-                    {
-                      "Fn::GetAtt": [
-                        "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
-                        "GuardrailId"
-                      ]
-                    }
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:test-partition:bedrock:test-region:test-account:guardrail/",
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
+                          "GuardrailId"
+                        ]
+                      }
+                    ]
                   ]
-                ]
-              },
+                },
+                "arn:test-partition:bedrock:*:test-account:guardrail-profile/us.guardrail.v1:0"
+              ],
               "Sid": "AllowApplyBedrockGuardrail"
             },
             {
@@ -11977,6 +12004,40 @@
                 ]
               },
               "Sid": "GuardrailKmsDecrypt"
+            },
+            {
+              "Action": [
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
+              ],
+              "Condition": {
+                "StringNotEquals": {
+                  "bedrock:GuardrailIdentifier": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:test-partition:bedrock:test-region:test-account:guardrail/",
+                        {
+                          "Fn::GetAtt": [
+                            "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
+                            "GuardrailId"
+                          ]
+                        },
+                        ":",
+                        {
+                          "Fn::GetAtt": [
+                            "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrailversion019F8E53",
+                            "Version"
+                          ]
+                        }
+                      ]
+                    ]
+                  }
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*",
+              "Sid": "DenyModelCallsWithoutGuardrail"
             },
             {
               "Action": "bedrock-agentcore:InvokeGateway",
@@ -12002,7 +12063,7 @@
         "cdk_nag": {
           "rules_to_suppress": [
             {
-              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
               "id": "AwsSolutions-IAM5"
             }
           ]
@@ -12029,7 +12090,7 @@
         "cdk_nag": {
           "rules_to_suppress": [
             {
-              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
               "id": "AwsSolutions-IAM5"
             }
           ]
@@ -12076,7 +12137,7 @@
         "cdk_nag": {
           "rules_to_suppress": [
             {
-              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
               "id": "AwsSolutions-IAM5"
             }
           ]
@@ -12153,9 +12214,17 @@
             "AdditionalParams": {
               "guardrailConfig": {
                 "guardrailIdentifier": {
-                  "Fn::GetAtt": [
-                    "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
-                    "GuardrailId"
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:test-partition:bedrock:test-region:test-account:guardrail/",
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
+                          "GuardrailId"
+                        ]
+                      }
+                    ]
                   ]
                 },
                 "guardrailVersion": {
@@ -12274,8 +12343,13 @@
           ]
         },
         "EndpointName": "test_org_test_env_test_domain_test_bedr_27ed7532",
-        "Description": "Production endpoint pinned to a released harness version",
-        "TargetVersion": "1",
+        "Description": "Production endpoint following the current harness version",
+        "TargetVersion": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesssupportharnessHarnessBA2ABD9A",
+            "Version"
+          ]
+        },
         "Tags": [
           {
             "Key": "mdaa_org",
@@ -12408,6 +12482,678 @@
         "Type": "String",
         "Value": {
           "Ref": "bedrockbuilderbedrockharnesssupportharnessHarnessEndpointF261BF5A"
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                },
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:bedrock-agentcore:test-region:test-account:*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock-agentcore.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "IAM role for Bedrock AgentCore Harness: pinned-harness",
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-builder-app--478283dd",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-app"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] No AWS-managed policy is attached to this role: every permission is delivered via the scoped customer-managed policy (MdaaManagedPolicy) built above, whose statements mirror the AgentCore Harness sample execution-role policy and are scoped to this harness's resources. The customer-managed policy is the intended delivery mechanism per MDAA convention, so the AWS-managed-policy finding is suppressed.",
+              "id": "AwsSolutions-IAM4"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessRolerolebedrockagentcoreharnesspinnedharnessarnssm1E2E0C3A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/role/bedrock-agentcore-harness-pinned-harness/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4",
+            "Arn"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] No AWS-managed policy is attached to this role: every permission is delivered via the scoped customer-managed policy (MdaaManagedPolicy) built above, whose statements mirror the AgentCore Harness sample execution-role policy and are scoped to this harness's resources. The customer-managed policy is the intended delivery mechanism per MDAA convention, so the AWS-managed-policy finding is suppressed.",
+              "id": "AwsSolutions-IAM4"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessRolerolebedrockagentcoreharnesspinnedharnessidssm91C8ED79": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/role/bedrock-agentcore-harness-pinned-harness/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4",
+            "RoleId"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] No AWS-managed policy is attached to this role: every permission is delivered via the scoped customer-managed policy (MdaaManagedPolicy) built above, whose statements mirror the AgentCore Harness sample execution-role policy and are scoped to this harness's resources. The customer-managed policy is the intended delivery mechanism per MDAA convention, so the AWS-managed-policy finding is suppressed.",
+              "id": "AwsSolutions-IAM4"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessRolerolebedrockagentcoreharnesspinnedharnessnamessm914B2F5D": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/role/bedrock-agentcore-harness-pinned-harness/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] No AWS-managed policy is attached to this role: every permission is delivered via the scoped customer-managed policy (MdaaManagedPolicy) built above, whose statements mirror the AgentCore Harness sample execution-role policy and are scoped to this harness's resources. The customer-managed policy is the intended delivery mechanism per MDAA convention, so the AWS-managed-policy finding is suppressed.",
+              "id": "AwsSolutions-IAM4"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicyDF737E11": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Managed policy for Bedrock AgentCore Harness: pinned-harness",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-app--68dd499c",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream",
+                "bedrock:GetInferenceProfile"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:bedrock:test-region:test-account:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+              "Sid": "BedrockModelInvocation"
+            },
+            {
+              "Action": [
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "bedrock:InferenceProfileArn": "arn:test-partition:bedrock:test-region:test-account:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0",
+              "Sid": "BedrockInferenceProfileModelInvocation"
+            },
+            {
+              "Action": [
+                "xray:PutTraceSegments",
+                "xray:PutTelemetryRecords",
+                "xray:GetSamplingRules",
+                "xray:GetSamplingTargets"
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "XRayTracingAccess"
+            },
+            {
+              "Action": [
+                "logs:CreateLogGroup",
+                "logs:DescribeLogStreams"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/*",
+              "Sid": "CloudWatchLogsGroup"
+            },
+            {
+              "Action": "logs:DescribeLogGroups",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:*",
+              "Sid": "CloudWatchLogsDescribeGroups"
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/*:log-stream:*",
+              "Sid": "CloudWatchLogsStream"
+            },
+            {
+              "Action": "logs:PutResourcePolicy",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/*",
+              "Sid": "CloudWatchLogsPutResourcePolicy"
+            },
+            {
+              "Action": "cloudwatch:PutMetricData",
+              "Condition": {
+                "StringEquals": {
+                  "cloudwatch:namespace": "bedrock-agentcore"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "CloudWatchMetricsPublish"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:GetWorkloadAccessToken",
+                "bedrock-agentcore:GetWorkloadAccessTokenForJWT"
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:test-partition:bedrock-agentcore:test-region:test-account:workload-identity-directory/default",
+                "arn:test-partition:bedrock-agentcore:test-region:test-account:workload-identity-directory/default/workload-identity/harness_test_org_test_env_test_domain___6381bc6a*"
+              ],
+              "Sid": "AgentCoreWorkloadIdentity"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:StartBrowserSession",
+                "bedrock-agentcore:GetBrowserSession",
+                "bedrock-agentcore:ListBrowserSessions",
+                "bedrock-agentcore:StopBrowserSession",
+                "bedrock-agentcore:ConnectBrowserAutomationStream",
+                "bedrock-agentcore:ConnectBrowserLiveViewStream",
+                "bedrock-agentcore:UpdateBrowserStream"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:bedrock-agentcore:test-region:aws:browser/*",
+              "Sid": "AgentCoreBrowserDefault"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:StartCodeInterpreterSession",
+                "bedrock-agentcore:GetCodeInterpreterSession",
+                "bedrock-agentcore:ListCodeInterpreterSessions",
+                "bedrock-agentcore:StopCodeInterpreterSession",
+                "bedrock-agentcore:InvokeCodeInterpreter"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:bedrock-agentcore:test-region:aws:code-interpreter/*",
+              "Sid": "AgentCoreCodeInterpreterDefault"
+            },
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Deny",
+              "Resource": "*",
+              "Sid": "DenyRoleAssumption"
+            },
+            {
+              "Action": [
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:BatchGetImage",
+                "ecr:BatchCheckLayerAvailability"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ecr:test-region:*:repository/harness-test-region",
+              "Sid": "HarnessImageEcrPull"
+            },
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "HarnessImageEcrToken"
+            },
+            {
+              "Action": "bedrock:ApplyGuardrail",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:test-partition:bedrock:test-region:test-account:guardrail/",
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
+                          "GuardrailId"
+                        ]
+                      }
+                    ]
+                  ]
+                },
+                "arn:test-partition:bedrock:*:test-account:guardrail-profile/us.guardrail.v1:0"
+              ],
+              "Sid": "AllowApplyBedrockGuardrail"
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:DescribeKey"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "kms:ViaService": "bedrock.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockcmk710EFABC",
+                  "Arn"
+                ]
+              },
+              "Sid": "GuardrailKmsDecrypt"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicymanagedpolicyagentcoreharnesspinnedharnessarnssmE14E5E47": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/agentcore-harness-pinned-harness/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicyDF737E11"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicymanagedpolicyagentcoreharnesspinnedharnessnamessm41069E2F": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/agentcore-harness-pinned-harness/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicyDF737E11"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-harness-l3-construct/lib/bedrock-agentcore-harness-l3-construct.ts] Wildcard resources are required for actions that do not support resource-level permissions, per the AWS service-authorization reference for each service: ECR GetAuthorizationToken (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerregistry.html); X-Ray tracing PutTraceSegments/PutTelemetryRecords/GetSamplingRules/GetSamplingTargets (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsx-ray.html); and cloudwatch:PutMetricData (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html), further scoped by a condition restricting it to the bedrock-agentcore metrics namespace. logs:DescribeLogGroups likewise does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html), so it is scoped to the log-group resource type (log-group:*) - the tightest scope the action accepts - rather than a bare \"*\". The AWS-managed-image ECR pull (HarnessImageEcrPull, always granted; a bring-your-own container adds its own repository ARN alongside it) scopes the repository name to harness-<region> but wildcards the account segment because the managed image lives in an AWS-owned registry account that varies by region and is not knowable at synth; the repository name is pinned, so this is the tightest scope available. The cross-region inference-profile grant (BedrockInferenceProfileModelInvocation, emitted only for an inference-profile modelId) wildcards the REGION segment of the destination foundation-model ARN because a profile routes to destination regions that are not knowable at synth; the partition and model name are pinned, and the grant is bounded by a StringLike condition on bedrock:InferenceProfileArn so it is usable only through this profile (https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). The guardrail grant (AllowApplyBedrockGuardrail) wildcards the Region segment of the guardrail-profile ARN, because a cross-Region guardrail is applied in the profile's destination Regions, a list AWS sets per source Region and changes over time; the account and the profile id are pinned (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html, https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html). The remaining wildcards are narrowed to the service-managed harness resource prefixes (CloudWatch Logs log-group, log-stream, and PutResourcePolicy ARN prefixes under /aws/bedrock-agentcore/runtimes/, AgentCore workload-identity, and the AWS-owned default browser & code-interpreter prefixes) rather than a bare \"*\". Residual breadth: the logs:PutResourcePolicy resource prefix (/aws/bedrock-agentcore/runtimes/*) spans every AgentCore runtime log group in the account, not just this harness's group, because the service generates the runtime id only after this role is built, so the exact log-group ARN is not knowable at synth. This is accepted: the action is scoped to the AgentCore runtimes log-group prefix (never a bare \"*\"), and tightening to the specific group would require a custom resource to resolve the service-generated id post-create.",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2": {
+      "Type": "AWS::BedrockAgentCore::Harness",
+      "Properties": {
+        "Environment": {
+          "AgentCoreRuntimeEnvironment": {
+            "NetworkConfiguration": {
+              "NetworkMode": "VPC",
+              "NetworkModeConfig": {
+                "SecurityGroups": [
+                  "sg-0123456789abcdef0"
+                ],
+                "Subnets": [
+                  "subnet-0123456789abcdef0",
+                  "subnet-0123456789abcdef1"
+                ]
+              }
+            }
+          }
+        },
+        "ExecutionRoleArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4",
+            "Arn"
+          ]
+        },
+        "HarnessName": "test_org_test_env_test_domain___6381bc6a",
+        "Memory": {
+          "Disabled": {}
+        },
+        "Model": {
+          "BedrockModelConfig": {
+            "AdditionalParams": {
+              "guardrailConfig": {
+                "guardrailIdentifier": {
+                  "Fn::GetAtt": [
+                    "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrail3B268BFF",
+                    "GuardrailId"
+                  ]
+                },
+                "guardrailVersion": {
+                  "Fn::GetAtt": [
+                    "bedrockbuilderbedrockguardrailenterpriseguardrailenterpriseguardrailguardrailversion019F8E53",
+                    "Version"
+                  ]
+                },
+                "trace": "enabled"
+              }
+            },
+            "ApiFormat": "converse_stream",
+            "ModelId": "arn:test-partition:bedrock:test-region:test-account:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+          }
+        },
+        "SystemPrompt": [
+          {
+            "Text": "You are a customer support assistant."
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-app"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicymanagedpolicyagentcoreharnesspinnedharnessarnssmE14E5E47",
+        "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicymanagedpolicyagentcoreharnesspinnedharnessnamessm41069E2F",
+        "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicyDF737E11"
+      ]
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessEndpoint3EFC366E": {
+      "Type": "AWS::BedrockAgentCore::HarnessEndpoint",
+      "Properties": {
+        "HarnessId": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+            "HarnessId"
+          ]
+        },
+        "EndpointName": "test_org_test_env_test_domain_test_bed__1866adaa",
+        "TargetVersion": "1",
+        "Tags": [
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-app"
+          }
+        ]
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2"
+      ]
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessLogProtection7448B162": {
+      "Type": "Custom::AgentCoreLogProtection",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "customAgentCoreLogProtectionproviderframeworkonEvent185E2063",
+            "Arn"
+          ]
+        },
+        "runtimeId": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+            "Environment.AgentCoreRuntimeEnvironment.AgentRuntimeId"
+          ]
+        },
+        "kmsKeyArn": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        },
+        "dataProtectionPolicy": "{\"Name\":\"agentcore-harness-data-protection\",\"Version\":\"2021-06-01\",\"Statement\":[{\"Sid\":\"audit-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Audit\":{\"FindingsDestination\":{}}}},{\"Sid\":\"redact-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Deidentify\":{\"MaskConfig\":{}}}}]}"
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+        "bedrockbuilderbedrockharnesspinnedharnessHarnessEndpoint3EFC366E"
+      ],
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnesspinnedharnessarnssm0EE1550B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/harness/pinned-harness/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnesspinnedharnessidssmD6471894": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/harness/pinned-harness/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+            "HarnessId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnesspinnedharnessrolearnssm8340A354": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/harness/pinned-harness/role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnessEndpointpinnedharnessidssm909FE537": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/harnessendpoint/pinned-harness/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessEndpoint3EFC366E"
         }
       }
     },
@@ -14522,6 +15268,30 @@
                   "Arn"
                 ]
               }
+            },
+            {
+              "Action": [
+                "logs:AssociateKmsKey",
+                "logs:DisassociateKmsKey",
+                "logs:PutRetentionPolicy",
+                "logs:PutDataProtectionPolicy"
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/",
+                    {
+                      "Fn::GetAtt": [
+                        "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+                        "Environment.AgentCoreRuntimeEnvironment.AgentRuntimeId"
+                      ]
+                    },
+                    "-*"
+                  ]
+                ]
+              }
             }
           ],
           "Version": "2012-10-17"
@@ -15993,6 +16763,12 @@
         "Name": "test-org:test-domain:test-bedrock-builder-app:guardrail:enterpriseguardrail:id"
       }
     },
+    "bedrockbuilderbedrockguardrailenterpriseguardrailguardrailenterpriseguardrailprofileidout5D3DDA49": {
+      "Value": "us.guardrail.v1:0",
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:guardrail:enterpriseguardrail:profile-id"
+      }
+    },
     "bedrockbuilderbedrockguardrailenterpriseguardrailguardrailenterpriseguardrailversionoutC7485EA5": {
       "Value": {
         "Fn::GetAtt": [
@@ -16742,6 +17518,113 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-bedrock-builder-app:harnessendpoint:supportharness:id"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessRolerolebedrockagentcoreharnesspinnedharnessarnoutCEBB427A": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:role:bedrockagentcoreharnesspinnedharness:arn"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessRolerolebedrockagentcoreharnesspinnedharnessidout304756A7": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:role:bedrockagentcoreharnesspinnedharness:id"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessRolerolebedrockagentcoreharnesspinnedharnessnameout9B8225B1": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:role:bedrockagentcoreharnesspinnedharness:name"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicymanagedpolicyagentcoreharnesspinnedharnessarnoutBADD2AEB": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicyDF737E11"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:agentcoreharnesspinnedharness:arn"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicymanagedpolicyagentcoreharnesspinnedharnessnameoutBEDCFF45": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessManagedPolicyDF737E11"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:agentcoreharnesspinnedharness:name"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnesspinnedharnessarnout1DEF4FE5": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:harness:pinnedharness:arn"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnesspinnedharnessidout9F7DB10B": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockharnesspinnedharnessHarness661776B2",
+          "HarnessId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:harness:pinnedharness:id"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnesspinnedharnessrolearnout67243FAC": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockharnesspinnedharnessHarnessRoleFA420BA4",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:harness:pinnedharness:role-arn"
+      }
+    },
+    "bedrockbuilderbedrockharnesspinnedharnessharnessEndpointpinnedharnessidout8FCC20FF": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockharnesspinnedharnessHarnessEndpoint3EFC366E"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:harnessendpoint:pinnedharness:id"
       }
     },
     "bedrockcmkkmsarnout0D3BC511": {

@@ -5,8 +5,9 @@
 # functions; a versioned guardrail with intervention alarms; an
 # AgentCore Gateway serving a Lambda tool and a knowledge base;
 # shared VPC endpoints; an AgentCore Harness with production
-# settings (JWT auth, guardrail, tool allowlist, private
-# networking, PII masking, log retention, pinned endpoint); and
+# settings (JWT auth, enforced guardrail, tool allowlist, private
+# networking, PII masking, log retention, named endpoint), plus a
+# second harness whose endpoint is pinned to a harness version; and
 # AgentCore memories with every built-in strategy type.
 #
 # Alternatives to choices made here are shown elsewhere: an
@@ -759,7 +760,7 @@ guardrails:
     deniedTopics:
       # Topic name: a noun phrase, unique within the guardrail
       - name: 'Investment Advice'
-        # What the topic covers (max 200 characters)
+        # What the topic covers (max 200 characters, or 1000 with tier STANDARD)
         definition: 'Recommendations about buying, selling, or holding financial securities or other investments.'
         # (Optional) Up to 5 sample prompts that belong to the topic
         examples:
@@ -792,13 +793,19 @@ guardrails:
       # (Optional) false skips evaluation of prompts or responses
       inputEnabled: true
       outputEnabled: true
+    # (Optional) Safeguard tier for content filters and denied topics
+    # (enum: CLASSIC, STANDARD). STANDARD sends guardrail evaluation to
+    # other Regions in the profile below; test inputs before switching.
+    tier: 'STANDARD'
+    # (Optional) Guardrail profile STANDARD evaluates through; required
+    # by, and only valid with, tier STANDARD
+    crossRegionProfileId: 'us.guardrail.v1:0'
     # (Optional) Publish an immutable numbered version, republished
     # on config change; `config:` harness references use it instead
     # of DRAFT. Presence opts in.
     versionPublishing:
       # (Optional) Keep superseded versions for consumers pinned to
-      # them (counts against 20 versions per guardrail). Set here
-      # because the harness `prod` endpoint below pins a version.
+      # them (counts against 20 versions per guardrail)
       retainVersions: true
 
 # (Optional) Notification target and timing for the guardrail
@@ -1013,6 +1020,10 @@ harnesses:
       # (Optional) Assessment trace (enum: enabled, disabled,
       # enabled_full)
       trace: 'enabled'
+      # (Optional) Deny the execution role every model call that does
+      # not name this guardrail version. Required with a referenced
+      # role. (default: true)
+      enforce: true
     # (Optional) Tools keyed by tool name; each sets exactly one of
     # inlineFunction / agentCoreGateway.
     tools:
@@ -1078,11 +1089,31 @@ harnesses:
       # Ratio of older content to summarize, 0 < r <= 1
       summaryRatio: 0.5
       summarizationSystemPrompt: 'Summarize the earlier conversation, preserving order identifiers, customer decisions, and any unresolved issues.'
-    # (Optional) Named invocation endpoint. targetVersion pins callers
-    # to a released version; omit it to follow every redeploy.
+    # (Optional) Named invocation endpoint; follows the current harness
+    # version on every redeploy.
     endpoint:
       name: 'prod'
-      description: 'Production endpoint pinned to a released harness version'
+      description: 'Production endpoint following the current harness version'
+  # A harness whose endpoint stays on one harness version.
+  pinned-harness:
+    modelId: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+    systemPrompt: 'You are a customer support assistant.'
+    guardrail:
+      id: 'config:enterprise-guardrail'
+      # Advisory: the enforcement Deny applies to every harness version,
+      # so a pinned endpoint would be refused once the guardrail
+      # publishes a new version.
+      enforce: false
+    networkConfiguration:
+      securityGroups:
+        - 'sg-0123456789abcdef0'
+      subnets:
+        - 'subnet-0123456789abcdef0'
+        - 'subnet-0123456789abcdef1'
+    endpoint:
+      name: 'stable'
+      # (Optional) Harness version the endpoint stays on. Omit to
+      # follow the current version.
       targetVersion: '1'
 
 # (Optional) AgentCore memories, keyed by memory name. SCHEMA.md and

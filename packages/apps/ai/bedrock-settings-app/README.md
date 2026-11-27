@@ -2,7 +2,7 @@
 
 > **Note:** This documentation is also available in a rendered format [here](https://aws.github.io/modern-data-architecture-accelerator/packages/apps/ai/bedrock-settings-app/index.html).
 
-Configures Amazon Bedrock model invocation audit logging to S3 and/or CloudWatch, providing monitoring and compliance capabilities for Bedrock model usage, and optional alarms on model token use. Use this module when you need to track and audit all Bedrock model invocations for compliance, cost monitoring, or operational visibility.
+Configures Amazon Bedrock model invocation audit logging to S3 and/or CloudWatch, providing monitoring and compliance capabilities for Bedrock model usage, optional alarms on model token use, and an optional guardrail enforced on every model invocation in the account. Use this module when you need to track and audit all Bedrock model invocations for compliance, cost monitoring, or operational visibility.
 
 ---
 
@@ -22,6 +22,7 @@ This module deploys and integrates the following resources:
 - **KMS Key Policy**: Key policy allowing Bedrock, CloudWatch Logs, and S3 services to use the encryption key, and `readRoles` to decrypt with it
 - **Token Usage Alarms** (Optional): CloudWatch alarms on model input and output token counts, per model and/or account-wide, with SSM parameters for each alarm's name and ARN. See [Token usage alarms](#token-usage-alarms)
 - **SNS Topic** (Optional): Topic the token usage alarms notify, when the module is asked to create one, with optional email subscriptions, its topic policy, and SSM parameters for its name and ARN
+- **Enforced Guardrail Configuration** (Optional): Account-level Bedrock guardrail enforcement, applying a numbered guardrail version to every model invocation in the account and Region. See [Enforced guardrail](#enforced-guardrail)
 
 ![bedrock-settings](../../../constructs/L3/ai/bedrock-settings-l3-construct/docs/bedrock-settings.png)
 
@@ -29,7 +30,7 @@ This module deploys and integrates the following resources:
 
 ## Related Modules
 
-- [Bedrock Builder](../bedrock-builder-app/README.md) — Deploy AgentCore Harnesses, Knowledge Bases, and Guardrails whose invocations will be captured by the audit logging configured here
+- [Bedrock Builder](../bedrock-builder-app/README.md) — Deploy AgentCore Harnesses, Knowledge Bases, and Guardrails whose invocations will be captured by the audit logging configured here, and the guardrail `enforcedGuardrail` names
 - [Bedrock AgentCore Runtime](../bedrock-agentcore-runtime-app/README.md) — Deploy custom agent runtimes whose Bedrock model invocations will be captured by audit logging
 - [GAIA v2](../gaia-v2-app/README.md) — Deploy a GenAI application backend whose Bedrock model invocations will be captured by audit logging
 
@@ -57,6 +58,8 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **Monitoring**:
   - Optional token usage alarms notify an existing SNS topic, or a module-created topic encrypted with the module KMS key
   - CloudWatch's publish grant on a module-created topic, and its use of the KMS key, are limited to this module's token alarms
+- **Content Safety**:
+  - Optional `enforcedGuardrail` applies a numbered guardrail version to every model invocation in the account and Region, evaluating all of a request's content by default, whatever guardrail input tags the caller sets
 
 ### Account-Wide Logging Configuration
 
@@ -74,10 +77,7 @@ Deploy the module once per account and Region. To stop anyone else changing or d
     {
       "Sid": "ProtectBedrockInvocationLogging",
       "Effect": "Deny",
-      "Action": [
-        "bedrock:PutModelInvocationLoggingConfiguration",
-        "bedrock:DeleteModelInvocationLoggingConfiguration"
-      ],
+      "Action": ["bedrock:PutModelInvocationLoggingConfiguration", "bedrock:DeleteModelInvocationLoggingConfiguration"],
       "Resource": "*",
       "Condition": {
         "ArnNotLike": {
@@ -154,6 +154,38 @@ See the [AWS runtime metrics documentation](https://docs.aws.amazon.com/bedrock/
 
 ---
 
+## Enforced guardrail
+
+`enforcedGuardrail` applies a numbered guardrail version to every Bedrock model invocation in the account and Region (`InvokeModel`, `InvokeModelWithResponseStream`, `Converse` and `ConverseStream`), including calls that name no guardrail.
+
+**Before enabling it**, do both of the following. Enforcement applies to every Bedrock caller in the account and Region, including workloads outside this MDAA deployment, so skipping either breaks them all at once:
+
+1. **Grant every caller the guardrail's key.** Bedrock decrypts the enforced guardrail with the caller's permissions, and every `bedrock-builder` guardrail is encrypted with a customer managed key. A caller without `kms:Decrypt` on that key is refused, not filtered: a principal allowed only `bedrock:InvokeModel` gets `ValidationException: You do not have access to the guardrail's KMS key`. Grant `kms:Decrypt` on the key to every role in the account and Region that calls a model; the key `bedrock-builder` creates delegates to IAM, so an identity policy is enough. Also grant `bedrock:ApplyGuardrail` on the guardrail, which AWS documents for organization-level enforcement.
+2. **Exclude every knowledge base's embedding model.** Bedrock does not apply a guardrail to an embedding model, so enforced on every model, the guardrail stops every knowledge base in the account and Region on that embedding model from ingesting, whatever its parser: Bedrock refuses to start the ingestion job with `Enforced guardrails are configured for the account but guardrails aren't supported for the provided model`, naming the embedding model. A knowledge base query embeds the query with the same model, so expect `Retrieve` to fail the same way. List the knowledge bases' embedding models in `excludedModels`: an embedding model returns vectors, not text, so exempting it leaves every text-generating call enforced.
+
+```yaml
+enforcedGuardrail:
+  guardrailArn: ssm-org:/<guardrail domain>/<bedrock-builder module>/guardrail/<guardrail name>/arn
+  version: ssm-org:/<guardrail domain>/<bedrock-builder module>/guardrail/<guardrail name>/version
+  # Each knowledge base's embedding model (step 2)
+  excludedModels:
+    - 'amazon.titan-embed-text-v2:0'
+```
+
+- **Account- and Region-wide** - it applies to every Bedrock caller in the account and Region, not only the workloads MDAA deploys, so a guardrail that blocks too much blocks all of them. Try the guardrail on representative traffic before enforcing it, and configure it in one module per account and Region.
+- **Adds to per-request guardrails** - a request that names its own guardrail gets both. The effect is the union of the two, with the most restrictive control winning where both set the same one. It does not replace a guardrail an application, harness or runtime passes, nor an IAM Deny that requires one.
+- **Numbered version only** - Bedrock does not enforce `DRAFT`, and synth rejects it. Set `versionPublishing` on the guardrail and reference its `version` parameter.
+- **New guardrail versions** - the version is read when this module's stack updates, so after the guardrail publishes a new version the account keeps enforcing the previous one until this module deploys again. Set `versionPublishing.retainVersions: true` on the guardrail so that version still exists until then.
+- **Guardrail from an earlier domain** - within a domain, MDAA deploys this module in stage 1 and `bedrock-builder` in stage 2, so on a first deploy this module cannot resolve the SSM parameters of a guardrail in its own domain. A single MDAA deploy runs domains in order, so reference a guardrail from an earlier one with `ssm-org:`. Separate pipelines, or deploys limited with a domain filter, are not ordered for you: make sure the guardrail's deploy has run first.
+- **Input tags** - `selectiveContentGuarding.system` and `selectiveContentGuarding.messages` default to `COMPREHENSIVE`, which evaluates all of a request's content whatever guardrail input tags the caller sets. `SELECTIVE` evaluates only tagged content, so a caller can keep part of its prompt out of evaluation; use it only for callers trusted to tag correctly.
+- **Teardown** - Bedrock refuses to delete a guardrail an enforcement uses. `mdaa destroy` runs domains in reverse order, so with the guardrail in an earlier domain it removes the enforcement first. Destroying the guardrail's domain on its own fails while the enforcement exists. Destroying this module stops the enforcement in the whole account and Region.
+- **Knowledge bases that parse with a foundation model** - knowledge bases that parse documents with a foundation model (`parsingStrategy: BEDROCK_FOUNDATION_MODEL`) may also fail to ingest. If they do, list the parsing model in `excludedModels`, which exempts it for every caller in the account and Region: any of them can then call it without the enforced guardrail. Prefer a parsing model nothing else in the account uses, or another parsing strategy. `excludedModels` takes foundation model IDs; whether an exclusion also covers calls through an inference profile for the model is not documented.
+- **Automated reasoning** - AWS does not support enforcing a guardrail with an automated reasoning policy, and such calls fail at runtime. `bedrock-builder` guardrails have none; do not enforce an externally created guardrail that does.
+
+See [Apply cross-account safeguards with Amazon Bedrock Guardrails enforcements](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-enforcements.html).
+
+---
+
 ## Configuration
 
 ### MDAA Config
@@ -184,7 +216,7 @@ Enables audit logging to both CloudWatch and S3 with default settings. Start her
 
 #### Comprehensive Configuration
 
-Configures audit logging for Bedrock model invocations to both S3 (long-term retention) and CloudWatch (real-time monitoring), with additional PII identifiers masked, retention set for both destinations, reads of the S3 copies limited to named roles, and alarms on token use per model and account-wide. Use this as a reference when you need control over masking, log retention, read access, encryption, dual-destination audit configuration, and token usage alerting.
+Configures audit logging for Bedrock model invocations to both S3 (long-term retention) and CloudWatch (real-time monitoring), with additional PII identifiers masked, retention set for both destinations, reads of the S3 copies limited to named roles, alarms on token use per model and account-wide, and a guardrail enforced on every model invocation in the account. Use this as a reference when you need control over masking, log retention, read access, encryption, dual-destination audit configuration, token usage alerting, and account-level guardrail enforcement.
 
 [sample-config-comprehensive.yaml](sample_configs/sample-config-comprehensive.yaml)
 

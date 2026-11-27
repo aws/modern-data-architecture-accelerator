@@ -24,6 +24,7 @@ import {
   createAgentCoreResourcePolicy,
   createAgentcoreCognitoAuth,
   DataProtectionProperty,
+  GUARDRAIL_PROFILE_WILDCARD_REASON,
   parseEcrRepositoryArn,
   validateLogRetentionDays,
 } from '@aws-mdaa/agentcore-shared';
@@ -39,6 +40,12 @@ import {
   RuntimeContainment,
   validateManagedPolicyHeadroom,
 } from './containment';
+import {
+  buildGuardrailEnvironmentVariables,
+  buildRuntimeGuardrailStatements,
+  RuntimeGuardrailProperty,
+  validateRuntimeGuardrail,
+} from './guardrail';
 import { createAgentCoreVpcEndpoint, VpcEndpointProperty } from './vpc-endpoint';
 import {
   buildAuthorizerConfiguration,
@@ -407,16 +414,21 @@ export interface PolicyStatementProperty {
   /** @jsii ignore */
   readonly Resource: string | string[];
   /**
-   * Conditions under which the statement is in effect.
+   * Conditions under which the statement is in effect: a map of condition operator to a map of
+   * condition key to value, for example `StringEquals: { 'aws:ResourceAccount': '123456789012' }`.
+   * Values may be strings, lists of strings, booleans or numbers, so `Bool: { 'aws:SecureTransport': true }`
+   * works unquoted.
    *
-   * Use cases: Conditional access, context-based permissions, fine-grained control
+   * Use cases: Scoping a grant to one account or VPC endpoint; Requiring TLS; Limiting a key to one service
+   * with `kms:ViaService`
    *
-   * AWS: IAM policy statement conditions
+   * AWS: IAM policy statement Condition element
    *
-   * Validation: Optional; Record<string, Record<string, string | string[]>>
+   * Validation: Optional; map of condition operator to a map of condition key to a string, string list, boolean or number
+   *
+   * @jsii ignore
    **/
-  /** @jsii ignore */
-  readonly Condition?: Record<string, Record<string, string | string[]>>;
+  readonly Condition?: { [operator: string]: { [key: string]: string | string[] | boolean | number } };
 }
 
 /**
@@ -1086,6 +1098,18 @@ export interface BedrockAgentcoreRuntimeProps {
    * Validation: Optional; ContainmentProperty
    **/
   readonly containment?: ContainmentProperty;
+  /**
+   * Bedrock Guardrail the agent's model calls go through. Passes the guardrail to the container,
+   * grants the execution role what a model call through it needs, and unless `enforce` is false,
+   * denies the role's `InvokeModel` and `InvokeModelWithResponseStream` calls that do not name it.
+   *
+   * Use cases: Mandatory content filtering for an agent's model calls; Denying model calls that drop the guardrail
+   *
+   * AWS: Bedrock Guardrails; IAM `bedrock:GuardrailIdentifier` condition key
+   *
+   * Validation: Optional; RuntimeGuardrailProperty
+   **/
+  readonly guardrail?: RuntimeGuardrailProperty;
 }
 
 /** L3 construct props combining runtime config with MDAA infrastructure properties. */
@@ -1140,6 +1164,8 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   constructor(scope: Construct, id: string, props: BedrockAgentcoreRuntimeL3ConstructProps) {
     super(scope, id, props);
     this.props = props;
+
+    this.validateGuardrail(props);
 
     // Build artifact property and get repository ARN if building from source or using containerUri
     const { artifactProperty, repositoryArn } = this.buildArtifactProperty(props.agentRuntimeArtifact);
@@ -1289,6 +1315,40 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   }
 
   /**
+   * Rejects a guardrail configuration that would fail every model call or quietly not enforce, and
+   * warns when MDAA cannot attach the guardrail grants to a referenced role, or when the Deny would
+   * also deny an endpoint pinned to an earlier runtime version.
+   */
+  private validateGuardrail(props: BedrockAgentcoreRuntimeProps): void {
+    if (!props.guardrail) {
+      return;
+    }
+    validateRuntimeGuardrail({
+      guardrail: props.guardrail,
+      environmentVariables: props.environmentVariables,
+      roleArn: props.roleArn,
+    });
+    // validateRuntimeGuardrail rejects enforce with roleArn, so a referenced role here has enforce: false.
+    if (props.roleArn) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-runtime:guardrailReferencedRole',
+        `guardrail grants are not attached to the referenced execution role ${props.roleArn}. Grant it ` +
+          'bedrock:ApplyGuardrail on the guardrail (and on its guardrail profile, for a Standard-tier guardrail) ' +
+          'and kms:Decrypt on its key, or model calls through the guardrail fail.',
+      );
+    }
+    const pinnedVersion = props.runtimeEndpoint?.agentRuntimeVersion;
+    if (props.guardrail.enforce !== false && pinnedVersion !== undefined) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-runtime:guardrailPinnedEndpoint',
+        `runtimeEndpoint pins runtime version ${pinnedVersion}, but the guardrail ` +
+          'Deny applies to every runtime version: a pinned version created without these guardrail variables is ' +
+          'denied every model call. Move the endpoint to a version created with them.',
+      );
+    }
+  }
+
+  /**
    * Creates the MDAA-managed Cognito user pool and app client when the `cognito` authorizer
    * path is configured, via either `customJwtAuthorizer` or the deprecated `jwtAuthorizer`
    * alias. Returns undefined for every other configuration, including AWS IAM (no authorizer)
@@ -1347,12 +1407,14 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   /**
    * Applies the {@link UNIFIED_TRACES_DESTINATION_ENV_VAR} default beneath the configured
    * variables. Keep the default first: moving it after the spread would silently override
-   * a customer's opt-out.
+   * a customer's opt-out. The guardrail variables cannot collide with configured ones, which
+   * {@link validateRuntimeGuardrail} rejects.
    */
   private buildEnvironmentVariables(configured?: { [key: string]: string }): { [key: string]: string } {
     return {
       [UNIFIED_TRACES_DESTINATION_ENV_VAR]: 'true',
       ...configured,
+      ...(this.props.guardrail ? buildGuardrailEnvironmentVariables(this.props.guardrail) : {}),
     };
   }
 
@@ -1718,6 +1780,10 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       );
     }
 
+    if (props.guardrail) {
+      policyStatements.push(...buildRuntimeGuardrailStatements(this, props.guardrail));
+    }
+
     // Add custom policy statements from config
     policyStatements.push(...extractCustomPolicyStatements(props.policies));
 
@@ -1753,16 +1819,19 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       managedPolicies: managedPolicies,
     });
 
+    const wildcardReason =
+      'Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. ' +
+      "logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. " +
+      'See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html' +
+      (props.guardrail?.crossRegionProfileId ? `. ${GUARDRAIL_PROFILE_WILDCARD_REASON}` : '');
+
     // Add cdk-nag suppressions for the managed policy
     MdaaNagSuppressions.addCodeResourceSuppressions(
       runtimeManagedPolicy,
       [
         {
           id: 'AwsSolutions-IAM5',
-          reason:
-            'Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. ' +
-            "logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. " +
-            'See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html',
+          reason: wildcardReason,
         },
       ],
       true,
@@ -1774,10 +1843,7 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       [
         {
           id: 'AwsSolutions-IAM5',
-          reason:
-            'Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. ' +
-            "logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. " +
-            'See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html',
+          reason: wildcardReason,
         },
       ],
       true,

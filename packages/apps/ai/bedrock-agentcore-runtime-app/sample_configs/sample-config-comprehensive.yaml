@@ -99,7 +99,8 @@ authorizerConfiguration:
       - 'test-client-app-2'
 # (Optional) IAM policies to attach to the runtime execution role.
 # Supports managed policy ARNs and inline policy documents
-# (mutually exclusive per entry).
+# (mutually exclusive per entry). Ignored when roleArn is set, as it is
+# above: attach them to that role yourself.
 policies:
   # Policy using a managed policy ARN
   - # (Optional) ARN of an existing managed policy to attach to the
@@ -123,8 +124,11 @@ policies:
           Resource:
             - 'arn:{{partition}}:s3:::test-bucket'
             - 'arn:{{partition}}:s3:::test-bucket/*'
-          # (Optional) Conditions for when the policy statement is in effect
-          Condition: {}
+          # (Optional) Conditions for when the policy statement is in effect:
+          # here, only for a bucket in this account
+          Condition:
+            StringEquals:
+              'aws:ResourceAccount': '{{account}}'
         - # Statement demonstrating Deny effect
           Sid: DenyUnencryptedUploads
           # Effect of the policy statement (enum: Allow, Deny)
@@ -133,8 +137,11 @@ policies:
           Action: 's3:PutObject'
           # AWS resource ARNs this statement applies to
           Resource: 'arn:{{partition}}:s3:::test-bucket/*'
-          # (Optional) Conditions for when the policy statement is in effect
-          Condition: {}
+          # (Optional) Conditions for when the policy statement is in effect:
+          # here, uploads not encrypted with KMS
+          Condition:
+            StringNotEquals:
+              's3:x-amz-server-side-encryption': 'aws:kms'
 # (Optional) Protocol-level configuration for agent runtime
 # communication. Defines which protocol the agent runtime uses
 # to communicate with clients.

@@ -98,3 +98,43 @@ describe('readRoles schema', () => {
     expect(() => parseConfig({ readRoles: [{ roleName: 'incident-responder' }] })).toThrow(/shape errors/);
   });
 });
+
+// Format checks on guardrailArn, version and model IDs, which may be SSM references at parse time,
+// are made by the L3 construct at synth and tested there.
+describe('enforcedGuardrail schema', () => {
+  const GUARDRAIL = {
+    guardrailArn: 'arn:test-partition:bedrock:test-region:test-account:guardrail/abc123',
+    version: '3',
+  };
+
+  test('passes the guardrail ARN and version through to the construct props', () => {
+    expect(parseConfig({ enforcedGuardrail: GUARDRAIL }).enforcedGuardrail).toEqual(GUARDRAIL);
+  });
+
+  test('accepts content guarding and excluded models', () => {
+    const enforcedGuardrail = {
+      ...GUARDRAIL,
+      selectiveContentGuarding: { system: 'SELECTIVE', messages: 'COMPREHENSIVE' },
+      excludedModels: ['anthropic.claude-3-haiku-20240307-v1:0'],
+    };
+    expect(parseConfig({ enforcedGuardrail }).enforcedGuardrail).toEqual(enforcedGuardrail);
+  });
+
+  test('leaves enforcedGuardrail undefined when it is omitted', () => {
+    expect(parseConfig({}).enforcedGuardrail).toBeUndefined();
+  });
+
+  test.each([
+    ['no version', { guardrailArn: GUARDRAIL.guardrailArn }],
+    ['no guardrailArn', { version: GUARDRAIL.version }],
+    ['a content guarding mode Bedrock does not accept', { ...GUARDRAIL, selectiveContentGuarding: { system: 'NONE' } }],
+    ['an empty excludedModels list', { ...GUARDRAIL, excludedModels: [] }],
+    [
+      'a duplicated excluded model',
+      { ...GUARDRAIL, excludedModels: ['amazon.titan-embed-text-v2:0', 'amazon.titan-embed-text-v2:0'] },
+    ],
+    ['an unknown property', { ...GUARDRAIL, includedModels: ['ALL'] }],
+  ])('rejects %s', (_, enforcedGuardrail) => {
+    expect(() => parseConfig({ enforcedGuardrail })).toThrow(/shape errors/);
+  });
+});

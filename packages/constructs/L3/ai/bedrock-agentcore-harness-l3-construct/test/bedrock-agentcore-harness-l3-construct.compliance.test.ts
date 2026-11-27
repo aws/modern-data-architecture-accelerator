@@ -52,6 +52,46 @@ describe('BedrockAgentcoreHarnessL3Construct Compliance Tests', () => {
     testApp.checkCdkNagCompliance(stack);
   });
 
+  describe('Harness with a referenced Standard-tier guardrail', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    const constructProps: BedrockAgentcoreHarnessL3ConstructProps = {
+      harnessName: 'standard-guardrail-harness',
+      modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+      systemPrompt: 'You are a helpful assistant.',
+      guardrail: { id: 'config:standard' },
+      guardrails: {
+        standard: { guardrailId: 'abc123', guardrailVersion: '1', crossRegionProfileId: 'us.guardrail.v1:0' },
+      },
+      networkConfiguration: NET,
+      kmsKey: new Key(stack, 'TestKmsKey', { enableKeyRotation: true }),
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new BedrockAgentcoreHarnessL3Construct(stack, 'standard-guardrail-harness-construct', constructProps);
+
+    // Guard that this scenario really does emit the region-wildcarded guardrail-profile grant - otherwise
+    // the nag pass below would be vacuous for it.
+    test('emits the region-wildcarded guardrail-profile grant', () => {
+      const template = Template.fromStack(stack);
+      template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Sid: 'AllowApplyBedrockGuardrail',
+              Resource: Match.arrayWith([
+                Match.stringLikeRegexp(':bedrock:\\*:[^:]+:guardrail-profile/us\\.guardrail\\.v1:0$'),
+              ]),
+            }),
+          ]),
+        },
+      });
+    });
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
   describe('Minimal harness', () => {
     const testApp = new MdaaTestApp();
     const stack = testApp.testStack;
@@ -244,9 +284,52 @@ describe('BedrockAgentcoreHarnessL3Construct Compliance Tests', () => {
     testApp.checkCdkNagCompliance(stack);
   });
 
-  // Worst-case execution-role policy: every config-conditional grant fires at once (guardrail +
-  // agentcore_gateway tool + custom container image). The functional suite asserts this scenario's
-  // statement set and size; this confirms the largest emitted policy is also CDK-Nag-clean.
+  describe('Harness with an enforced guardrail', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    const constructProps: BedrockAgentcoreHarnessL3ConstructProps = {
+      harnessName: 'enforced-guardrail-harness',
+      modelId: 'us.anthropic.claude-sonnet-4-6-20250514-v1:0',
+      systemPrompt: 'You are a helpful assistant.',
+      guardrail: { id: 'config:enforced', enforce: true },
+      guardrails: { enforced: { guardrailId: 'abc123', guardrailVersion: '1', draft: false } },
+      networkConfiguration: NET,
+      kmsKey: new Key(stack, 'TestKmsKey', { enableKeyRotation: true }),
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new BedrockAgentcoreHarnessL3Construct(stack, 'enforced-guardrail-harness-construct', constructProps);
+
+    // The Deny's Resource is '*', which AwsSolutions-IAM5 does not flag on a Deny; the nag pass below
+    // confirms no new suppression is needed for it.
+    test('denies the execution role model calls that do not name the guardrail version', () => {
+      const template = Template.fromStack(stack);
+      template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Sid: 'DenyModelCallsWithoutGuardrail',
+              Effect: 'Deny',
+              Resource: '*',
+              Condition: {
+                StringNotEquals: {
+                  'bedrock:GuardrailIdentifier':
+                    'arn:test-partition:bedrock:test-region:test-account:guardrail/abc123:1',
+                },
+              },
+            }),
+          ]),
+        },
+      });
+    });
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
+  // Worst-case execution-role policy: every config-conditional grant fires at once (enforced
+  // guardrail + agentcore_gateway tool + custom container image). The functional suite asserts this
+  // scenario's statement set and size; this confirms the largest emitted policy is also CDK-Nag-clean.
   describe('Harness with all conditional grants (guardrail + gateway + container)', () => {
     const testApp = new MdaaTestApp();
     const stack = testApp.testStack;
@@ -254,7 +337,7 @@ describe('BedrockAgentcoreHarnessL3Construct Compliance Tests', () => {
       harnessName: 'max-compliant-harness',
       modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
       systemPrompt: 'You are a helpful assistant.',
-      guardrail: { id: 'abc123', version: '1' },
+      guardrail: { id: 'abc123', version: '1', enforce: true },
       tools: {
         gateway_tools: {
           agentCoreGateway: { gatewayArn: 'arn:aws:bedrock-agentcore:test-region:test-account:gateway/my-gw' },

@@ -14,6 +14,7 @@ This construct provides a high-level abstraction for creating Amazon Bedrock Gua
 - **KMS Encryption**: Automatic encryption with customer-managed keys
 - **Intervention Alarms**: (Optional) CloudWatch alarms on the guardrail's intervention count and/or rate, across every guardrail version
 - **Version Publishing**: Optional immutable, numbered guardrail versions, republished when the configuration changes
+- **Safeguard Tier**: (Optional) Standard tier for content filters and denied topics, evaluated through a cross-Region guardrail profile
 - **Flexible Configuration**: Support for all guardrail filter strengths
 
 ## Usage
@@ -63,6 +64,7 @@ const guardrail = new BedrockGuardrailL3Construct(this, 'MyGuardrail', {
 - `wordFilters`: Custom words and phrases, and the profanity list
 - `interventionAlarm`: (Optional) Intervention alarm thresholds; requires the `alarmSettings` construct prop
 - `versionPublishing`: Publishes a numbered version of the guardrail (see [Version Publishing](#version-publishing))
+- `tier`, `crossRegionProfileId`: Safeguard tier and the guardrail profile Standard tier needs (see [Safeguard Tier](#safeguard-tier))
 
 ### Construct Properties
 
@@ -105,7 +107,7 @@ On word filters the controls apply to every word and to the profanity list.
 
 ### Denied Topics
 
-Each topic has a `name` (1-100 characters: letters, digits, spaces and `- _ ! ? .`), a `definition` (up to 200 characters), and up to five `examples` of up to 100 characters. Names must be unique. Up to 30 topics.
+Each topic has a `name` (1-100 characters: letters, digits, spaces and `- _ ! ? .`), a `definition` (up to 200 characters, or 1000 with `tier: STANDARD`), and up to five `examples` of up to 100 characters. Names must be unique. Up to 30 topics.
 
 Write the definition as a statement of what the topic is, not as an instruction ("Block all ...") or a negation ("Anything except ..."). Use word filters, not topics, to catch specific names or terms. Bedrock evaluates topics in the order given, and the order can change the outcome for a borderline prompt.
 
@@ -126,6 +128,21 @@ The spacing between a phrase's words must match exactly, so `off the record` doe
 
 - `grounding`: Threshold for grounding to source material (0.0 to 1.0)
 - `relevance`: Threshold for relevance to the query (0.0 to 1.0)
+
+### Safeguard Tier
+
+Unset, `tier` leaves content filters and denied topics on the Bedrock default, Classic. Set it to apply a tier to both:
+
+- `CLASSIC`: English, French and Spanish only; no prompt leakage detection; topic definitions up to 200 characters
+- `STANDARD`: more languages, prompt leakage detection, more consistent prompt-attack detection, protection against harmful content in code, and topic definitions up to 1000 characters
+
+Standard tier evaluates through cross-Region inference, so it requires `crossRegionProfileId`, a guardrail profile id such as `us.guardrail.v1:0`, `eu.guardrail.v1:0` or `apac.guardrail.v1:0`, and synth fails without it. The profile must support the deployment Region as a source Region. Prompts and responses may then be evaluated in any Region of the profile's geography: decide that as a data-residency question before switching. `crossRegionProfileId` without `tier: STANDARD` also fails synth, because Classic does not support cross-Region inference.
+
+- **Callers need the profile too.** Every role that applies the guardrail needs `bedrock:ApplyGuardrail` on the profile in each destination Region, not only on the guardrail. `crossRegionProfileId` on the construct exposes the profile for consumers to grant, and the construct publishes it to SSM as `guardrail/<name>/profile-id`.
+- **Test before switching.** Standard tier can classify the same input differently from Classic. Run representative prompts through the guardrail, and roll the change out to noncritical workloads first.
+- **Contextual grounding checks** keep the Bedrock default tier: CloudFormation cannot set a tier for them.
+
+See [Safeguard tiers for guardrails policies](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-tiers.html) and [Permissions for using cross-Region inference with Amazon Bedrock Guardrails](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html).
 
 ## Example Configurations
 
@@ -191,9 +208,12 @@ contextualGroundingFilters: {
 Without `versionPublishing`, only the guardrail's mutable `DRAFT` exists. With it, the construct also deploys an `AWS::Bedrock::GuardrailVersion` and publishes it to SSM beside `arn` and `id`: its number as `guardrail/<name>/version`, and its versioned ARN (`<guardrail ARN>:<number>`) as `guardrail/<name>/version-arn`:
 
 ```typescript
-versionPublishing: {
-  retainVersions: false // optional, default false
-}
+const guardrailConfig: BedrockGuardrailProps = {
+  contentFilters: { hate: { inputStrength: 'HIGH', outputStrength: 'HIGH' } },
+  versionPublishing: {
+    retainVersions: false, // optional, default false
+  },
+};
 ```
 
 - `referenceVersion` is the version consumers should use: the published number, or `DRAFT` when no version is published.

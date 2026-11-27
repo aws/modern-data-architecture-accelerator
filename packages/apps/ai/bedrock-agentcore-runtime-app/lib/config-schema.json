@@ -2838,7 +2838,28 @@
                     ]
                 },
                 "Condition": {
-                    "$ref": "#/definitions/Record%3Cstring%2CRecord%3Cstring%2Cstring%7Cstring%5B%5D%3E%3E"
+                    "additionalProperties": {
+                        "additionalProperties": {
+                            "anyOf": [
+                                {
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "type": "array"
+                                },
+                                {
+                                    "type": [
+                                        "string",
+                                        "number",
+                                        "boolean"
+                                    ]
+                                }
+                            ]
+                        },
+                        "type": "object"
+                    },
+                    "description": "Conditions under which the statement is in effect: a map of condition operator to a map of\ncondition key to value, for example `StringEquals: { 'aws:ResourceAccount': '123456789012' }`.\nValues may be strings, lists of strings, booleans or numbers, so `Bool: { 'aws:SecureTransport': true }`\nworks unquoted.\n\nUse cases: Scoping a grant to one account or VPC endpoint; Requiring TLS; Limiting a key to one service\nwith `kms:ViaService`\n\nAWS: IAM policy statement Condition element\n\nValidation: Optional; map of condition operator to a map of condition key to a string, string list, boolean or number",
+                    "type": "object"
                 },
                 "Effect": {
                     "enum": [
@@ -2931,10 +2952,6 @@
             "type": "object"
         },
         "Record<string,Grant>": {
-            "additionalProperties": false,
-            "type": "object"
-        },
-        "Record<string,Record<string,string|string[]>>": {
             "additionalProperties": false,
             "type": "object"
         },
@@ -3069,6 +3086,38 @@
                     "type": "string"
                 }
             },
+            "type": "object"
+        },
+        "RuntimeGuardrailProperty": {
+            "additionalProperties": false,
+            "description": "Bedrock Guardrail the agent's model calls go through. MDAA passes the guardrail to the container as\n`BEDROCK_GUARDRAIL_IDENTIFIER` and `BEDROCK_GUARDRAIL_VERSION`, grants the execution role what a\nmodel call through the guardrail needs, and by default denies the role's `InvokeModel` and\n`InvokeModelWithResponseStream` calls (which include Converse) that do not name it. The agent still\npasses the guardrail on each call (for example Strands\n`BedrockModel(guardrail_id=..., guardrail_version=...)`); the Deny is what makes skipping it fail for\ncalls made with the execution role's credentials. It does not stop a caller excluding parts of a\nprompt from evaluation with guardrail input tags.\n\nUse cases: Mandatory content filtering for an agent's model calls; Denying model calls that drop the\nguardrail, whether from agent code or from model-generated code using the role's credentials\n\nAWS: Bedrock Guardrails; IAM `bedrock:GuardrailIdentifier` condition key\n\nValidation: guardrailArn and version are required; enforce requires an MDAA-created execution role",
+            "properties": {
+                "crossRegionProfileId": {
+                    "description": "Guardrail profile id of a guardrail that uses the Standard safeguard tier, for example\n`us.guardrail.v1:0`: the guardrail's own `crossRegionProfileId`, which a Standard-tier\n`bedrock-builder` guardrail publishes as `guardrail/<name>/profile-id`. Grants `bedrock:ApplyGuardrail`\non the profile in every Region, which model calls through a cross-Region guardrail need. Required for\na Standard-tier guardrail. It is read when this module deploys, so redeploy it after the guardrail's\ntier or profile changes.\n\nUse cases: Applying a multilingual Standard-tier guardrail to an agent's model calls; Prompt leakage\ndetection on an agent's prompts\n\nAWS: Bedrock guardrail profile\n\nValidation: Optional; String; guardrail profile id such as us.guardrail.v1:0",
+                    "type": "string"
+                },
+                "enforce": {
+                    "default": true,
+                    "description": "Adds an explicit Deny on `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`\n(which also govern Converse and ConverseStream) to the execution role, unless the request names\nthis guardrail and version. Agent code that drops the guardrail, or model-generated code calling\nBedrock with the role's credentials, then gets AccessDenied rather than an unfiltered response.\n\nIt fails closed: a call naming any other guardrail or version is denied, so the agent stops\nanswering rather than answering unfiltered. Agent code that calls `RetrieveAndGenerate`,\n`InvokeAgent` or `InvokeInlineAgent` breaks, because some of their internal model calls carry no\nguardrail; use `Retrieve` plus the agent's own guarded model call instead. Requires an execution\nrole created by this module (no `roleArn`).\n\nThe Deny is on the execution role every runtime version shares, so it applies to all of them at\nonce, while each runtime version keeps the container variables it was created with. Turning it on,\nor changing `version`, therefore denies sessions still on an earlier runtime version and an endpoint\npinned with `runtimeEndpoint.agentRuntimeVersion`, until they move to the new runtime version.\n\nUse cases: Making the guardrail mandatory rather than advisory\n\nAWS: IAM Deny with a `bedrock:GuardrailIdentifier` StringNotEquals condition\n\nValidation: Optional; Boolean; true requires that roleArn is not set",
+                    "type": "boolean"
+                },
+                "guardrailArn": {
+                    "description": "Unversioned ARN of the guardrail, for example the `guardrail/<name>/arn` SSM parameter a\nbedrock-builder module publishes. Passed as `BEDROCK_GUARDRAIL_IDENTIFIER`: the ARN rather than\nthe guardrail id, because the enforcement condition compares against the ARN.\n\nUse cases: Guardrail from a bedrock-builder module in an earlier domain; Externally created guardrail\n\nAWS: guardrailIdentifier of the Converse / InvokeModel guardrail configuration\n\nValidation: Required; String; arn:<partition>:bedrock:<region>:<account>:guardrail/<id>, with no version suffix",
+                    "type": "string"
+                },
+                "kmsKeyArn": {
+                    "description": "KMS key the guardrail is encrypted with: the key the owning bedrock-builder module creates (its\n`kms/arn` SSM parameter), or the key its `kmsKeyArn` names. Grants the execution role\n`kms:Decrypt` and `kms:DescribeKey` on it, only through Bedrock in this Region\n(`kms:ViaService`). Every bedrock-builder guardrail is CMK-encrypted, and model calls through a\nCMK-encrypted guardrail fail without this grant.\n\nUse cases: Using a CMK-encrypted guardrail during inference\n\nAWS: KMS key of the Bedrock guardrail\n\nValidation: Optional; String; KMS key ARN (arn:<partition>:kms:<region>:<account>:key/<id>), not an alias",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Guardrail version the agent uses: a version number, for example the `guardrail/<name>/version`\nSSM parameter a bedrock-builder guardrail with `versionPublishing` publishes, or `DRAFT`. Passed as\n`BEDROCK_GUARDRAIL_VERSION`. Prefer a number: `DRAFT` is mutable, so anyone allowed to update the\nguardrail changes what this agent is filtered by. Write `DRAFT` literally; any other value,\nincluding an SSM reference, is treated as a number.\n\nA reference to a published version is read at deploy: a new guardrail version reaches this agent,\nand its enforcement condition, when this module redeploys (see `enforce` for what that means for\nearlier runtime versions).\n\nUse cases: Pinning the agent to a reviewed guardrail configuration\n\nAWS: guardrailVersion of the Converse / InvokeModel guardrail configuration\n\nValidation: Required; String; DRAFT or a version number 1-99999999",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "guardrailArn",
+                "version"
+            ],
             "type": "object"
         },
         "SecurityGroupReference": {
@@ -3662,6 +3711,10 @@
         "eventBridgeAlerts": {
             "$ref": "#/definitions/EventBridgeConfiguration",
             "description": "Optional EventBridge alerting configuration. When present, MDAA creates\nEventBridge rules matching this runtime's AgentCore CloudTrail events and\nnotifies the `alarms` SNS topic, optionally also invoking a customer-supplied\nremediation Lambda (`targetLambdaArn`). Rules supply only `errorCodes` and/or\n`eventNames` - MDAA owns the rest of the event pattern. Omit the block entirely\nto create no rules.\n\nRequires an `alarms` block supplying a notification topic, and a CloudTrail\ntrail in the account/region logging the matched AgentCore events.\n\nUse cases: real-time auth-failure and out-of-band configuration-change alerting\n\nAWS: EventBridge rules on AgentCore CloudTrail events -> SNS\n\nValidation: Optional; EventBridgeConfiguration; requires an alarms topic and at least one rule"
+        },
+        "guardrail": {
+            "$ref": "#/definitions/RuntimeGuardrailProperty",
+            "description": "Bedrock Guardrail the agent's model calls go through. MDAA passes it to the container as\n`BEDROCK_GUARDRAIL_IDENTIFIER` and `BEDROCK_GUARDRAIL_VERSION`, grants the execution role\n`bedrock:ApplyGuardrail` (and `kms:Decrypt` and `kms:DescribeKey` on the guardrail's key,\nthrough Bedrock only), and unless `enforce` is false, denies the role's `InvokeModel` and\n`InvokeModelWithResponseStream` calls (which include Converse) that do not name this guardrail and\nversion. The agent still passes the guardrail on each call; the Deny makes skipping it fail for\ncalls made with the execution role's credentials.\n\nA guardrail from a bedrock-builder module must be in an earlier domain: bedrock-builder deploys\nafter this module within a domain. See the module README's \"Bedrock Guardrail\" section.\n\nUse cases: Mandatory content filtering for an agent's model calls; Denying model calls that drop the guardrail\n\nAWS: Bedrock Guardrails; IAM `bedrock:GuardrailIdentifier` condition key\n\nValidation: Optional; RuntimeGuardrailProperty; enforce requires that roleArn is not set"
         },
         "lifecycleConfiguration": {
             "$ref": "#/definitions/LifecycleConfigurationProperty",

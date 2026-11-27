@@ -886,3 +886,26 @@ describe('Bedrock Settings L3 Construct Invocation Log Read Restriction with Rea
     });
   });
 });
+
+describe('Bedrock Settings L3 Construct Enforced Guardrail Compliance', () => {
+  const guardrailArn = 'arn:aws:bedrock:test-region:123456789012:guardrail/abc123';
+  const testApp = new MdaaTestApp();
+  new BedrockSettingsL3Construct(testApp.testStack, 'bedrock-settings', {
+    enableAuditLoggingToS3: false,
+    enableAuditLoggingToCloudwatch: true,
+    naming: testApp.naming,
+    roleHelper: new MdaaRoleHelper(testApp.testStack, testApp.naming),
+    enforcedGuardrail: { guardrailArn, version: '3', excludedModels: ['anthropic.claude-3-haiku-20240307-v1:0'] },
+  });
+  testApp.checkCdkNagCompliance(testApp.testStack);
+
+  test('enforces the guardrail with comprehensive content guarding', () => {
+    const template = Template.fromStack(testApp.testStack);
+    template.hasResourceProperties('AWS::Bedrock::EnforcedGuardrailConfiguration', {
+      GuardrailIdentifier: guardrailArn,
+      GuardrailVersion: '3',
+      SelectiveContentGuarding: { System: 'COMPREHENSIVE', Messages: 'COMPREHENSIVE' },
+      ModelEnforcement: { IncludedModels: ['ALL'], ExcludedModels: Match.anyValue() },
+    });
+  });
+});

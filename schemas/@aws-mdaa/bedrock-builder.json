@@ -316,6 +316,11 @@
                     "$ref": "#/definitions/GroundingFilters",
                     "description": "Contextual grounding filters for response accuracy"
                 },
+                "crossRegionProfileId": {
+                    "description": "Guardrail profile id that routes guardrail evaluation across Regions, for example\n`us.guardrail.v1:0`, `eu.guardrail.v1:0` or `apac.guardrail.v1:0`. Required by, and only valid\nwith, `tier: STANDARD`. The profile must support this deployment's Region as a source Region.\nEvery role that applies the guardrail also needs `bedrock:ApplyGuardrail` on the profile in each\ndestination Region; harnesses in this module that reference the guardrail by `config:<name>` get\nthat grant.\n\nUse cases: Multilingual guardrails; Prompt leakage detection; Keeping guardrail evaluation within one\ngeography (US, EU or APAC)\n\nAWS: Bedrock Guardrail crossRegionConfig.guardrailProfileArn\n\nValidation: Optional; guardrail profile id such as us.guardrail.v1:0; requires tier STANDARD",
+                    "pattern": "^[a-z-]+\\.guardrail\\.v[0-9]+:[0-9]+$",
+                    "type": "string"
+                },
                 "deniedTopics": {
                     "description": "Topics the guardrail denies. Bedrock evaluates topics in the order given, and the order\ncan change whether a borderline prompt is blocked.\n\nUse cases: Keeping an assistant within its intended scope; Regulated advice restrictions\n\nAWS: Bedrock Guardrail topicPolicyConfig\n\nValidation: Optional; 1-30 topics with unique names",
                     "items": {
@@ -336,6 +341,15 @@
                 "sensitiveInformationFilters": {
                     "$ref": "#/definitions/SensitiveInformationFilters",
                     "description": "Sensitive information filters for PII and custom patterns"
+                },
+                "tier": {
+                    "default": "CLASSIC",
+                    "description": "Safeguard tier for the content filters (including prompt attacks) and denied topics. STANDARD\nsupports more languages than CLASSIC (English, French and Spanish), adds prompt leakage\ndetection, handles code in prompts and responses, and allows 1000-character topic definitions.\nIt evaluates through cross-Region inference, so it requires `crossRegionProfileId` and sends\nprompts and responses to other Regions in the profile's geography: a data-residency decision.\nTest representative inputs before switching an existing guardrail, and roll the change out to\nnoncritical workloads first. Contextual grounding checks stay on the Bedrock default tier.\n\nUse cases: Multilingual applications; Prompt leakage detection; Coding assistants\n\nAWS: Bedrock Guardrail contentPolicyConfig.contentFiltersTierConfig and\ntopicPolicyConfig.topicsTierConfig\n\nValidation: Optional; CLASSIC or STANDARD; STANDARD requires crossRegionProfileId",
+                    "enum": [
+                        "CLASSIC",
+                        "STANDARD"
+                    ],
+                    "type": "string"
                 },
                 "versionPublishing": {
                     "$ref": "#/definitions/GuardrailVersionPublishingProps",
@@ -1304,8 +1318,8 @@
             "additionalProperties": false,
             "properties": {
                 "definition": {
-                    "description": "What the topic covers, stated as a definition rather than an instruction. Avoid negative\ndefinitions and exceptions (\"anything except ...\"), and use word filters, not topics, to\ncatch specific names or terms.\n\nUse cases: Keeping an assistant out of investment advice, medical diagnosis or legal advice\n\nAWS: Bedrock Guardrail topicPolicyConfig.topicsConfig[].definition\n\nValidation: Required; 1-200 characters (Classic safeguard tier limit)",
-                    "maxLength": 200,
+                    "description": "What the topic covers, stated as a definition rather than an instruction. Avoid negative\ndefinitions and exceptions (\"anything except ...\"), and use word filters, not topics, to\ncatch specific names or terms.\n\nUse cases: Keeping an assistant out of investment advice, medical diagnosis or legal advice\n\nAWS: Bedrock Guardrail topicPolicyConfig.topicsConfig[].definition\n\nValidation: Required; 1-200 characters, or 1-1000 with `tier: STANDARD`",
+                    "maxLength": 1000,
                     "minLength": 1,
                     "type": "string"
                 },
@@ -2487,10 +2501,15 @@
         },
         "HarnessGuardrailAssociation": {
             "additionalProperties": false,
-            "description": "Guardrail association for a Harness: a `config:<name>` reference into a sibling `guardrails` map,\nor a literal guardrail id.\n\nUse cases: content filtering, responsible-AI controls on the Harness's model calls\n\nAWS: `Model.BedrockModelConfig.AdditionalParams.guardrailConfig` (escape hatch - see class doc)\n\nValidation: `id` required; `version` required unless `id` is a `config:<name>` reference (the\nreferenced guardrail's published version is used, or `DRAFT` when it publishes none)",
+            "description": "Guardrail association for a Harness: a `config:<name>` reference into a sibling `guardrails` map,\nor a literal guardrail id.\n\nUse cases: content filtering, responsible-AI controls on the Harness's model calls\n\nAWS: `Model.BedrockModelConfig.AdditionalParams.guardrailConfig` (escape hatch - see class doc)\n\nValidation: `id` required; `version` required unless `id` is a `config:<name>` reference (the\nreferenced guardrail's published version is used, or `DRAFT` when it publishes none); `enforce`\noptional, default true, and required with a referenced `role`",
             "properties": {
+                "enforce": {
+                    "default": true,
+                    "description": "Adds an explicit Deny on `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` (which\nalso govern Converse and ConverseStream) to the execution role, unless the request names this\nguardrail and version, so anything using the role's credentials is denied a model call that leaves\nthe guardrail out. The harness then passes the guardrail as its ARN rather than its id: the\n`bedrock:GuardrailIdentifier` condition the Deny compares against is documented for ARNs. The Deny\nnames a `DRAFT` guardrail by its bare ARN, so write `DRAFT` literally in `version`; any other value,\nincluding an SSM reference, is treated as a version number.\n\nIt fails closed: a call naming any other guardrail or version is denied, so the harness stops\nanswering rather than answering unfiltered. A referenced `role` would receive the Deny too, denying\nevery other user of that role its model calls that do not name this guardrail version, so with\n`role` set `enforce` must be given explicitly, and `true` warns at synth. Synth also warns for an\n`endpoint` pinned with `targetVersion`, whose harness version is denied once it names another\nguardrail version than the Deny. Set `false` to leave the guardrail advisory. Do not let anything using the role call\n`RetrieveAndGenerate`, `InvokeAgent` or `InvokeInlineAgent`, some of whose internal model calls carry\nno guardrail. It cannot stop a caller excluding parts of a prompt from evaluation with guardrail\ninput tags.\n\nUse cases: Making the guardrail mandatory for everything using the execution role, not only for\nthe harness loop; Denying an unguarded model call made with the role's credentials, such as by code\nrun in the harness environment\n\nAWS: IAM Deny with a `bedrock:GuardrailIdentifier` StringNotEquals condition; `guardrailConfig.guardrailIdentifier`\n\nValidation: Optional; Boolean; required when `role` is set",
+                    "type": "boolean"
+                },
                 "id": {
-                    "description": "Guardrail identifier: a `config:<name>` reference into a sibling `guardrails` map, or a literal\nguardrail id.\n\nUse cases: referencing a module-managed guardrail, referencing an externally created guardrail\n\nAWS: `GuardrailConfig.GuardrailIdentifier`\n\nValidation: Required; String",
+                    "description": "Guardrail identifier: a `config:<name>` reference into a sibling `guardrails` map, or a literal\nguardrail id or unversioned guardrail ARN. An `id` resolved only at deploy, such as an SSM reference,\nis treated as a bare id, so reference the guardrail's `id` parameter, not its `arn`.\n\nUse cases: referencing a module-managed guardrail, referencing an externally created guardrail\n\nAWS: `GuardrailConfig.GuardrailIdentifier`\n\nValidation: Required; String; `config:<name>`, a guardrail id such as `abc123def456`, or an unversioned\nguardrail ARN (arn:<partition>:bedrock:<region>:<account>:guardrail/<id>)",
                     "type": "string"
                 },
                 "trace": {
@@ -2504,7 +2523,7 @@
                     "type": "string"
                 },
                 "version": {
-                    "description": "Guardrail version. Required unless `id` is a `config:<name>` reference, which uses the\nreferenced guardrail's published version (see `versionPublishing`), or `DRAFT` when it\npublishes none. Setting it with a `config:` reference pins an older published version, which\nstays available only when that guardrail sets `versionPublishing.retainVersions`.\n\nUse cases: pinning a specific guardrail version\n\nAWS: `GuardrailConfig.GuardrailVersion`\n\nValidation: Optional when `id` is a `config:` reference; otherwise Required; String",
+                    "description": "Guardrail version. Required unless `id` is a `config:<name>` reference, which uses the\nreferenced guardrail's published version (see `versionPublishing`), or `DRAFT` when it\npublishes none. Setting it with a `config:` reference pins an older published version, which\nstays available only when that guardrail sets `versionPublishing.retainVersions`. Write `DRAFT`\nliterally; any other value, including an SSM reference, is treated as a version number.\n\nUse cases: pinning a specific guardrail version\n\nAWS: `GuardrailConfig.GuardrailVersion`\n\nValidation: Optional when `id` is a `config:` reference; otherwise Required; String; DRAFT or a\nversion number 1-99999999",
                     "type": "string"
                 }
             },
