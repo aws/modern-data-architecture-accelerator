@@ -376,12 +376,12 @@
                 "logs:CreateLogStream"
               ],
               "Effect": "Allow",
-              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-comprehensive-ns-cr-func*"
+              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-6cfe8393*"
             },
             {
               "Action": "logs:CreateLogGroup",
               "Effect": "Allow",
-              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-comprehensive-ns-cr-func*"
+              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-6cfe8393*"
             }
           ],
           "Version": "2012-10-17"
@@ -1132,16 +1132,18 @@
               ],
               "Effect": "Allow",
               "Resource": [
-                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-comprehensive-user-reader*",
-                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-comprehensive-user-author*"
+                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-2f9514ae*",
+                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespac--37599b1a*",
+                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespac--58a96367*"
               ]
             },
             {
               "Action": "logs:CreateLogGroup",
               "Effect": "Allow",
               "Resource": [
-                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-comprehensive-user-reader*",
-                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-comprehensive-user-author*"
+                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespace-2f9514ae*",
+                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespac--37599b1a*",
+                "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-quicksight-namespac--58a96367*"
               ]
             }
           ],

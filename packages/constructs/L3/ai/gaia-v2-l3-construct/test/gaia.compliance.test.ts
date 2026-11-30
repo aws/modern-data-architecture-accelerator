@@ -6,13 +6,17 @@
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Template } from 'aws-cdk-lib/assertions';
-import { GAIAL3Construct, GAIAL3ConstructProps } from '../lib';
+import { GAIAL3Construct, GAIAL3ConstructProps, WebSocketApiProps } from '../lib';
 
-describe('GAIA v2 L3 Construct Compliance Tests', () => {
-  const testApp = new MdaaTestApp();
-  const roleHelper = new MdaaRoleHelper(testApp.testStack, testApp.naming);
+const MODEL_ID = 'anthropic.claude-3-sonnet-20240229-v1:0';
+const NAG_IGNORE_PATH_PATTERNS = ['OverflowPolicy', 'Notifications/Handler'];
 
-  const constructProps: GAIAL3ConstructProps = {
+/**
+ * The compliance test configuration. The WebSocket data sources are mutually exclusive, so the
+ * caller picks one and each gets its own CDK Nag run.
+ */
+function complianceProps(testApp: MdaaTestApp, webSocketApi: WebSocketApiProps): GAIAL3ConstructProps {
+  return {
     gaia: {
       waf: {
         skipGlobalDefaultWaf: true,
@@ -40,14 +44,7 @@ describe('GAIA v2 L3 Construct Compliance Tests', () => {
       bedrock: {
         knowledgeBaseId: 'knowledgeBaseId',
       },
-      webSocketApi: {
-        bedrockRagDataSource: {
-          modelId: 'anthropic.claude-3-sonnet-20240229-v1:0',
-          lambdaRole: {
-            id: 'generated-role-id:bedrock-rag-datasource',
-          },
-        },
-      },
+      webSocketApi,
       vpc: {
         vpcId: 'XXXXXXXX',
         appSubnets: ['subnet1'],
@@ -78,14 +75,24 @@ describe('GAIA v2 L3 Construct Compliance Tests', () => {
         acmCertArn: 'arn:aws:acm:us-east-1:123456789102:certificate/a1b2c3d4-e5f6-4789-a012-3456789abcde',
       },
     },
-    roleHelper: roleHelper,
+    roleHelper: new MdaaRoleHelper(testApp.testStack, testApp.naming),
     naming: testApp.naming,
   };
+}
+
+describe('GAIA v2 L3 Construct Compliance Tests', () => {
+  const testApp = new MdaaTestApp();
+  const constructProps = complianceProps(testApp, {
+    bedrockRagDataSource: {
+      modelId: MODEL_ID,
+      lambdaRole: {
+        id: 'generated-role-id:bedrock-rag-datasource',
+      },
+    },
+  });
 
   new GAIAL3Construct(testApp.testStack, 'teststack', constructProps);
-  testApp.checkCdkNagCompliance(testApp.testStack, {
-    ignorePathPatterns: ['OverflowPolicy', 'Notifications/Handler'],
-  });
+  testApp.checkCdkNagCompliance(testApp.testStack, { ignorePathPatterns: NAG_IGNORE_PATH_PATTERNS });
   const template = Template.fromStack(testApp.testStack);
 
   describe('Core Infrastructure Resources', () => {
@@ -175,5 +182,29 @@ describe('GAIA v2 L3 Construct Compliance Tests', () => {
     test('CloudFront Origin Access Control', () => {
       template.hasResource('AWS::CloudFront::OriginAccessControl', {});
     });
+  });
+});
+
+describe('GAIA v2 L3 Construct Compliance Tests with the InvokeModel data source', () => {
+  const testApp = new MdaaTestApp();
+  new GAIAL3Construct(
+    testApp.testStack,
+    'teststack',
+    complianceProps(testApp, {
+      invokeModelDataSource: {
+        modelId: MODEL_ID,
+        lambdaRole: {
+          id: 'generated-role-id:invoke-model-datasource',
+        },
+      },
+    }),
+  );
+  testApp.checkCdkNagCompliance(testApp.testStack, { ignorePathPatterns: NAG_IGNORE_PATH_PATTERNS });
+
+  test('creates the InvokeModel handler and its CloudWatch Logs policy', () => {
+    const template = Template.fromStack(testApp.testStack);
+    expect(Object.keys(template.findResources('AWS::IAM::ManagedPolicy'))).toEqual(
+      expect.arrayContaining([expect.stringMatching(/BedrockInvokeModelLambdaCloudWatchAccessPolicy/)]),
+    );
   });
 });

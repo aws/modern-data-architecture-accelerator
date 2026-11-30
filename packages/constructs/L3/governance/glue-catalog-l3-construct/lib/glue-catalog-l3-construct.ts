@@ -336,6 +336,7 @@ export class GlueCatalogL3Construct extends MdaaL3Construct {
   }
 
   private getGlueCatalogResourcePolicyCrProvider(): Provider {
+    const catalogCrFunctionName = 'catalog-cr';
     if (this.catalogResourcePolicyProvider) {
       return this.catalogResourcePolicyProvider;
     }
@@ -344,7 +345,7 @@ export class GlueCatalogL3Construct extends MdaaL3Construct {
       description: 'CR Role',
       roleName: 'catalog-cr',
       naming: this.props.naming,
-      logGroupNames: [this.props.naming.resourceName('catalog-cr')],
+      logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, catalogCrFunctionName)],
       createParams: false,
       createOutputs: false,
     });
@@ -379,7 +380,7 @@ export class GlueCatalogL3Construct extends MdaaL3Construct {
     const sourceDir = `${__dirname}/../src/python/glue_catalog_resource_policy`;
     // This Lambda is used as a Custom Resource in order to create the Data Lake Folder
     const catalogResourcePolicyLambda = new MdaaLambdaFunction(this.scope, 'catalog-cr-function', {
-      functionName: 'catalog-cr',
+      functionName: catalogCrFunctionName,
       code: Code.fromAsset(sourceDir),
       handler: 'glue_catalog_resource_policy.lambda_handler',
       runtime: Runtime.PYTHON_3_14,

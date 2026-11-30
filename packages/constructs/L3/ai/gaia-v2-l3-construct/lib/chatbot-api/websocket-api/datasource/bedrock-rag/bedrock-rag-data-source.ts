@@ -301,6 +301,7 @@ export class BedrockRagDataSource extends MdaaL3Construct {
    * Adds CloudWatch Logs permissions for Lambda function logging
    */
   private addCloudWatchLoggingPolicy(role: IRole, functionName: string): void {
+    const logGroupFunctionName = MdaaLambdaFunction.resolveFunctionName(this.props.naming, functionName);
     const cloudWatchAccessPolicy = new ManagedPolicy(this, 'BedrockRagLambdaCloudWatchAccessPolicy', {
       statements: [
         new PolicyStatement({
@@ -308,7 +309,7 @@ export class BedrockRagDataSource extends MdaaL3Construct {
           resources: [
             `arn:${Stack.of(this).partition}:logs:${Stack.of(this).region}:${
               Stack.of(this).account
-            }:log-group:/aws/lambda/${this.props.naming.resourceName(functionName)}*`,
+            }:log-group:/aws/lambda/${logGroupFunctionName}*`,
           ],
           effect: Effect.ALLOW,
         }),

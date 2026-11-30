@@ -4,7 +4,7 @@
  */
 
 import { MdaaConstructProps, MdaaNagSuppressions, MdaaParamAndOutput } from '@aws-mdaa/construct'; //NOSONAR
-import { MdaaResourceType } from '@aws-mdaa/naming';
+import { IMdaaResourceNaming, MdaaResourceType } from '@aws-mdaa/naming';
 import { Duration, Size } from 'aws-cdk-lib';
 import { IProfilingGroup } from 'aws-cdk-lib/aws-codeguruprofiler';
 import { ISecurityGroup, IVpc, SubnetSelection } from 'aws-cdk-lib/aws-ec2';
@@ -155,10 +155,25 @@ export interface MdaaLambdaFunctionOptions extends MdaaConstructProps {
  * Construct for creating a compliant Lambda Function
  */
 export class MdaaLambdaFunction extends Function {
+  /**
+   * Returns the deployed name of a function created with the given `naming` and `functionName`.
+   *
+   * Use this to build anything that has to match the function's name at synth time, such as a
+   * `/aws/lambda/<name>*` log-write grant. Deriving the name a second way drifts once the
+   * 64-character cap truncates it, or under a naming module that changes names per resource type.
+   * Don't use `fn.functionName` for a grant on the function's own role: it is a token that
+   * references the function, and the function depends on its role, so that would be a
+   * CloudFormation dependency cycle.
+   * @param naming The naming the function is created with.
+   * @param functionName The `functionName` prop the function is created with.
+   */
+  public static resolveFunctionName(naming: IMdaaResourceNaming, functionName: string): string {
+    return naming.withResourceType(MdaaResourceType.LAMBDA_FUNCTION).resourceName(functionName, 64);
+  }
+
   private static setProps(props: MdaaLambdaFunctionProps): FunctionProps {
-    const lambdaNaming = props.naming.withResourceType(MdaaResourceType.LAMBDA_FUNCTION);
     const overrideProps = {
-      functionName: lambdaNaming.resourceName(props.functionName, 64),
+      functionName: MdaaLambdaFunction.resolveFunctionName(props.naming, props.functionName),
       environment: {
         ...props.environment,
         USER_AGENT_STRING: `AWSSOLUTION/${pjson.solution_id}/v${pjson.version}`,

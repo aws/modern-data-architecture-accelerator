@@ -199,6 +199,9 @@ const AWS_LAMBDA_POWERTOOLS_ACCOUNT_ID = '017000801446';
 /** AWS Lambda PowerTools layer version */
 const POWER_TOOLS_LAYER_VERSION = '46';
 
+/** `functionName` of the REST API handler Lambda, shared with the log-write grant on its role. */
+const REST_API_HANDLER_FUNCTION_NAME = 'rest-api-handler';
+
 /**
  * REST API construct that creates the administrative and CRUD API for GAIA.
  *
@@ -583,7 +586,7 @@ export class RestApi extends MdaaL3Construct {
 
     // Create Lambda function with comprehensive configuration
     const apiHandler = new MdaaLambdaFunction(this, 'ApiHandler', {
-      functionName: 'rest-api-handler',
+      functionName: REST_API_HANDLER_FUNCTION_NAME,
       naming: this.props.naming,
       role: this.createApiHandlerRole(props),
       createParams: true,
@@ -653,7 +656,7 @@ export class RestApi extends MdaaL3Construct {
   private createApiHandlerRole(props: RestApiConstructProps) {
     const apiHandlerRole = new MdaaLambdaRole(this, 'ApiHandlerRole', {
       roleName: 'BackendRestApiHandlerRole',
-      logGroupNames: [this.props.naming.resourceName('rest-api-handler')],
+      logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, REST_API_HANDLER_FUNCTION_NAME)],
       naming: props.naming,
       createParams: true,
       createOutputs: false,

@@ -4,7 +4,7 @@
  */
 
 import { MdaaConstructProps, MdaaNagSuppressions } from '@aws-mdaa/construct'; //NOSONAR
-import { MdaaResourceType } from '@aws-mdaa/naming';
+import { IMdaaResourceNaming, MdaaResourceType } from '@aws-mdaa/naming';
 import { MdaaLambdaFunction, MdaaLambdaRole } from '@aws-mdaa/lambda-constructs';
 import { CustomResource, CustomResourceProps, Duration, Stack } from 'aws-cdk-lib';
 import { IManagedPolicy, IRole, Policy, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
@@ -50,11 +50,26 @@ export class MdaaCustomResource extends CustomResource {
   public handlerFunction: MdaaLambdaFunction;
   protected static handlerFunctionPlaceHolder: MdaaLambdaFunction;
 
+  /**
+   * Returns the deployed name of the handler Lambda that `MdaaCustomResource` creates for
+   * `resourceType`. Use it to grant a caller-supplied `handlerRole` access to that handler's
+   * log group, so the grant can't drift from the function's name.
+   * @param naming The naming the custom resource is created with.
+   * @param resourceType The custom resource's `resourceType` prop.
+   */
+  public static handlerFunctionName(naming: IMdaaResourceNaming, resourceType: string): string {
+    return MdaaLambdaFunction.resolveFunctionName(naming, MdaaCustomResource.handlerFunctionSuffix(resourceType));
+  }
+
+  private static handlerFunctionSuffix(resourceType: string): string {
+    return `${resourceType}-handler`;
+  }
+
   private static setProps(scope: Construct, props: MdaaCustomResourceProps) {
     const stack = Stack.of(scope);
 
     const customNaming = props.naming.withResourceType(MdaaResourceType.CUSTOM_RESOURCE);
-    const handlerFunctionName = customNaming.resourceName(`${props.resourceType}-handler`, 64);
+    const handlerFunctionName = MdaaCustomResource.handlerFunctionName(props.naming, props.resourceType);
 
     if (props.handlerRole && props.handlerRolePolicyStatements) {
       throw new Error('Cannot specify both handlerRole and handlerRolePolicyStatements');
@@ -111,7 +126,7 @@ export class MdaaCustomResource extends CustomResource {
           code: props.code,
           handler: props.handler,
           role: handlerRole,
-          functionName: `${props.resourceType}-handler`,
+          functionName: MdaaCustomResource.handlerFunctionSuffix(props.resourceType),
           layers: props.handlerLayers,
           timeout: props.handlerTimeout ? props.handlerTimeout : Duration.seconds(60),
           vpc: props.vpc,

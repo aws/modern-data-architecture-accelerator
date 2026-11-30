@@ -4,6 +4,7 @@
  */
 
 import { MdaaNagSuppressions } from '@aws-mdaa/construct';
+import { MdaaCustomResource } from '@aws-mdaa/custom-constructs';
 import { IMdaaResourceNaming, MdaaResourceType } from '@aws-mdaa/naming';
 import { Stack } from 'aws-cdk-lib';
 import { IRole, Policy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
@@ -38,10 +39,9 @@ export function grantHandlerLogs(
 
   const logGroupArns = resourceTypes.map(resourceType => {
     // Computed rather than read from the function: its name is a token, and a policy referencing
-    // it on the function's own role is a CloudFormation dependency cycle.
-    const handlerFunctionName = naming
-      .withResourceType(MdaaResourceType.CUSTOM_RESOURCE)
-      .resourceName(`${resourceType}-handler`, 64);
+    // it on the function's own role is a CloudFormation dependency cycle. Derived the same way the
+    // function's own name is, so the two can't drift apart.
+    const handlerFunctionName = MdaaCustomResource.handlerFunctionName(naming, resourceType);
     return `arn:${stack.partition}:logs:${stack.region}:${stack.account}:log-group:/aws/lambda/${handlerFunctionName}*`;
   });
 

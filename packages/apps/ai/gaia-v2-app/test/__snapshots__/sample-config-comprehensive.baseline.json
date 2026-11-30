@@ -2592,7 +2592,7 @@
                 "logs:CreateLogGroup"
               ],
               "Effect": "Allow",
-              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/lambda/test-org-test-env-test-domain-test-gaia-v2-app-bedrock-rag-handler*"
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/lambda/test-org-test-env-test-domain-test-gaia-v2-app-bedrock-r--f33d0a*"
             }
           ],
           "Version": "2012-10-17"

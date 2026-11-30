@@ -527,6 +527,9 @@ class DataLakeKmsKeyTrustValidator {
 }
 
 export class S3DatalakeBucketL3Construct extends MdaaL3Construct {
+  /** `functionName` of the folder CR Lambda, shared with the log-write grant on its role. */
+  private static readonly FOLDER_CR_FUNCTION_NAME = 'folder-cr';
+
   protected readonly props: DataLakeL3ConstructProps;
 
   private dataLakeFolderProvider?: Provider;
@@ -548,7 +551,9 @@ export class S3DatalakeBucketL3Construct extends MdaaL3Construct {
       description: 'CR Role',
       roleName: 'folder-cr',
       naming: this.props.naming,
-      logGroupNames: [this.props.naming.resourceName('folder-cr')],
+      logGroupNames: [
+        MdaaLambdaFunction.resolveFunctionName(this.props.naming, S3DatalakeBucketL3Construct.FOLDER_CR_FUNCTION_NAME),
+      ],
       createParams: false,
       createOutputs: false,
     });
@@ -1337,7 +1342,7 @@ export class S3DatalakeBucketL3Construct extends MdaaL3Construct {
     const sourceDir = `${__dirname}/../src/python/datalake_folder`;
     // This Lambda is used as a Custom Resource in order to create the Data Lake Folder
     const datalakeFolderLambda = new MdaaLambdaFunction(this.scope, 'folder-cr-function', {
-      functionName: 'folder-cr',
+      functionName: S3DatalakeBucketL3Construct.FOLDER_CR_FUNCTION_NAME,
       code: Code.fromAsset(sourceDir),
       handler: 'datalake_folder.lambda_handler',
       runtime: Runtime.PYTHON_3_14,

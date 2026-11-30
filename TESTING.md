@@ -225,11 +225,16 @@ Each sample config gets a `baselineDiffTestApp` call that:
 
 1. Synths the CDK app with the sample config
 2. Fails if synth left an error annotation on any construct, such as an unsuppressed CDK Nag finding
-3. Stores the CloudFormation template as a `.baseline.json` file
-4. On subsequent runs, diffs the current output against the baseline using `@aws-cdk/toolkit-lib`
-5. Fails if resources or outputs changed
+3. Fails if an IAM policy grants log writes on a `/aws/lambda/<name>` log group that no Lambda function in the same stack is named for
+4. Stores the CloudFormation template as a `.baseline.json` file
+5. On subsequent runs, diffs the current output against the baseline using `@aws-cdk/toolkit-lib`
+6. Fails if resources or outputs changed
 
-Step 2 applies the same rule as `cdk synth`, so a sample config that `mdaa synth` would reject fails its diff test. The check runs before any baseline is written, so neither a first run nor `npm run test:update-baselines` can accept one.
+Step 2 applies the same rule as `cdk synth`, so a sample config that `mdaa synth` would reject fails its diff test. Steps 2 and 3 run before any baseline is written, so neither a first run nor `npm run test:update-baselines` can accept a failure.
+
+Step 3 catches a grant whose function name is derived differently from the function's own, which leaves the function unable to write its logs once its name reaches the 64-character cap and gets truncated. Derive such a grant with `MdaaLambdaFunction.resolveFunctionName` (or `MdaaCustomResource.handlerFunctionName` for a custom resource handler). Sample configs only reach the cap when their module names are long, so construct tests check the same thing directly: synthesize under each of `LAMBDA_LOG_GRANT_TEST_NAMINGS` with `new MdaaTestApp({ moduleName: CAP_EXCEEDING_TEST_MODULE_NAME })`, then call `assertLambdaLogGrantsMatchFunctions` on the template. One of those namings is `MdaaResourceTypeAwareTestNaming`, which puts the resource type in names, so a grant and a function that disagree on the type are caught too.
+
+The check reads `AWS::IAM::Policy` and `AWS::IAM::ManagedPolicy` documents and the inline `Policies` of `AWS::IAM::Role`, and checks grants on `/aws/lambda/<name>*` (any log group starting with the name) and `/aws/lambda/<name>:*` (exactly that log group). Names built from unresolved tokens are skipped. It can only match a function in the same stack with a literal `FunctionName`, so to keep a grant on a function in another stack or module, pass regex patterns for its `<name>` in the `ignoreLambdaLogGrantPatterns` option of `baselineDiffTestApp`.
 
 Only resource and output differences are flagged by the diff itself. Metadata changes (CDK Nag suppression annotations, asset hashes, CDK version metadata) are ignored, eliminating false positives that plagued traditional snapshot testing.
 

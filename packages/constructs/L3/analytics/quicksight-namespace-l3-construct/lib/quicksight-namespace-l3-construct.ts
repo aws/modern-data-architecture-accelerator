@@ -175,16 +175,47 @@ export class QuickSightNamespaceL3Construct extends MdaaL3Construct {
     );
   }
 
+  /**
+   * The `functionName` of the user-sync Lambda created for a federation role. Shared by the
+   * function and the log-write grant on the role all user-sync Lambdas share.
+   */
+  private static namespaceUserFunctionName(roleName: string): string {
+    return `user-${roleName}`;
+  }
+
+  /**
+   * Function names of the user-sync Lambdas, one per federation role key, which share one role.
+   * Role keys are unique across federations: a repeated key already fails on duplicate construct IDs.
+   */
+  private namespaceUserFunctionNames(): string[] {
+    return this.props.federations
+      .flatMap(federation => Object.keys(federation.roles))
+      .map(roleName =>
+        MdaaLambdaFunction.resolveFunctionName(
+          this.props.naming,
+          QuickSightNamespaceL3Construct.namespaceUserFunctionName(roleName),
+        ),
+      );
+  }
+
   private createNamespaceUserLambdaRole(): MdaaLambdaRole {
+    const userFunctionNames = this.namespaceUserFunctionNames();
     const namespaceUserRole: MdaaLambdaRole = new MdaaLambdaRole(this, 'user-cr-role', {
       description: 'CR Role',
       roleName: 'user-cr',
       naming: this.props.naming,
-      logGroupNames: [this.props.naming.resourceName('user-READER'), this.props.naming.resourceName('user-AUTHOR')],
+      // With no federation roles there is no user-sync Lambda to grant on, and CDK fails synth on a
+      // policy statement with no resources, so leave the log-write grant out.
+      logGroupNames: userFunctionNames.length > 0 ? userFunctionNames : undefined,
       createParams: false,
       createOutputs: false,
     });
+    this.addNamespaceUserPolicy(namespaceUserRole);
+    return namespaceUserRole;
+  }
 
+  /** Attaches the QuickSight user and group permissions the user-sync Lambdas need. */
+  private addNamespaceUserPolicy(namespaceUserRole: MdaaLambdaRole): void {
     const managedPolicy: ManagedPolicy = new ManagedPolicy(this, 'ns-user-lambda', {
       managedPolicyName: this.props.naming.withResourceType(MdaaResourceType.IAM_POLICY).resourceName('ns-user-lambda'),
       roles: [namespaceUserRole],
@@ -236,8 +267,6 @@ export class QuickSightNamespaceL3Construct extends MdaaL3Construct {
       ],
       true,
     );
-
-    return namespaceUserRole;
   }
 
   private createNamespaceUserFunction(
@@ -249,7 +278,7 @@ export class QuickSightNamespaceL3Construct extends MdaaL3Construct {
   ): LambdaFunction {
     // This Lambda is used as a Custom Resource in order to create the QuickSight Namespace
     const quicksightNamespaceUserLambda: MdaaLambdaFunction = new MdaaLambdaFunction(this, `user-${roleName}`, {
-      functionName: `user-${roleName}`,
+      functionName: QuickSightNamespaceL3Construct.namespaceUserFunctionName(roleName),
       naming: this.props.naming,
       code: Code.fromAsset(`${__dirname}/../src/python/quicksight_namespace_user`),
       handler: 'quicksight_namespace_user.lambda_handler',
@@ -297,12 +326,13 @@ export class QuickSightNamespaceL3Construct extends MdaaL3Construct {
   }
 
   private createNamespaceProvider(): Provider {
+    const namespaceCrFunctionName = 'namespace-cr';
     //Create a role which will be used by the Namespace Custom Resource Function
     const namespaceCrRole: MdaaLambdaRole = new MdaaLambdaRole(this, 'namespace-cr-role', {
       description: 'CR Role',
       roleName: 'namespace-cr',
       naming: this.props.naming,
-      logGroupNames: [this.props.naming.resourceName('ns-cr-func')],
+      logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, namespaceCrFunctionName)],
       createParams: false,
       createOutputs: false,
     });
@@ -361,7 +391,7 @@ export class QuickSightNamespaceL3Construct extends MdaaL3Construct {
     const srcDir = `${__dirname}/../src/python/quicksight_namespace`;
     // This Lambda is used as a Custom Resource in order to create the QuickSight Namespace
     const quicksightNamespaceCrLambda: MdaaLambdaFunction = new MdaaLambdaFunction(this, 'ns-cr-func', {
-      functionName: 'namespace-cr',
+      functionName: namespaceCrFunctionName,
       naming: this.props.naming,
       code: Code.fromAsset(srcDir),
       handler: 'quicksight_namespace.lambda_handler',

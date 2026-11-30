@@ -601,12 +601,13 @@ export class QuickSightProjectL3Construct extends MdaaL3Construct {
   }
 
   private createQSFoldersProvider(): Provider {
+    const qsFoldersCrFunctionName = 'qsFolders-cr-func';
     //Create a role which will be used by the QSFolders Custom Resource Lambda Function
     const qsFoldersCrRole = new MdaaLambdaRole(this, 'qsFolders-cr-role', {
       description: 'CR Lambda Role',
       roleName: 'qsFolders-cr',
       naming: this.props.naming,
-      logGroupNames: [this.props.naming.resourceName('qsFolders-cr-func')],
+      logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, qsFoldersCrFunctionName)],
       createParams: false,
       createOutputs: false,
     });
@@ -654,7 +655,7 @@ export class QuickSightProjectL3Construct extends MdaaL3Construct {
     const srcDir = `${__dirname}/../src/python/quicksight_folders`;
     // This Lambda is used as a Custom Resource in order to create the QuickSight Folders
     const quicksightFoldersCrLambda = new MdaaLambdaFunction(this, 'qsFolders-cr-func', {
-      functionName: 'qsFolders-cr-func',
+      functionName: qsFoldersCrFunctionName,
       naming: this.props.naming,
       code: Code.fromAsset(srcDir),
       handler: 'quicksight_folders.lambda_handler',

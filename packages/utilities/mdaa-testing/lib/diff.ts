@@ -11,6 +11,7 @@ import * as path from 'path';
 import { expect, jest, test } from '@jest/globals';
 import { Toolkit, DiffMethod, NonInteractiveIoHost } from '@aws-cdk/toolkit-lib';
 import { Fact } from 'aws-cdk-lib/region-info';
+import { assertLambdaLogGrantsMatchFunctions } from './lambda-log-grants';
 import { TestRegionFact } from './test-app';
 
 const UPDATE_BASELINES = process.env.UPDATE_BASELINES === 'true';
@@ -213,6 +214,16 @@ export interface BaselineDiffOptions {
    * { 'domainConfigcr': ['refresh'] }
    */
   readonly ignoreResourceProperties?: Record<string, string[]>;
+
+  /**
+   * Regex patterns for `/aws/lambda/<name>` log-write grants to leave out of the check that every
+   * such grant matches a Lambda in its stack. Each pattern is tested against `<name>`. Use this for
+   * a grant on a Lambda defined in another stack or module, which the check can't see.
+   *
+   * @example
+   * ['^test-org-test-env-test-domain-shared-']
+   */
+  readonly ignoreLambdaLogGrantPatterns?: string[];
 }
 
 /**
@@ -231,7 +242,9 @@ export interface BaselineDiffOptions {
  *
  * The test also fails, without writing or updating any baseline, if synth leaves
  * an error annotation on any construct (e.g. an unsuppressed cdk-nag finding),
- * since `cdk synth` would reject the same app.
+ * since `cdk synth` would reject the same app, or if a `/aws/lambda/<name>*`
+ * log-write grant matches no Lambda function in its stack
+ * (see `assertLambdaLogGrantsMatchFunctions`).
  *
  * @param testNamePrefix - Human-readable test name (shown in failures)
  * @param appProvider - Memoized factory that returns the CDK app
@@ -258,6 +271,38 @@ export function baselineDiffTestApp(
 
 type StripFn = (template: Record<string, unknown>) => Record<string, unknown>;
 type BaselineFileFn = (stack: cxapi.CloudFormationStackArtifact) => string;
+
+/**
+ * Names each stack's baseline file after the sample config, adding the stack name when the app
+ * synthesizes more than one stack.
+ */
+function baselineFileResolver(snapshotsDir: string, configName: string, stackCount: number): BaselineFileFn {
+  return stack =>
+    path.join(
+      snapshotsDir,
+      stackCount === 1 ? `${configName}.baseline.json` : `${configName}.${stack.stackName}.baseline.json`,
+    );
+}
+
+/**
+ * Throws if a `/aws/lambda/<name>` log-write grant in any stack matches no Lambda in that stack.
+ * Such a grant leaves the function unable to write its logs; see `assertLambdaLogGrantsMatchFunctions`.
+ */
+function assertLambdaLogGrantsInStacks(
+  testNamePrefix: string,
+  stacks: cxapi.CloudFormationStackArtifact[],
+  ignoreGrantPatterns?: string[],
+): void {
+  for (const stack of stacks) {
+    assertLambdaLogGrantsMatchFunctions(
+      stack.template as Record<string, unknown>,
+      `${testNamePrefix}: ${stack.stackName}`,
+      {
+        ignoreGrantPatterns,
+      },
+    );
+  }
+}
 
 /**
  * Throws if synth left an error annotation on any construct (e.g. an unsuppressed
@@ -400,12 +445,10 @@ export async function runBaselineDiff(
     );
     expect(stacks.length).toBeGreaterThan(0);
 
-    const singleStack = stacks.length === 1;
-    const baselineFileFor: BaselineFileFn = stack =>
-      path.join(
-        snapshotsDir,
-        singleStack ? `${configName}.baseline.json` : `${configName}.${stack.stackName}.baseline.json`,
-      );
+    // Also checked before any baseline is written, so a grant that misses its function can't be accepted.
+    assertLambdaLogGrantsInStacks(testNamePrefix, stacks, options?.ignoreLambdaLogGrantPatterns);
+
+    const baselineFileFor = baselineFileResolver(snapshotsDir, configName, stacks.length);
 
     // Write baselines for stacks that have no baseline yet (first run)
     const firstRun = writeMissingBaselines(stacks, baselineFileFor, stripIgnored);

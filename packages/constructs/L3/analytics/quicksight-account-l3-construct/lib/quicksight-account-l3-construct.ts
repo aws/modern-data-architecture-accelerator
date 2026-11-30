@@ -442,12 +442,13 @@ export class QuickSightAccountL3Construct extends MdaaL3Construct {
 
   //Creates Custom Lambda Provider to create QS Account
   private createAccountProvider(): Provider {
+    const accountCrFunctionName = 'qsAccount-cr-func';
     //Create a role which will be used by the QS Account Custom Resource Lambda Function
     const accountCrRole = new MdaaLambdaRole(this, 'qsAccount-cr-role', {
       description: 'CR Lambda Role',
       roleName: 'qsAccount-cr',
       naming: this.props.naming,
-      logGroupNames: [this.props.naming.resourceName('qsAccount-cr-func')],
+      logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, accountCrFunctionName)],
       createParams: false,
       createOutputs: false,
     });
@@ -520,7 +521,7 @@ export class QuickSightAccountL3Construct extends MdaaL3Construct {
     const srcDir = `${__dirname}/../src/python/quicksight_account`;
     // This Lambda is used as a Custom Resource in order to create the QuickSight Account
     const accountCrLambda = new MdaaLambdaFunction(this, 'qsAccount-cr-func', {
-      functionName: 'qsAccount-cr-func',
+      functionName: accountCrFunctionName,
       naming: this.props.naming,
       code: Code.fromAsset(srcDir),
       handler: 'quicksight_account.lambda_handler',

@@ -158,6 +158,7 @@ export class InvokeModelDataSource extends MdaaL3Construct {
     apiHandlerRole.addManagedPolicy(vpcAccessPolicy);
 
     // Add CloudWatch logging permissions
+    const logGroupFunctionName = MdaaLambdaFunction.resolveFunctionName(this.props.naming, functionName);
     const cloudWatchAccessPolicy = new ManagedPolicy(this, 'BedrockInvokeModelLambdaCloudWatchAccessPolicy', {
       statements: [
         new PolicyStatement({
@@ -165,7 +166,7 @@ export class InvokeModelDataSource extends MdaaL3Construct {
           resources: [
             `arn:${Stack.of(this).partition}:logs:${Stack.of(this).region}:${
               Stack.of(this).account
-            }:log-group:/aws/lambda/${this.props.naming.resourceName(functionName)}*`,
+            }:log-group:/aws/lambda/${logGroupFunctionName}*`,
           ],
           effect: Effect.ALLOW,
         }),

@@ -280,6 +280,7 @@ export class M2MApiL3Construct extends MdaaL3Construct {
   }
 
   private setupCognitoM2M(apiScope: ResourceServerScope): UserPool {
+    const authLogFunctionName = 'log-auth-event';
     const userPool = new UserPool(this, 'user-pool', {
       enableSmsRole: false,
       userPoolName: this.props.naming.withResourceType(MdaaResourceType.COGNITO_USER_POOL).resourceName(),
@@ -361,7 +362,7 @@ export class M2MApiL3Construct extends MdaaL3Construct {
       description: 'Lambda Role for Cognito Auth Logger function',
       roleName: 'cognito-auth',
       naming: this.props.naming,
-      logGroupNames: [this.props.naming.resourceName('log-auth-event')],
+      logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, authLogFunctionName)],
       createParams: false,
       createOutputs: false,
     });
@@ -369,7 +370,7 @@ export class M2MApiL3Construct extends MdaaL3Construct {
     const postAuthLogFn = new MdaaLambdaFunction(this, 'postAuthLogFn', {
       runtime: Runtime.NODEJS_24_X,
       handler: 'index.handler',
-      functionName: 'log-auth-event',
+      functionName: authLogFunctionName,
       role: cognitoAuthLogFunctionRole,
       naming: this.props.naming,
       code: Code.fromInline(`
@@ -448,6 +449,7 @@ export class M2MApiL3Construct extends MdaaL3Construct {
   }
 
   private createAPI(m2mUserPool: IUserPool, apiScope: ResourceServerScope, kmsKey: IKey): void {
+    const urlGenFunctionName = 'signed-s3-url-gen';
     const stageName = this.props.m2mApiProps.stageName || 'prod';
 
     const integrationLambdaRole = this.props.m2mApiProps.integrationLambdaRoleArn
@@ -456,7 +458,7 @@ export class M2MApiL3Construct extends MdaaL3Construct {
           description: 'Lambda Role for presigned S3 URL generation Logger function',
           roleName: 'url-gen-lambda-role',
           naming: this.props.naming,
-          logGroupNames: [this.props.naming.resourceName('signed-s3-url-gen')],
+          logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, urlGenFunctionName)],
           createParams: false,
           createOutputs: false,
         });
@@ -465,7 +467,7 @@ export class M2MApiL3Construct extends MdaaL3Construct {
     const s3UrlGenLambda = new MdaaLambdaFunction(this, 's3-url-gen-lambda', {
       runtime: Runtime.PYTHON_3_14,
       handler: 's3_url.handler',
-      functionName: 'signed-s3-url-gen',
+      functionName: urlGenFunctionName,
       role: integrationLambdaRole,
       naming: this.props.naming,
       code: Code.fromAsset(`${__dirname}/../src/lambda/s3_url`),
