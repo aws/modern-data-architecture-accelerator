@@ -1,7 +1,8 @@
 # Comprehensive sample config for the SageMaker Project module.
 # Exercises ALL compatible non-excluded properties at full depth.
-# Covers both deploymentMode enum variants, environment templates,
-# project profiles with all options, and projects with full membership.
+# Covers both deploymentMode enum variants, an on-demand DataLake environment,
+# environment templates, project profiles with all options, and projects with
+# full membership.
 #
 # Mutually exclusive: domainConfigSSMParam vs domainConfig.
 # domainConfig is a runtime-resolved CDK construct (not user-configurable YAML).
@@ -78,6 +79,15 @@ projectProfiles:
   test-profile-minimal:
     environments:
       minimal-env:
+        deploymentMode: ON_DEMAND
+
+  # Profile whose projects get the reserved DataLake (Lakehouse) environment only
+  # when a member adds it from SageMaker Unified Studio
+  test-profile-datalake-on-demand:
+    environments:
+      # Reserved environment MDAA always adds to a profile (deploymentOrder fixed at 2)
+      DataLake:
+        # (Optional) Deploy DataLake on demand rather than at project creation (default: ON_CREATE)
         deploymentMode: ON_DEMAND
 
 # (Optional) SageMaker projects to create in the domain. Each project

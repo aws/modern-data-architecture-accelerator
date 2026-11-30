@@ -26,6 +26,10 @@
 
 - A role in another account referenced by a literal `arn:` in `projectExecutionRoles`, `dataEngineerRoles` or `dataAdminRoles` now deploys and is granted by ARN, including `DATA_LOCATION_ACCESS` for execution roles. `Upgrade impact:` a same-named local role previously granted in its place loses those grants. See [Cross-Account Role References](CONFIGURATION.md#cross-account-role-references).
 
+#### SageMaker Project Module
+
+- Added support for an on-demand DataLake environment: `deploymentMode` on a project profile's `DataLake` environment, previously ignored, now applies, and still defaults to `ON_CREATE`. `Tooling` stays `ON_CREATE` and the reserved deployment orders stay fixed, now with a synth warning when a config sets them otherwise. `Upgrade impact:` a profile that already sets `DataLake.deploymentMode: ON_DEMAND` changes on redeploy, and new projects on it no longer get the DataLake environment automatically. See [Project Profiles](packages/apps/governance/sagemaker-project-app/README.md#project-profiles).
+
 ### Bug Fixes
 
 - Fixed the Bedrock AgentCore Runtime module's `enforceVpcOnly` resource policy letting any caller inside the VPC run commands, open an interactive shell, or delegate a user ID in the runtime's sessions; it now grants invocation only. `Upgrade impact:` a caller that used those through the VPC without its own identity-policy grant is denied after redeploy; grant the actions to that role directly. See [VPC-Only Enforcement Variant](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#vpc-only-enforcement-variant).

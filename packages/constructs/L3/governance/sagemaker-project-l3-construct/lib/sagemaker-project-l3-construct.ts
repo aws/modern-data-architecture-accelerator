@@ -807,8 +807,10 @@ export interface ProjectProfileProps {
   readonly region?: string;
   /**
    * Name of an environment template from projectProfileEnvironmentsTemplates.
-   * Template environments are merged with this profile's environments, with
-   * profile-level values taking precedence.
+   * Template environments are merged with this profile's environments by
+   * environment name. An environment the profile also lists, including the
+   * reserved Tooling and DataLake, replaces the template's entry for it
+   * entirely; its fields are not merged with the template's.
    *
    * Use cases: Reusable environment definitions; Template-based profile configuration
    *
@@ -852,23 +854,31 @@ export interface ProfileEnvironmentConfig {
   /**
    * When the environment is deployed relative to project creation.
    * ON_CREATE deploys immediately; ON_DEMAND requires manual trigger.
+   * The reserved DataLake environment defaults to ON_CREATE. The reserved
+   * Tooling environment is always ON_CREATE, because the other environments
+   * depend on it; ON_DEMAND on Tooling is ignored with a synth warning.
    *
-   * Use cases: Automatic vs. manual environment provisioning
+   * Use cases: Automatic vs. manual environment provisioning; On-demand DataLake (Lakehouse) environment
    *
    * AWS: DataZone environment deployment mode
    *
-   * Validation: Optional; 'ON_CREATE' | 'ON_DEMAND'
+   * Validation: Optional; 'ON_CREATE' | 'ON_DEMAND'; Tooling is always ON_CREATE
    */
   readonly deploymentMode?: 'ON_CREATE' | 'ON_DEMAND';
   /**
    * Numeric order for environment deployment. Lower numbers deploy first.
-   * Tooling is always order 1, DataLake is always order 2.
+   * Tooling is always order 1, DataLake is always order 2; any other value
+   * on either is ignored with a synth warning. Give a custom environment
+   * that depends on Tooling or DataLake a higher order.
    *
    * Use cases: Ordered environment provisioning; Dependency sequencing
    *
    * AWS: DataZone environment deployment order
    *
-   * Validation: Optional; positive integer
+   * Validation: Optional; integer from 0 to 16 (DataZone limit); fixed for Tooling (1) and DataLake (2)
+   * @TJS-type integer
+   * @minimum 0
+   * @maximum 16
    */
   readonly deploymentOrder?: number;
   /**
@@ -894,6 +904,10 @@ export interface NamedProjectProfiles {
 export class SagemakerProjectL3Construct extends MdaaL3Construct {
   // DataZone's AWS::DataZone::DataSource AssetFormsInput accepts at most 10 entries.
   private static readonly MAX_METADATA_FORMS_PER_DATASOURCE = 10;
+  // The reserved environments' fixed settings: every other environment depends on Tooling.
+  private static readonly TOOLING_DEPLOYMENT_MODE = 'ON_CREATE';
+  private static readonly TOOLING_DEPLOYMENT_ORDER = 1;
+  private static readonly DATALAKE_DEPLOYMENT_ORDER = 2;
 
   protected readonly props: SagemakerProjectL3ConstructProps;
 
@@ -976,6 +990,10 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
   }
 
   private createProjectProfiles(domainConfig: DomainConfig): { [key: string]: string } {
+    // Warn per template, not per profile using it, so each ignored setting is reported once.
+    Object.entries(this.props.projectProfileEnvironmentsTemplates || {}).forEach(([templateName, templateEnvs]) =>
+      this.warnIgnoredReservedEnvSettings(`projectProfileEnvironmentsTemplates.${templateName}`, templateEnvs),
+    );
     return Object.fromEntries(
       Object.entries(this.props.projectProfiles || {}).map(([profileName, profileProps]) => {
         const profile = this.createProjectProfile(
@@ -1668,6 +1686,7 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
     // Merge template and profile environments, then separate reserved (Tooling/DataLake) from custom
     const allEnvs = { ...templateEnvs, ...profileProps.environments };
     const { Tooling: userTooling, DataLake: userDataLake, ...otherEnvs } = allEnvs;
+    this.warnIgnoredReservedEnvSettings(`projectProfiles.${profileName}.environments`, profileProps.environments);
 
     // Build environment configurations for custom (non-reserved) environments
     const envConfigs: CfnProjectProfile.EnvironmentConfigurationProperty[] = Object.entries(otherEnvs).map(
@@ -1718,8 +1737,8 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
       },
       environmentBlueprintId: domainConfig.getBlueprintId('Tooling'),
       name: 'Tooling',
-      deploymentMode: 'ON_CREATE',
-      deploymentOrder: 1,
+      deploymentMode: SagemakerProjectL3Construct.TOOLING_DEPLOYMENT_MODE,
+      deploymentOrder: SagemakerProjectL3Construct.TOOLING_DEPLOYMENT_ORDER,
       configurationParameters: {
         parameterOverrides: toolingOverrides,
       },
@@ -1739,8 +1758,8 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
       },
       environmentBlueprintId: domainConfig.getBlueprintId('DataLake'),
       name: 'DataLake',
-      deploymentMode: 'ON_CREATE',
-      deploymentOrder: 2,
+      deploymentMode: userDataLake?.deploymentMode ?? 'ON_CREATE',
+      deploymentOrder: SagemakerProjectL3Construct.DATALAKE_DEPLOYMENT_ORDER,
       configurationParameters: {
         parameterOverrides: datalakeOverrides,
       },
@@ -1760,5 +1779,45 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
       environmentConfigurations: [toolingEnvConfig, datalakeEnvConfig, ...envConfigs],
       status: 'ENABLED',
     });
+  }
+
+  /**
+   * Warns about each setting on the reserved Tooling and DataLake environments that
+   * createProjectProfile replaces with a fixed value. A warning rather than an error, so
+   * configs that already carry these no-op values keep deploying.
+   *
+   * @param configPath Config path of the environments map, used to name the ignored setting
+   * @param envs A profile's own environments, or an environments template
+   */
+  private warnIgnoredReservedEnvSettings(configPath: string, envs: NamedProfileEnvironmentConfigs | undefined): void {
+    const reservedSettings = [
+      {
+        envName: 'Tooling',
+        field: 'deploymentMode',
+        value: envs?.Tooling?.deploymentMode,
+        fixed: SagemakerProjectL3Construct.TOOLING_DEPLOYMENT_MODE,
+      },
+      {
+        envName: 'Tooling',
+        field: 'deploymentOrder',
+        value: envs?.Tooling?.deploymentOrder,
+        fixed: SagemakerProjectL3Construct.TOOLING_DEPLOYMENT_ORDER,
+      },
+      {
+        envName: 'DataLake',
+        field: 'deploymentOrder',
+        value: envs?.DataLake?.deploymentOrder,
+        fixed: SagemakerProjectL3Construct.DATALAKE_DEPLOYMENT_ORDER,
+      },
+    ];
+    reservedSettings
+      .filter(({ value, fixed }) => value !== undefined && value !== fixed)
+      .forEach(({ envName, field, value, fixed }) => {
+        const settingPath = `${configPath}.${envName}.${field}`;
+        Annotations.of(this).addWarningV2(
+          `@aws-mdaa/sagemaker-project-l3-construct:reservedEnvSettingIgnored:${settingPath}`,
+          `${settingPath} '${value}' is ignored. The ${envName} environment always uses ${field} '${fixed}'.`,
+        );
+      });
   }
 }

@@ -8,7 +8,7 @@ import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Annotations, Match, Template } from 'aws-cdk-lib/assertions';
 import { DomainConfig } from '@aws-mdaa/datazone-constructs';
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
-import { SagemakerProjectL3Construct } from '../lib';
+import { SagemakerProjectL3Construct, SagemakerProjectL3ConstructProps } from '../lib';
 
 describe('SagemakerProjectL3Construct', () => {
   let testApp: MdaaTestApp;
@@ -263,6 +263,156 @@ describe('SagemakerProjectL3Construct', () => {
     expect(paramOverrides).toContainEqual(
       expect.objectContaining({ Name: 'enableNetworkIsolation', Value: 'true', IsEditable: false }),
     );
+  });
+
+  describe('reserved environment deployment settings', () => {
+    interface EnvConfig {
+      Name: string;
+      DeploymentMode: string;
+      DeploymentOrder: number;
+      ConfigurationParameters: { ParameterOverrides: unknown[] };
+    }
+
+    const synthEnvConfigs = (
+      props: Pick<SagemakerProjectL3ConstructProps, 'projectProfiles' | 'projectProfileEnvironmentsTemplates'>,
+    ): { [name: string]: EnvConfig } => {
+      new SagemakerProjectL3Construct(testApp.testStack, 'test-reserved-envs', {
+        naming: testApp.naming,
+        roleHelper,
+        domainConfig,
+        ...props,
+      });
+      const profiles = Template.fromStack(testApp.testStack).findResources('AWS::DataZone::ProjectProfile');
+      const envConfigs: EnvConfig[] = Object.values(profiles)[0].Properties.EnvironmentConfigurations;
+      return Object.fromEntries(envConfigs.map(envConfig => [envConfig.Name, envConfig]));
+    };
+
+    // Messages of the ignored-reserved-setting warnings, without addWarningV2's trailing "[ack: <id>]"
+    const ignoredSettingWarnings = (): string[] =>
+      Annotations.fromStack(testApp.testStack)
+        .findWarning('*', Match.stringLikeRegexp('is ignored'))
+        .map(warning => String(warning.entry.data).replace(/ \[ack: [^\]]*\]$/, ''));
+
+    it('honors DataLake deploymentMode ON_DEMAND, keeping order 2 and the parameter overrides', () => {
+      const envs = synthEnvConfigs({
+        projectProfiles: {
+          'on-demand-profile': {
+            environments: {
+              DataLake: {
+                deploymentMode: 'ON_DEMAND',
+                parameters: { overrides: { glueDbName: { value: 'my_db', isEditable: true } } },
+              },
+            },
+          },
+        },
+      });
+
+      expect(envs.DataLake).toMatchObject({ DeploymentMode: 'ON_DEMAND', DeploymentOrder: 2 });
+      expect(envs.DataLake.ConfigurationParameters.ParameterOverrides).toEqual([
+        { Name: 'glueDbName', Value: 'my_db', IsEditable: true },
+      ]);
+      expect(envs.Tooling).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 1 });
+    });
+
+    it('defaults DataLake to ON_CREATE when the profile has no DataLake entry', () => {
+      const envs = synthEnvConfigs({
+        projectProfiles: { 'default-profile': { environments: { DefaultDataLake: {} } } },
+      });
+
+      expect(envs.DataLake).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 2 });
+    });
+
+    it('defaults DataLake to ON_CREATE when its entry has no deploymentMode', () => {
+      const envs = synthEnvConfigs({
+        projectProfiles: {
+          'no-mode-profile': {
+            environments: { DataLake: { parameters: { overrides: { glueDbName: { value: 'my_db' } } } } },
+          },
+        },
+      });
+
+      expect(envs.DataLake).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 2 });
+    });
+
+    it('honors DataLake deploymentMode set in a referenced environments template', () => {
+      const envs = synthEnvConfigs({
+        projectProfileEnvironmentsTemplates: { 'on-demand-template': { DataLake: { deploymentMode: 'ON_DEMAND' } } },
+        projectProfiles: { 'template-profile': { environmentsTemplate: 'on-demand-template' } },
+      });
+
+      expect(envs.DataLake).toMatchObject({ DeploymentMode: 'ON_DEMAND', DeploymentOrder: 2 });
+    });
+
+    it("replaces the template's DataLake entry with the profile's own DataLake entry", () => {
+      const envs = synthEnvConfigs({
+        projectProfileEnvironmentsTemplates: { 'on-demand-template': { DataLake: { deploymentMode: 'ON_DEMAND' } } },
+        projectProfiles: {
+          'override-profile': {
+            environmentsTemplate: 'on-demand-template',
+            environments: { DataLake: { parameters: { overrides: { glueDbName: { value: 'my_db' } } } } },
+          },
+        },
+      });
+
+      expect(envs.DataLake).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 2 });
+    });
+
+    it('keeps the fixed Tooling and DataLake values and warns about each ignored setting', () => {
+      const envs = synthEnvConfigs({
+        projectProfiles: {
+          'ignored-profile': {
+            environments: {
+              Tooling: { deploymentMode: 'ON_DEMAND', deploymentOrder: 5 },
+              DataLake: { deploymentOrder: 7 },
+            },
+          },
+        },
+      });
+
+      expect(envs.Tooling).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 1 });
+      expect(envs.DataLake).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 2 });
+      expect(ignoredSettingWarnings()).toEqual([
+        "projectProfiles.ignored-profile.environments.Tooling.deploymentMode 'ON_DEMAND' is ignored. " +
+          "The Tooling environment always uses deploymentMode 'ON_CREATE'.",
+        "projectProfiles.ignored-profile.environments.Tooling.deploymentOrder '5' is ignored. " +
+          "The Tooling environment always uses deploymentOrder '1'.",
+        "projectProfiles.ignored-profile.environments.DataLake.deploymentOrder '7' is ignored. " +
+          "The DataLake environment always uses deploymentOrder '2'.",
+      ]);
+    });
+
+    it('warns once, naming the template, about an ignored setting in an environments template', () => {
+      const envs = synthEnvConfigs({
+        projectProfileEnvironmentsTemplates: { 'tooling-template': { Tooling: { deploymentMode: 'ON_DEMAND' } } },
+        projectProfiles: {
+          'first-profile': { environmentsTemplate: 'tooling-template' },
+          'second-profile': { environmentsTemplate: 'tooling-template' },
+        },
+      });
+
+      expect(envs.Tooling).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 1 });
+      expect(ignoredSettingWarnings()).toEqual([
+        "projectProfileEnvironmentsTemplates.tooling-template.Tooling.deploymentMode 'ON_DEMAND' is ignored. " +
+          "The Tooling environment always uses deploymentMode 'ON_CREATE'.",
+      ]);
+    });
+
+    it('does not warn when the reserved environments set their fixed values', () => {
+      const envs = synthEnvConfigs({
+        projectProfiles: {
+          'fixed-profile': {
+            environments: {
+              Tooling: { deploymentMode: 'ON_CREATE', deploymentOrder: 1 },
+              DataLake: { deploymentMode: 'ON_DEMAND', deploymentOrder: 2 },
+            },
+          },
+        },
+      });
+
+      expect(envs.Tooling).toMatchObject({ DeploymentMode: 'ON_CREATE', DeploymentOrder: 1 });
+      expect(envs.DataLake).toMatchObject({ DeploymentMode: 'ON_DEMAND', DeploymentOrder: 2 });
+      expect(ignoredSettingWarnings()).toEqual([]);
+    });
   });
 
   it('should resolve profile from SSM when not using config prefix', () => {

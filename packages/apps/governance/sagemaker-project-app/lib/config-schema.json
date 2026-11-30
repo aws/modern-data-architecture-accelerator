@@ -2836,7 +2836,7 @@
             "additionalProperties": false,
             "properties": {
                 "deploymentMode": {
-                    "description": "When the environment is deployed relative to project creation.\nON_CREATE deploys immediately; ON_DEMAND requires manual trigger.\n\nUse cases: Automatic vs. manual environment provisioning\n\nAWS: DataZone environment deployment mode\n\nValidation: Optional; 'ON_CREATE' | 'ON_DEMAND'",
+                    "description": "When the environment is deployed relative to project creation.\nON_CREATE deploys immediately; ON_DEMAND requires manual trigger.\nThe reserved DataLake environment defaults to ON_CREATE. The reserved\nTooling environment is always ON_CREATE, because the other environments\ndepend on it; ON_DEMAND on Tooling is ignored with a synth warning.\n\nUse cases: Automatic vs. manual environment provisioning; On-demand DataLake (Lakehouse) environment\n\nAWS: DataZone environment deployment mode\n\nValidation: Optional; 'ON_CREATE' | 'ON_DEMAND'; Tooling is always ON_CREATE",
                     "enum": [
                         "ON_CREATE",
                         "ON_DEMAND"
@@ -2844,8 +2844,10 @@
                     "type": "string"
                 },
                 "deploymentOrder": {
-                    "description": "Numeric order for environment deployment. Lower numbers deploy first.\nTooling is always order 1, DataLake is always order 2.\n\nUse cases: Ordered environment provisioning; Dependency sequencing\n\nAWS: DataZone environment deployment order\n\nValidation: Optional; positive integer",
-                    "type": "number"
+                    "description": "Numeric order for environment deployment. Lower numbers deploy first.\nTooling is always order 1, DataLake is always order 2; any other value\non either is ignored with a synth warning. Give a custom environment\nthat depends on Tooling or DataLake a higher order.\n\nUse cases: Ordered environment provisioning; Dependency sequencing\n\nAWS: DataZone environment deployment order\n\nValidation: Optional; integer from 0 to 16 (DataZone limit); fixed for Tooling (1) and DataLake (2)",
+                    "maximum": 16,
+                    "minimum": 0,
+                    "type": "integer"
                 },
                 "parameters": {
                     "additionalProperties": false,
@@ -2898,7 +2900,7 @@
                     "description": "Named environment configurations for this profile. Each key is a blueprint\nname that must exist in the domain's enabled blueprints. Merged with\nenvironments from the referenced environmentsTemplate.\n\nUse cases: Profile-specific environment definitions; Blueprint parameter overrides\n\nAWS: DataZone project profile environment configurations\n\nValidation: Optional; valid NamedProfileEnvironmentConfigs"
                 },
                 "environmentsTemplate": {
-                    "description": "Name of an environment template from projectProfileEnvironmentsTemplates.\nTemplate environments are merged with this profile's environments, with\nprofile-level values taking precedence.\n\nUse cases: Reusable environment definitions; Template-based profile configuration\n\nAWS: DataZone project profile environment template reference\n\nValidation: Optional; must match a key in projectProfileEnvironmentsTemplates",
+                    "description": "Name of an environment template from projectProfileEnvironmentsTemplates.\nTemplate environments are merged with this profile's environments by\nenvironment name. An environment the profile also lists, including the\nreserved Tooling and DataLake, replaces the template's entry for it\nentirely; its fields are not merged with the template's.\n\nUse cases: Reusable environment definitions; Template-based profile configuration\n\nAWS: DataZone project profile environment template reference\n\nValidation: Optional; must match a key in projectProfileEnvironmentsTemplates",
                     "type": "string"
                 },
                 "region": {

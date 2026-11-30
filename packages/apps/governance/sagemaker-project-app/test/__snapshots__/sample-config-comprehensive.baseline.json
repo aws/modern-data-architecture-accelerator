@@ -309,6 +309,74 @@
         "Status": "ENABLED"
       }
     },
+    "sagemakerprojecttestprofiledatalakeondemandBBA869D6": {
+      "Type": "AWS::DataZone::ProjectProfile",
+      "Properties": {
+        "DomainIdentifier": {
+          "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1"
+        },
+        "EnvironmentConfigurations": [
+          {
+            "AwsAccount": {
+              "AwsAccountId": "test-account"
+            },
+            "AwsRegion": {
+              "RegionName": "test-region"
+            },
+            "ConfigurationParameters": {
+              "ParameterOverrides": [
+                {
+                  "IsEditable": false,
+                  "Name": "logGroupRetention",
+                  "Value": ""
+                },
+                {
+                  "IsEditable": false,
+                  "Name": "sagemakerDomainNetworkType",
+                  "Value": "VpcOnly"
+                },
+                {
+                  "IsEditable": false,
+                  "Name": "enableNetworkIsolation",
+                  "Value": "true"
+                }
+              ]
+            },
+            "DeploymentMode": "ON_CREATE",
+            "DeploymentOrder": 1,
+            "EnvironmentBlueprintId": {
+              "Fn::GetAtt": [
+                "sagemakerprojectdomainconfigparserdomainConfigcrE93F92A5",
+                "blueprint_id/Tooling"
+              ]
+            },
+            "Name": "Tooling"
+          },
+          {
+            "AwsAccount": {
+              "AwsAccountId": "test-account"
+            },
+            "AwsRegion": {
+              "RegionName": "test-region"
+            },
+            "ConfigurationParameters": {
+              "ParameterOverrides": []
+            },
+            "DeploymentMode": "ON_DEMAND",
+            "DeploymentOrder": 2,
+            "EnvironmentBlueprintId": {
+              "Fn::GetAtt": [
+                "sagemakerprojectdomainconfigparserdomainConfigcrE93F92A5",
+                "blueprint_id/DataLake"
+              ]
+            },
+            "Name": "DataLake"
+          }
+        ],
+        "Name": "test-profile-datalake-on-demand",
+        "Status": "ENABLED"
+      }
+    },
     "sagemakerprojectprojectprofilesconfigssmprojectprofiletestprofilefullid425A4FA3": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
@@ -346,6 +414,27 @@
         "Value": {
           "Fn::GetAtt": [
             "sagemakerprojecttestprofileminimalBC0BE0BB",
+            "Id"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojectprofilesconfigssmprojectprofiletestprofiledatalakeondemandidE995A62A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-module/domain/test-sus-domain/config/project_profile/test-profile-datalake-on-demand/id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Tier": "Advanced",
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojecttestprofiledatalakeondemandBBA869D6",
             "Id"
           ]
         }
@@ -2398,6 +2487,17 @@
                 "arn:test-partition:ssm:test-region:test-account:parameter",
                 {
                   "Ref": "sagemakerprojectprojectprofilesconfigssmprojectprofiletestprofileminimalid9B9639E8"
+                }
+              ]
+            ]
+          },
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:test-partition:ssm:test-region:test-account:parameter",
+                {
+                  "Ref": "sagemakerprojectprojectprofilesconfigssmprojectprofiletestprofiledatalakeondemandidE995A62A"
                 }
               ]
             ]

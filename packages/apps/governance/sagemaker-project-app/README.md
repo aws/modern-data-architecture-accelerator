@@ -22,7 +22,7 @@ This module deploys and integrates the following resources:
 
 **Glossaries** - Project-owned DataZone business glossaries and terms, defined declaratively. A metadata form field's `glossaryId` can reference a declared glossary or term, resolved to the glossary's deploy-time ID. A term's `relatesTo` is wired by a separate custom resource (and its own Lambda handler) once every glossary/term in the project exists. See [Glossaries](#glossaries) below for the config surface and the domain-redeploy prerequisite.
 
-**Environment ID Resolution** - For each `environmentConfigs` entry, a Lambda-backed custom resource (`Custom::EnvironmentIdResolver`) resolves the environment's live ID and publishes it to an SSM parameter at `<ssmPath>/project/<key>-env-<configKey>/environment-id` on every deploy, for use with the optional `environmentId` property. Setting `environmentId` is required to rename a project (or make any other change) once its environments are already `ACTIVE` - DataZone rejects such updates addressed by configuration name. See [RENAMING_PROJECTS.md](../../../constructs/L2/datazone-constructs/RENAMING_PROJECTS.md) for details.
+**Environment ID Resolution** - For each `environmentConfigs` entry, a Lambda-backed custom resource (`Custom::EnvironmentIdResolver`) resolves the environment's live ID and publishes it to an SSM parameter at `<ssmPath>/project/<key>-env-<configKey>/environment-id` when the entry is first deployed, for use with the optional `environmentId` property. Setting `environmentId` is required to rename a project (or make any other change) once its environments are already `ACTIVE` - DataZone rejects such updates addressed by configuration name. See [RENAMING_PROJECTS.md](../../../constructs/L2/datazone-constructs/RENAMING_PROJECTS.md) for details.
 
 **Project User Role** - For each project, the IAM role that DataZone creates for the project's Tooling environment (`datazone_usr_role_<projectId>_<environmentId>`) is published to SSM at `<ssmPath>/project/<key>/user-role-arn` and `<ssmPath>/project/<key>/user-role-name`, with matching stack outputs. `<key>` is the project's key under `projects`, with any character outside `[a-zA-Z0-9_.-]` replaced by `-`. Other modules can reference the role by the parameter instead of hard-coding a name that changes whenever the project is recreated:
 
@@ -95,6 +95,14 @@ sagemaker-project: # Module Name can be customized
     - ./sagemaker-project.yaml # Filename/path can be customized
 ```
 
+### Project Profiles
+
+Every project profile includes two reserved environments, `Tooling` (deployment order 1) and `DataLake` (order 2), ahead of the environments listed under `environments`. An entry named `Tooling` or `DataLake`, in the profile or in its `environmentsTemplate`, configures the reserved environment instead of adding another one. Its `parameters.overrides` are merged with the module's compliance overrides. A profile's own entry replaces the template's entry for that environment entirely: a template that sets `DataLake.deploymentMode: ON_DEMAND` has no effect on a profile that also lists `DataLake`, unless the profile's entry sets it too.
+
+`DataLake` honors `deploymentMode` and defaults to `ON_CREATE`. With `ON_DEMAND`, projects created on the profile don't get the DataLake (Lakehouse database) environment until a project member adds it in SageMaker Unified Studio. A project `environmentConfigs` entry keyed on `DataLake` then has no environment to resolve when it is deployed, so its `environment-id` SSM parameter holds `UNRESOLVED`. This doesn't block the deploy, but the value stays `UNRESOLVED` after a member adds the environment; look the ID up with `aws datazone list-environments` instead. The module waits only for the Tooling environment when it deploys a project: Glue data sources use the Tooling environment's `LAKEHOUSE` connection, and Lake Formation grants go to its user role.
+
+`Tooling` is always `ON_CREATE` because the other environments depend on it, and both reserved deployment orders are fixed. A `Tooling.deploymentMode` of `ON_DEMAND`, or any other `deploymentOrder` on either reserved environment, is ignored with a synth warning.
+
 ### Data Sources
 
 A project's `dataSourceDefaults` supplies `publishOnImport`, `enableSetting`, `schedule`, `recommendation`, `autoImportDataQualityResult`, and `filterExpressions` values inherited by every Glue database (`databaseName`) entry in `dataSources`; an `s3` entry has no equivalent `AWS::DataZone::Connection` properties, so these defaults are silently not applied to it, and setting one of these fields directly on an `s3` entry itself (rather than inheriting it) fails synth with a clear error. A Glue database data source that sets one of these fields itself replaces the corresponding default entirely for that field — fields are not deep-merged, so a data source overriding `schedule` must supply the whole `schedule` object, not just the part that differs. There is no way for a data source to opt out of an inherited `schedule` other than setting its own `enableSetting` to `DISABLED`, which disables the whole data source.
@@ -130,7 +138,7 @@ Deploys a single SageMaker project with a project profile. Start here for a basi
 
 #### Comprehensive Configuration
 
-Covers both ON_CREATE and ON_DEMAND deployment modes, environment templates, project profiles with all options, and projects with full membership. Use this as a reference when you need full control over deployment modes, environment templates, data sources, and project membership.
+Covers both ON_CREATE and ON_DEMAND deployment modes, an on-demand DataLake environment, environment templates, project profiles with all options, and projects with full membership. Use this as a reference when you need full control over deployment modes, environment templates, data sources, and project membership.
 
 [sample-config-comprehensive.yaml](sample_configs/sample-config-comprehensive.yaml)
 
