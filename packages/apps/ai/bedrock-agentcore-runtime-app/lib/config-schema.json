@@ -3698,7 +3698,7 @@
             "type": "boolean"
         },
         "enforceVpcOnly": {
-            "description": "Enforce VPC-only invocation by creating a resource-based policy on the Runtime.\nWhen true, MDAA auto-generates a policy restricting invocations to traffic\noriginating from the VPC specified in networkConfiguration.vpcId.\nCritical for JWT/OAuth callers since SCPs cannot restrict non-IAM principals.\n\nUse cases: VPC-only access for JWT callers, network boundary enforcement\n\nAWS: Bedrock AgentCore resource-based policy with aws:SourceVpc condition\n\nValidation: Optional; Boolean; requires networkConfiguration.vpcId when true",
+            "description": "Enforce VPC-only invocation by creating a resource-based policy on the Runtime.\nWhen true, MDAA auto-generates a policy restricting invocations to traffic\noriginating from the VPC specified in networkConfiguration.vpcId.\nCritical for JWT/OAuth callers since SCPs cannot restrict non-IAM principals.\nThe policy's Allow grants only HTTP and WebSocket invocation (InvokeAgentRuntime,\nInvokeAgentRuntimeWithWebSocketStream). Command, shell and *ForUser calls\nneed the caller's own identity-policy grant.\n\nUse cases: VPC-only access for JWT callers, network boundary enforcement\n\nAWS: Bedrock AgentCore resource-based policy with aws:SourceVpc condition\n\nValidation: Optional; Boolean; requires networkConfiguration.vpcId when true",
             "type": "boolean"
         },
         "environmentVariables": {

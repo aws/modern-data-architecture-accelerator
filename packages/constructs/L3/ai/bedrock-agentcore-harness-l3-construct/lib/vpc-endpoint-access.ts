@@ -120,7 +120,7 @@ export function requiredHarnessVpcEndpoints(props: HarnessVpcEndpointRequirement
     // endpoints cannot.
     interfaces.push({
       service: InterfaceVpcEndpointAwsService.BEDROCK_AGENTCORE_GATEWAY,
-      policyActions: DEFAULT_GATEWAY_ACTIONS,
+      policyActions: [...DEFAULT_GATEWAY_ACTIONS],
     });
   }
   return {

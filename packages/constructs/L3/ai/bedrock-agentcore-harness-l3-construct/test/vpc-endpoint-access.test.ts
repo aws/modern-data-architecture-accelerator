@@ -76,6 +76,8 @@ describe('requiredHarnessVpcEndpoints', () => {
         requirement => requirement.service === InterfaceVpcEndpointAwsService.BEDROCK_AGENTCORE_GATEWAY,
       );
       expect(gateway?.policyActions).toEqual(DEFAULT_GATEWAY_ACTIONS);
+      // A copy, not the shared frozen constant, so a consumer editing the requirement cannot reach it.
+      expect(gateway?.policyActions).not.toBe(DEFAULT_GATEWAY_ACTIONS);
     });
 
     test('omits the Gateway endpoint for a harness whose only tool is inline', () => {

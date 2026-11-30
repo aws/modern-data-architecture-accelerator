@@ -1019,6 +1019,9 @@ export interface BedrockAgentcoreRuntimeProps {
    * When true, MDAA auto-generates a policy restricting invocations to traffic
    * originating from the VPC specified in networkConfiguration.vpcId.
    * Critical for JWT/OAuth callers since SCPs cannot restrict non-IAM principals.
+   * The policy's Allow grants only HTTP and WebSocket invocation (InvokeAgentRuntime,
+   * InvokeAgentRuntimeWithWebSocketStream). Command, shell and *ForUser calls
+   * need the caller's own identity-policy grant.
    *
    * Use cases: VPC-only access for JWT callers, network boundary enforcement
    *

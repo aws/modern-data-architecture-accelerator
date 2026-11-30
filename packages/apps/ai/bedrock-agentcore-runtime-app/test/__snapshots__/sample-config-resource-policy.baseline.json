@@ -524,7 +524,7 @@
           "Fn::Join": [
             "",
             [
-              "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowVpcOnly\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":[\"bedrock-agentcore:InvokeAgentRuntime*\"],\"Resource\":\"",
+              "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowVpcOnly\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":[\"bedrock-agentcore:InvokeAgentRuntime\",\"bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream\"],\"Resource\":\"",
               {
                 "Fn::GetAtt": [
                   "bedrockagentcoreruntimeRuntime84537D71",

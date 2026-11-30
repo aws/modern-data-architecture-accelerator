@@ -8,7 +8,7 @@ import { MdaaSecurityGroup } from '@aws-mdaa/ec2-constructs';
 import { InterfaceVpcEndpoint, InterfaceVpcEndpointAwsService, ISecurityGroup, Subnet, Vpc } from 'aws-cdk-lib/aws-ec2';
 import { ArnPrincipal, Effect, PolicyStatement, StarPrincipal } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
-import { DEFAULT_ACTIONS } from '@aws-mdaa/agentcore-shared';
+import { ALL_RUNTIME_INVOKE_ACTIONS } from '@aws-mdaa/agentcore-shared';
 
 /**
  * Endpoint policy configuration for the AgentCore interface VPC endpoint.
@@ -198,7 +198,7 @@ export function createAgentCoreVpcEndpoint(
       sid: 'AgentCoreInvokeThroughEndpoint',
       effect: Effect.ALLOW,
       principals: allowPrincipals?.length ? allowPrincipals.map(arn => new ArnPrincipal(arn)) : [new StarPrincipal()],
-      actions: DEFAULT_ACTIONS,
+      actions: [...ALL_RUNTIME_INVOKE_ACTIONS],
       resources: ['*'],
     }),
   );

@@ -1291,6 +1291,28 @@ describe('BedrockAgentcoreRuntimeL3Construct Unit Tests', () => {
       );
       expect(runtimeLogicalId).toBeDefined();
       expect(policyResource.DependsOn).toContain(runtimeLogicalId);
+
+      // The Allow names Principal "*", so it must grant only plain invocation; the Denies hold every
+      // invoke action to the VPC. The Policy is an Fn::Join around the runtime ARN token, so join it
+      // with a placeholder and parse it.
+      const joined = (policyResource.Properties.Policy['Fn::Join'][1] as unknown[])
+        .map(part => (typeof part === 'string' ? part : 'RUNTIME_ARN'))
+        .join('');
+      const statements: { Sid: string; Action: string[] }[] = JSON.parse(joined).Statement;
+      const actionsOf = (sid: string) => statements.find(s => s.Sid === sid)?.Action;
+      expect(actionsOf('AllowVpcOnly')).toEqual([
+        'bedrock-agentcore:InvokeAgentRuntime',
+        'bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream',
+      ]);
+      for (const action of [
+        'bedrock-agentcore:InvokeAgentRuntimeCommand',
+        'bedrock-agentcore:InvokeAgentRuntimeCommandShell',
+        'bedrock-agentcore:InvokeAgentRuntime*',
+      ]) {
+        expect(actionsOf('AllowVpcOnly')).not.toContain(action);
+      }
+      expect(actionsOf('DenyWrongVpc')).toEqual(['bedrock-agentcore:InvokeAgentRuntime*']);
+      expect(actionsOf('DenyNoVpc')).toEqual(['bedrock-agentcore:InvokeAgentRuntime*']);
     });
 
     test('should not create resource policy when enforceVpcOnly is absent', () => {

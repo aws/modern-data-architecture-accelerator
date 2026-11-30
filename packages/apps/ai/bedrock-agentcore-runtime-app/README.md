@@ -60,6 +60,7 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **Network Isolation**:
   - Runtimes deployed in VPC mode with no public internet access unless explicitly configured via VPC routing
   - JWT authentication (custom or standard) controls runtime endpoint access
+  - With `enforceVpcOnly`, the runtime's resource policy grants HTTP and WebSocket invocation to callers inside the configured VPC. It does not grant command, shell or `*ForUser` actions, which need the caller's own identity-policy grant, and every invoke action is denied from outside the VPC (see [VPC-Only Enforcement Variant](#vpc-only-enforcement-variant))
 - **Inbound Authorization**:
   - A `customJwtAuthorizer` must restrict accepted tokens by audience or client; one with only a `discoveryUrl` fails at synth, and the `cognito` path supplies the created app client as the audience (see [Inbound Authorization](#inbound-authorization))
   - An MDAA-created Cognito pool requires MFA by default, enables threat protection, requires an 8+ character mixed-class password, restricts user creation to administrators, and limits account recovery to email (see [Inbound Authorization](#inbound-authorization))
@@ -654,6 +655,8 @@ Builds the container image from a local Dockerfile instead of referencing a pre-
 #### VPC-Only Enforcement Variant
 
 Restricts runtime invocations to traffic originating from the configured VPC using a resource-based policy, and creates the AgentCore interface VPC endpoint that provides the private invocation path. Choose this variant when JWT/OAuth callers must be restricted to VPC-only access — SCPs and VPC endpoint policies cannot restrict non-IAM principals, so a resource-based policy with an `aws:SourceVpc` condition is required. The VPC endpoint is what produces that `aws:SourceVpc` request context, so the two features pair naturally (see [AWS Service Endpoints](#aws-service-endpoints)).
+
+The policy's Allow grants only `InvokeAgentRuntime` and `InvokeAgentRuntimeWithWebSocketStream`, to any principal in the VPC. Its two Denies cover every `bedrock-agentcore:InvokeAgentRuntime*` action, so all of them, including the command, shell and `*ForUser` actions, work only from inside the configured `networkConfiguration.vpcId`. Both Denies exempt requests that AWS services make on the caller's behalf (`aws:ViaAWSService`), which do not pass through your VPC endpoint. A caller that needs `InvokeAgentRuntimeCommand`, `InvokeAgentRuntimeCommandShell` or a `*ForUser` action must hold its own identity-policy grant, such as a dedicated break-glass role.
 
 [sample-config-resource-policy.yaml](sample_configs/sample-config-resource-policy.yaml)
 

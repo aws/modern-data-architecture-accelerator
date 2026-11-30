@@ -5,10 +5,33 @@
 
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { createAgentCoreResourcePolicy } from '../lib';
+import {
+  ALL_RUNTIME_INVOKE_ACTIONS,
+  createAgentCoreResourcePolicy,
+  DEFAULT_ALLOW_ACTIONS,
+  DEFAULT_GATEWAY_ACTIONS,
+} from '../lib';
 
 const TEST_RESOURCE_ARN = `arn:aws:bedrock-agentcore:test-region:test-account:runtime/my-runtime`;
 const TEST_VPC_ID = 'vpc-0123456789abcdef0';
+
+// Literal action names and Sids, written out rather than imported from the library, so these tests
+// pin the rendered policy: widening a library constant fails them instead of widening with it.
+const INVOKE = 'bedrock-agentcore:InvokeAgentRuntime';
+const INVOKE_WEBSOCKET = 'bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream';
+const INVOKE_COMMAND = 'bedrock-agentcore:InvokeAgentRuntimeCommand';
+const INVOKE_WILDCARD = 'bedrock-agentcore:InvokeAgentRuntime*';
+const INVOKE_GATEWAY = 'bedrock-agentcore:InvokeGateway';
+const ALLOW_SID = 'AllowVpcOnly';
+const DENY_SIDS = ['DenyWrongVpc', 'DenyNoVpc'];
+
+type PolicyStatement = { Sid: string; Effect: string; Action: string[]; Resource: string };
+
+const getStatements = (app: MdaaTestApp): PolicyStatement[] => {
+  const resources = Template.fromStack(app.testStack).findResources('AWS::BedrockAgentCore::ResourcePolicy');
+  return JSON.parse(Object.values(resources)[0].Properties.Policy).Statement;
+};
+const statement = (app: MdaaTestApp, sid: string) => getStatements(app).find(s => s.Sid === sid);
 
 describe('createAgentCoreResourcePolicy', () => {
   let testApp: MdaaTestApp;
@@ -56,7 +79,10 @@ describe('createAgentCoreResourcePolicy', () => {
               Sid: 'AllowVpcOnly',
               Effect: 'Allow',
               Principal: '*',
-              Action: ['bedrock-agentcore:InvokeAgentRuntime*'],
+              Action: [
+                'bedrock-agentcore:InvokeAgentRuntime',
+                'bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream',
+              ],
               Resource: TEST_RESOURCE_ARN,
               Condition: {
                 StringEquals: {
@@ -122,22 +148,132 @@ describe('createAgentCoreResourcePolicy', () => {
     }
   });
 
-  test('should use custom actions in all policy statements when specified', () => {
-    const gatewayArn = 'arn:aws:bedrock-agentcore:test-region:test-account:gateway/my-gateway';
-    createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
-      resourceArn: gatewayArn,
-      vpcId: TEST_VPC_ID,
-      actions: ['bedrock-agentcore:InvokeGateway'],
+  describe('action lists', () => {
+    const create = (lists: { denyActions?: string[]; allowActions?: string[] } = {}) =>
+      createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
+        resourceArn: TEST_RESOURCE_ARN,
+        vpcId: TEST_VPC_ID,
+        ...lists,
+      });
+
+    test('Allow grants only HTTP and WebSocket invocation by default', () => {
+      create();
+
+      expect(statement(testApp, ALLOW_SID)?.Action).toEqual([INVOKE, INVOKE_WEBSOCKET]);
+      expect(DEFAULT_ALLOW_ACTIONS).toEqual([INVOKE, INVOKE_WEBSOCKET]);
     });
 
-    const template = Template.fromStack(testApp.testStack);
-    template.resourceCountIs('AWS::BedrockAgentCore::ResourcePolicy', 1);
-    const resources = template.findResources('AWS::BedrockAgentCore::ResourcePolicy');
-    const policyJson = JSON.parse(Object.values(resources)[0].Properties.Policy);
-    expect(policyJson.Statement).toHaveLength(3);
-    for (const statement of policyJson.Statement) {
-      expect(statement.Action).toEqual(['bedrock-agentcore:InvokeGateway']);
-      expect(statement.Resource).toEqual(gatewayArn);
-    }
+    test.each([
+      INVOKE_COMMAND,
+      'bedrock-agentcore:InvokeAgentRuntimeCommandShell',
+      'bedrock-agentcore:InvokeAgentRuntimeForUser',
+      'bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStreamForUser',
+      INVOKE_WILDCARD,
+    ])('Allow does not grant %s by default', action => {
+      create();
+
+      expect(statement(testApp, ALLOW_SID)?.Action).not.toContain(action);
+    });
+
+    test('both Denies keep the invoke wildcard by default', () => {
+      create();
+
+      for (const sid of DENY_SIDS) {
+        expect(statement(testApp, sid)?.Action).toEqual([INVOKE_WILDCARD]);
+      }
+      expect(ALL_RUNTIME_INVOKE_ACTIONS).toEqual([INVOKE_WILDCARD]);
+    });
+
+    test('default action lists are frozen, so an importer cannot widen later policies', () => {
+      expect(Object.isFrozen(ALL_RUNTIME_INVOKE_ACTIONS)).toBe(true);
+      expect(Object.isFrozen(DEFAULT_ALLOW_ACTIONS)).toBe(true);
+      expect(Object.isFrozen(DEFAULT_GATEWAY_ACTIONS)).toBe(true);
+    });
+
+    test('allowActions sets only the Allow', () => {
+      create({ allowActions: [INVOKE] });
+
+      expect(statement(testApp, ALLOW_SID)?.Action).toEqual([INVOKE]);
+      for (const sid of DENY_SIDS) {
+        expect(statement(testApp, sid)?.Action).toEqual([INVOKE_WILDCARD]);
+      }
+    });
+
+    test('copies of the library defaults render the default policy', () => {
+      create({ denyActions: [...ALL_RUNTIME_INVOKE_ACTIONS], allowActions: [...DEFAULT_ALLOW_ACTIONS] });
+
+      expect(statement(testApp, ALLOW_SID)?.Action).toEqual([INVOKE, INVOKE_WEBSOCKET]);
+      for (const sid of DENY_SIDS) {
+        expect(statement(testApp, sid)?.Action).toEqual([INVOKE_WILDCARD]);
+      }
+    });
+
+    test('allowActions and denyActions set the Allow and the Denies separately', () => {
+      create({ denyActions: [INVOKE, INVOKE_COMMAND], allowActions: [INVOKE] });
+
+      expect(statement(testApp, ALLOW_SID)?.Action).toEqual([INVOKE]);
+      for (const sid of DENY_SIDS) {
+        expect(statement(testApp, sid)?.Action).toEqual([INVOKE, INVOKE_COMMAND]);
+      }
+    });
+
+    test('uses custom actions in all statements when both lists name the same action', () => {
+      const gatewayArn = 'arn:aws:bedrock-agentcore:test-region:test-account:gateway/my-gateway';
+      createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
+        resourceArn: gatewayArn,
+        vpcId: TEST_VPC_ID,
+        denyActions: [INVOKE_GATEWAY],
+        allowActions: [INVOKE_GATEWAY],
+      });
+
+      const statements = getStatements(testApp);
+      expect(statements).toHaveLength(3);
+      for (const s of statements) {
+        expect(s.Action).toEqual([INVOKE_GATEWAY]);
+        expect(s.Resource).toEqual(gatewayArn);
+      }
+    });
+
+    test('a case-insensitive match against a Deny wildcard counts as covered', () => {
+      create({ denyActions: [INVOKE_WILDCARD], allowActions: ['bedrock-agentcore:invokeagentruntime'] });
+
+      expect(statement(testApp, ALLOW_SID)?.Action).toEqual(['bedrock-agentcore:invokeagentruntime']);
+    });
+
+    describe('rejected at synth', () => {
+      test('denyActions without allowActions, so widening the Denies cannot widen the Allow', () => {
+        expect(() => create({ denyActions: [INVOKE_WILDCARD] })).toThrow(
+          'allowActions is required when denyActions is set',
+        );
+      });
+
+      test('an empty allowActions', () => {
+        expect(() => create({ allowActions: [] })).toThrow('denyActions and allowActions must be non-empty');
+      });
+
+      test('an empty denyActions', () => {
+        expect(() => create({ denyActions: [], allowActions: [INVOKE] })).toThrow(
+          'denyActions and allowActions must be non-empty',
+        );
+      });
+
+      test('an Allow action the default Denies do not cover', () => {
+        expect(() => create({ allowActions: [INVOKE_GATEWAY] })).toThrow(
+          `allowActions ${INVOKE_GATEWAY} not covered by denyActions`,
+        );
+      });
+
+      test('an Allow wildcard broader than the Deny wildcard', () => {
+        expect(() => create({ denyActions: [INVOKE_WILDCARD], allowActions: ['bedrock-agentcore:Invoke*'] })).toThrow(
+          'not covered by denyActions',
+        );
+      });
+
+      test('an Allow action an exact Deny list leaves out', () => {
+        expect(() => create({ denyActions: [INVOKE], allowActions: [INVOKE, INVOKE_COMMAND] })).toThrow(
+          `allowActions ${INVOKE_COMMAND} not covered by denyActions`,
+        );
+      });
+    });
   });
 });

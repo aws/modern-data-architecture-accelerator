@@ -49,4 +49,6 @@ authorizerConfiguration:
       - 'test-client-id'
 # Enforce VPC-only invocation. MDAA auto-generates a resource-based policy
 # restricting invocations to traffic from the VPC specified above.
+# Its Allow grants invocation only: command, shell and *ForUser callers need
+# their own identity-policy grant.
 enforceVpcOnly: true
