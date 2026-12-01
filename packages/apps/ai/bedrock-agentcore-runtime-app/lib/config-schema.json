@@ -142,6 +142,42 @@
             },
             "type": "object"
         },
+        "AutoContainProperty": {
+            "additionalProperties": false,
+            "description": "Automatic containment on the execution role's own denied calls. MDAA creates an EventBridge rule\nmatching CloudTrail events in which this runtime's execution role was denied a call to a listed service,\ntargeting the `contain` runbook and the alarms topic. Denied read-only calls match too, since most\nreconnaissance is `Describe*`, `List*` and `Get*`.\n\nUse cases: containing a prompt-injected agent that probes its permissions\n\nAWS: EventBridge rule (state `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`), target role, SSM Automation\n\nValidation: Optional; omit eventSources for the default list",
+            "properties": {
+                "approvers": {
+                    "description": "Principals passed to `contain` as its `Approvers` input, any one of whom must approve before the\ncontainment policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, as\n`aws:approve` accepts them. Approval requests send no notification of their own, so pair this with an\n`alarms` topic. Omit to contain immediately.\n\nUse cases: requiring a human before the outage\n\nAWS: `aws:approve` step in the `contain` Automation runbook\n\nValidation: Optional; String[]; 1 to 10 entries, the `aws:approve` maximum",
+                    "items": {
+                        "type": "string"
+                    },
+                    "maxItems": 10,
+                    "minItems": 1,
+                    "type": "array"
+                },
+                "eventSources": {
+                    "default": [
+                        "ec2.amazonaws.com",
+                        "cloudtrail.amazonaws.com",
+                        "guardduty.amazonaws.com"
+                    ],
+                    "description": "CloudTrail event sources whose denied calls by the execution role start `contain`. Replaces the\ndefault list rather than extending it. IAM, Organizations and CloudFront events are logged only in\nus-east-1, so listing them fails synth when the stack's Region is known and is another one, and warns\nwhen the Region is unresolved at synth. A source whose service the execution role is granted, by the\nmodule or by `policies`, fails synth, because a call just outside the grant would contain a healthy agent.\n\nUse cases: adding services the agent has no business calling, removing one the agent uses\n\nAWS: EventBridge `detail.eventSource` pattern match\n\nValidation: Optional; String[]; non-empty; each `<service>.amazonaws.com`",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                },
+                "minRequiredApprovals": {
+                    "default": 1,
+                    "description": "How many of `approvers`, each a different principal, must approve before the containment policy is\nattached. Passed to `contain` as its `MinRequiredApprovals` input.\n\nUse cases: requiring two people to approve an automatic outage\n\nAWS: `MinRequiredApprovals` of the `aws:approve` step in the `contain` Automation runbook\n\nValidation: Optional; Integer; 1 to the number of approvers",
+                    "maximum": 10,
+                    "minimum": 1,
+                    "type": "integer"
+                }
+            },
+            "type": "object"
+        },
         "CfnAutoScalingInstanceRefresh": {
             "additionalProperties": false,
             "description": "To specify how AWS CloudFormation handles instance refresh for an Auto Scaling group, use the\nAutoScalingInstanceRefresh update policy. When properties that trigger an instance refresh change\n(such as LaunchTemplate or MixedInstancesPolicy), CloudFormation starts an instance refresh to\nreplace instances gradually.\n\nThis policy is mutually exclusive with AutoScalingRollingUpdate.",
@@ -828,8 +864,12 @@
         },
         "ContainmentProperty": {
             "additionalProperties": false,
-            "description": "Containment runbooks for the runtime's execution role. Enabled by default: the module creates a\ndeny-all containment policy (unattached), `contain` and `release` Systems Manager Automation runbooks\nthat attach and detach it, an automation role for each runbook, and two responder policies (unattached)\nthat grant permission to start each runbook. Nothing changes for the agent until `contain` is run.\n\nUse cases: incident response on a compromised agent, automated containment from GuardDuty or DNS\nFirewall findings, opting out where incident response runs centrally\n\nAWS: IAM managed policies + role, Systems Manager Automation documents\n\nValidation: Optional; omit for the default (enabled)",
+            "description": "Containment runbooks for the runtime's execution role. Enabled by default: the module creates a\ndeny-all containment policy (unattached), `contain` and `release` Systems Manager Automation runbooks\nthat attach and detach it, an automation role for each runbook, and two responder policies that grant\npermission to start each runbook, for customers to attach to their own roles (the auto-contain rule's\ntarget role, when `autoContain` is set, holds the contain one). Nothing changes for the agent until `contain` is run.\n\nUse cases: incident response on a compromised agent, automated containment from GuardDuty or DNS\nFirewall findings, opting out where incident response runs centrally\n\nAWS: IAM managed policies + role, Systems Manager Automation documents\n\nValidation: Optional; omit for the default (enabled)",
             "properties": {
+                "autoContain": {
+                    "$ref": "#/definitions/AutoContainProperty",
+                    "description": "Starts `contain` automatically when the execution role is denied a call to a listed service. Opt-in:\nthe presence of the block enables it. A match is an outage: the agent stays contained until someone runs\n`release`, which refuses until the release gate opens (at least about 9 hours with defaults) unless\nforced, so list only services a working agent never calls.\n\nUse cases: automatic containment without cross-account detection wiring, a second signal that names\nthe runtime directly\n\nAWS: EventBridge rule on CloudTrail events -> Systems Manager Automation (`contain`), plus the alarms\nSNS topic when there is one\n\nValidation: Optional; AutoContainProperty; requires containment enabled and a CloudTrail trail\nlogging read and write management events"
+                },
                 "enabled": {
                     "default": true,
                     "description": "Whether to create the containment policy, runbooks, automation roles, responder policies and their\nSSM parameters. Set `false` for a `roleArn` role whose owner contains it with their own tooling, or\nwhere incident response runs centrally and roles with IAM write permissions are not allowed outside it.\n\nUse cases: central incident-response tooling, externally managed execution roles\n\nAWS: gates creation of the containment IAM resources and Automation documents\n\nValidation: Optional; Boolean",

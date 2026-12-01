@@ -1064,11 +1064,139 @@ AWS: IAM managed policies + role, Systems Manager Automation documents
 
 Validation: Optional; ContainmentProperty
 
-| Property                           | Pattern | Type    | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ---------------------------------- | ------- | ------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [enabled](#containment_enabled ) | No      | boolean | No         | -          | Whether to create the containment policy, runbooks, automation roles, responder policies and their<br />SSM parameters. Set \`false\` for a \`roleArn\` role whose owner contains it with their own tooling, or<br />where incident response runs centrally and roles with IAM write permissions are not allowed outside it.<br /><br />Use cases: central incident-response tooling, externally managed execution roles<br /><br />AWS: gates creation of the containment IAM resources and Automation documents<br /><br />Validation: Optional; Boolean |
+| Property                                   | Pattern | Type    | Deprecated | Definition                           | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------ | ------- | ------- | ---------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [autoContain](#containment_autoContain ) | No      | object  | No         | In #/definitions/AutoContainProperty | Starts \`contain\` automatically when the execution role is denied a call to a listed service. Opt-in:<br />the presence of the block enables it. A match is an outage: the agent stays contained until someone runs<br />\`release\`, which refuses until the release gate opens (at least about 9 hours with defaults) unless<br />forced, so list only services a working agent never calls.<br /><br />Use cases: automatic containment without cross-account detection wiring, a second signal that names<br />the runtime directly<br /><br />AWS: EventBridge rule on CloudTrail events -> Systems Manager Automation (\`contain\`), plus the alarms<br />SNS topic when there is one<br /><br />Validation: Optional; AutoContainProperty; requires containment enabled and a CloudTrail trail<br />logging read and write management events |
+| - [enabled](#containment_enabled )         | No      | boolean | No         | -                                    | Whether to create the containment policy, runbooks, automation roles, responder policies and their<br />SSM parameters. Set \`false\` for a \`roleArn\` role whose owner contains it with their own tooling, or<br />where incident response runs centrally and roles with IAM write permissions are not allowed outside it.<br /><br />Use cases: central incident-response tooling, externally managed execution roles<br /><br />AWS: gates creation of the containment IAM resources and Automation documents<br /><br />Validation: Optional; Boolean                                                                                                                                                                                                                                                                                           |
 
-### <a name="containment_enabled"></a>6.1. Property `root > containment > enabled`
+### <a name="containment_autoContain"></a>6.1. Property `root > containment > autoContain`
+
+|                           |                                   |
+| ------------------------- | --------------------------------- |
+| **Type**                  | `object`                          |
+| **Required**              | No                                |
+| **Additional properties** | Not allowed                       |
+| **Defined in**            | #/definitions/AutoContainProperty |
+
+**Description:** Starts `contain` automatically when the execution role is denied a call to a listed service. Opt-in:
+the presence of the block enables it. A match is an outage: the agent stays contained until someone runs
+`release`, which refuses until the release gate opens (at least about 9 hours with defaults) unless
+forced, so list only services a working agent never calls.
+
+Use cases: automatic containment without cross-account detection wiring, a second signal that names
+the runtime directly
+
+AWS: EventBridge rule on CloudTrail events -> Systems Manager Automation (`contain`), plus the alarms
+SNS topic when there is one
+
+Validation: Optional; AutoContainProperty; requires containment enabled and a CloudTrail trail
+logging read and write management events
+
+| Property                                                                 | Pattern | Type            | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------ | ------- | --------------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [approvers](#containment_autoContain_approvers )                       | No      | array of string | No         | -          | Principals passed to \`contain\` as its \`Approvers\` input, any one of whom must approve before the<br />containment policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, as<br />\`aws:approve\` accepts them. Approval requests send no notification of their own, so pair this with an<br />\`alarms\` topic. Omit to contain immediately.<br /><br />Use cases: requiring a human before the outage<br /><br />AWS: \`aws:approve\` step in the \`contain\` Automation runbook<br /><br />Validation: Optional; String[]; 1 to 10 entries, the \`aws:approve\` maximum                                                                                                                                                                                                 |
+| - [eventSources](#containment_autoContain_eventSources )                 | No      | array of string | No         | -          | CloudTrail event sources whose denied calls by the execution role start \`contain\`. Replaces the<br />default list rather than extending it. IAM, Organizations and CloudFront events are logged only in<br />us-east-1, so listing them fails synth when the stack's Region is known and is another one, and warns<br />when the Region is unresolved at synth. A source whose service the execution role is granted, by the<br />module or by \`policies\`, fails synth, because a call just outside the grant would contain a healthy agent.<br /><br />Use cases: adding services the agent has no business calling, removing one the agent uses<br /><br />AWS: EventBridge \`detail.eventSource\` pattern match<br /><br />Validation: Optional; String[]; non-empty; each \`<service>.amazonaws.com\` |
+| - [minRequiredApprovals](#containment_autoContain_minRequiredApprovals ) | No      | integer         | No         | -          | How many of \`approvers\`, each a different principal, must approve before the containment policy is<br />attached. Passed to \`contain\` as its \`MinRequiredApprovals\` input.<br /><br />Use cases: requiring two people to approve an automatic outage<br /><br />AWS: \`MinRequiredApprovals\` of the \`aws:approve\` step in the \`contain\` Automation runbook<br /><br />Validation: Optional; Integer; 1 to the number of approvers                                                                                                                                                                                                                                                                                                                                                                  |
+
+#### <a name="containment_autoContain_approvers"></a>6.1.1. Property `root > containment > autoContain > approvers`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | No                |
+
+**Description:** Principals passed to `contain` as its `Approvers` input, any one of whom must approve before the
+containment policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, as
+`aws:approve` accepts them. Approval requests send no notification of their own, so pair this with an
+`alarms` topic. Omit to contain immediately.
+
+Use cases: requiring a human before the outage
+
+AWS: `aws:approve` step in the `contain` Automation runbook
+
+Validation: Optional; String[]; 1 to 10 entries, the `aws:approve` maximum
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | 1                  |
+| **Max items**        | 10                 |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                             | Description |
+| ----------------------------------------------------------- | ----------- |
+| [approvers items](#containment_autoContain_approvers_items) | -           |
+
+##### <a name="containment_autoContain_approvers_items"></a>6.1.1.1. root > containment > autoContain > approvers > approvers items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="containment_autoContain_eventSources"></a>6.1.2. Property `root > containment > autoContain > eventSources`
+
+|              |                                                                                |
+| ------------ | ------------------------------------------------------------------------------ |
+| **Type**     | `array of string`                                                              |
+| **Required** | No                                                                             |
+| **Default**  | `["ec2.amazonaws.com", "cloudtrail.amazonaws.com", "guardduty.amazonaws.com"]` |
+
+**Description:** CloudTrail event sources whose denied calls by the execution role start `contain`. Replaces the
+default list rather than extending it. IAM, Organizations and CloudFront events are logged only in
+us-east-1, so listing them fails synth when the stack's Region is known and is another one, and warns
+when the Region is unresolved at synth. A source whose service the execution role is granted, by the
+module or by `policies`, fails synth, because a call just outside the grant would contain a healthy agent.
+
+Use cases: adding services the agent has no business calling, removing one the agent uses
+
+AWS: EventBridge `detail.eventSource` pattern match
+
+Validation: Optional; String[]; non-empty; each `<service>.amazonaws.com`
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | 1                  |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                   | Description |
+| ----------------------------------------------------------------- | ----------- |
+| [eventSources items](#containment_autoContain_eventSources_items) | -           |
+
+##### <a name="containment_autoContain_eventSources_items"></a>6.1.2.1. root > containment > autoContain > eventSources > eventSources items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="containment_autoContain_minRequiredApprovals"></a>6.1.3. Property `root > containment > autoContain > minRequiredApprovals`
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `1`       |
+
+**Description:** How many of `approvers`, each a different principal, must approve before the containment policy is
+attached. Passed to `contain` as its `MinRequiredApprovals` input.
+
+Use cases: requiring two people to approve an automatic outage
+
+AWS: `MinRequiredApprovals` of the `aws:approve` step in the `contain` Automation runbook
+
+Validation: Optional; Integer; 1 to the number of approvers
+
+| Restrictions |         |
+| ------------ | ------- |
+| **Minimum**  | &ge; 1  |
+| **Maximum**  | &le; 10 |
+
+### <a name="containment_enabled"></a>6.2. Property `root > containment > enabled`
 
 |              |           |
 | ------------ | --------- |

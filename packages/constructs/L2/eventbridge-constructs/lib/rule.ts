@@ -5,11 +5,15 @@
 
 import { MdaaConstructProps, MdaaParamAndOutput } from '@aws-mdaa/construct'; //NOSONAR
 import { MdaaResourceType } from '@aws-mdaa/naming';
+import { Stack } from 'aws-cdk-lib';
 import { EventPattern, IRule, Rule, RuleProps } from 'aws-cdk-lib/aws-events';
 import { Construct } from 'constructs';
 
 /** Maximum length of an EventBridge rule name. */
 const MAX_RULE_NAME_LENGTH = 64;
+
+/** Name of the account's default event bus, which rule ARNs leave out. */
+const DEFAULT_EVENT_BUS_NAME = 'default';
 
 export interface MdaaRuleProps extends MdaaConstructProps {
   /**
@@ -66,8 +70,22 @@ export class MdaaRule extends Rule implements IMdaaRule {
     return { ...props, ...overrideProps };
   }
 
+  /**
+   * The rule's ARN, built from its name rather than read from the deployed rule. Use it where the rule
+   * references the resource in turn, such as a target role's trust policy condition, which `ruleArn` would
+   * make a dependency cycle.
+   */
+  public readonly ruleArnForTrustPolicy: string;
+
   constructor(scope: Construct, id: string, props: MdaaRuleProps) {
     super(scope, id, MdaaRule.setProps(props));
+
+    // Rules on a custom bus have the bus name in their ARN; the default bus's rules do not, even when the
+    // default bus is passed in explicitly. An unresolved bus name is taken to be a custom bus.
+    const busName = props.eventBus?.eventBusRef.eventBusName;
+    const onCustomBus = busName !== undefined && busName !== DEFAULT_EVENT_BUS_NAME;
+    const resourceName = onCustomBus ? `${busName}/${this.physicalName}` : this.physicalName;
+    this.ruleArnForTrustPolicy = Stack.of(this).formatArn({ service: 'events', resource: 'rule', resourceName });
 
     new MdaaParamAndOutput(
       this,

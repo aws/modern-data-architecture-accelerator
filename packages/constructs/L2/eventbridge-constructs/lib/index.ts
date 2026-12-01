@@ -5,4 +5,5 @@
 
 export * from './cloudtrail-alert-rules';
 export * from './eventbus';
+export * from './notification-target';
 export * from './rule';

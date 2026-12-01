@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MdaaConstructProps, MdaaNagSuppressions } from '@aws-mdaa/construct';
+import { MdaaConstructProps } from '@aws-mdaa/construct';
 import { EventField, RuleTargetInput } from 'aws-cdk-lib/aws-events';
-import { LambdaFunction, SnsTopic } from 'aws-cdk-lib/aws-events-targets';
+import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
 import { Function as LambdaFn } from 'aws-cdk-lib/aws-lambda';
 import { ITopic } from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
+import { addSnsNotificationTarget } from './notification-target';
 import { MdaaRule } from './rule';
 
 /**
@@ -260,42 +261,14 @@ export function createCloudTrailAlertRules(
       },
     });
 
-    // authorizeUsingRole grants publish (and CMK use) on a per-rule delivery role scoped
-    // to this topic, instead of an unconditioned service-principal grant on the topic and
-    // key policies that would authorize every rule in the account. CDK's default cannot
-    // be narrowed afterwards - grantPublish deduplicates - and a KMS resource policy
-    // cannot carry aws:SourceArn for this path at all, so an identity policy is the only
-    // scoped option. It also makes imported topics work, which the grant path could not.
-    // https://docs.aws.amazon.com/sns/latest/dg/sns-key-management.html#compatibility-with-aws-services
-    rule.addTarget(
-      new SnsTopic(props.notificationTopic, {
-        message: buildNotificationMessage(props.alertSubject, props.resourceName, ruleName, ruleConfig.description),
-        authorizeUsingRole: true,
-      }),
-    );
-
-    // The delivery role's policy is inline, which NIST/PCI/HIPAA flag.
-    const inlinePolicyReason =
-      'Role is created by the CDK EventBridge target solely to publish this rule to its notification ' +
-      'topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role ' +
-      'suppression in @aws-mdaa/dataops-stepfunction-l3-construct.';
-    MdaaNagSuppressions.addCodeResourceSuppressions(
-      rule,
-      [
-        { id: 'NIST.800.53.R5-IAMNoInlinePolicy', reason: inlinePolicyReason },
-        { id: 'HIPAA.Security-IAMNoInlinePolicy', reason: inlinePolicyReason },
-        { id: 'PCI.DSS.321-IAMNoInlinePolicy', reason: inlinePolicyReason },
-        {
-          id: 'AwsSolutions-IAM5',
-          reason:
-            'kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource ' +
-            'wildcard - the trailing * is part of the action name and resources stay scoped to this topic ' +
-            'and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html',
-          appliesTo: ['Action::kms:GenerateDataKey*'],
-        },
-      ],
-      true,
-    );
+    addSnsNotificationTarget(rule, {
+      naming: props.naming,
+      createParams: props.createParams,
+      createOutputs: props.createOutputs,
+      topic: props.notificationTopic,
+      message: buildNotificationMessage(props.alertSubject, props.resourceName, ruleName, ruleConfig.description),
+      roleName: `${qualifiedRuleName}-notify`,
+    });
 
     // Optional additional target: a customer-supplied remediation function.
     if (ruleConfig.targetLambdaArn) {

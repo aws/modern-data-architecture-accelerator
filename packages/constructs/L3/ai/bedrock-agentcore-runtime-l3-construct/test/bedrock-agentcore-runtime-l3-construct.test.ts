@@ -2457,9 +2457,12 @@ describe('BedrockAgentcoreRuntimeL3Construct Unit Tests', () => {
 
       const warnings = Annotations.fromStack(testApp.testStack).findWarning(
         '*',
-        Match.stringLikeRegexp('events.amazonaws.com service principal to sns:Publish'),
+        Match.stringLikeRegexp('needs no grant in the topic policy.*key policy must let those roles use the key'),
       );
       expect(warnings.length).toBeGreaterThan(0);
+      expect(
+        Annotations.fromStack(testApp.testStack).findWarning('*', Match.stringLikeRegexp('events.amazonaws.com')),
+      ).toHaveLength(0);
     });
 
     // The rules' only notification target is the alarms topic. Without one they

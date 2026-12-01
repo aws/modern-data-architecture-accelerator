@@ -41,10 +41,16 @@
       "path": "../../../../utilities/ai-helper"
     },
     {
+      "path": "../../../L2/cloudwatch-constructs"
+    },
+    {
       "path": "../../../L2/construct"
     },
     {
       "path": "../../../L2/ec2-constructs"
+    },
+    {
+      "path": "../../../L2/eventbridge-constructs"
     },
     {
       "path": "../../../L2/iam-constructs"

@@ -33,7 +33,16 @@ import { Effect, ManagedPolicy, PolicyDocument, PolicyStatement, ServicePrincipa
 import { ResourcePolicy } from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import {
+  resolveAutoContainEventSources,
+  RuntimeAutoContainment,
+  validateAutoContainApprovers,
+  validateAutoContainMinApprovals,
+  validateAutoContainPolicyOverlap,
+  validateAutoContainRegion,
+} from './auto-containment';
+import {
   AGENTCORE_DEFAULT_MAX_LIFETIME_SECONDS,
+  AutoContainProperty,
   ContainmentProperty,
   MANAGED_POLICIES_PER_ROLE_QUOTA_CONTEXT_KEY,
   resolveManagedPoliciesPerRoleQuota,
@@ -1126,6 +1135,8 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   public readonly cognitoAuth?: AgentcoreCognitoAuth;
   /** Containment runbooks and policies; undefined when `containment.enabled` is `false`. */
   public readonly containment?: RuntimeContainment;
+  /** The auto-contain rule and its roles; undefined unless `containment.autoContain` is set. */
+  public readonly autoContainment?: RuntimeAutoContainment;
   private readonly repositoryArn?: string;
   protected readonly props: BedrockAgentcoreRuntimeL3ConstructProps;
   /** KMS key created for log-group encryption; reused for the alarm SNS topic when one is created. */
@@ -1175,7 +1186,7 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
     this.repositoryArn = repositoryArn;
 
     // Create or reference IAM role for the runtime
-    const runtimeRole = this.createOrReferenceRuntimeRole(props);
+    const { role: runtimeRole, grantedActions } = this.createOrReferenceRuntimeRole(props);
     this.runtimeRole = runtimeRole instanceof MdaaRole ? runtimeRole : undefined;
 
     // Get role ARN
@@ -1291,22 +1302,27 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
     // Create the AgentCore interface VPC endpoint if requested
     this.createVpcEndpoint(props);
 
-    // Create optional CloudWatch alarms on the runtime's service metrics. Any topic
-    // created here is handed to the EventBridge rules below as their target, rather
-    // than stashed on the instance - the value is only needed between these two calls.
-    const alarmNotificationTopic = props.alarms ? this.createAlarms(props.alarms, props.agentRuntimeName) : undefined;
+    // Create optional CloudWatch alarms on the runtime's service metrics. The topic they notify, created
+    // here or referenced by ARN, is resolved once and handed to the EventBridge rules below as their target,
+    // rather than stashed on the instance - the value is only needed between these calls.
+    const createdTopic = props.alarms ? this.createAlarms(props.alarms, props.agentRuntimeName) : undefined;
+    const notificationTopic = createdTopic ?? this.importNotificationTopic(props.alarms);
 
     // Create optional EventBridge rules alerting on this runtime's CloudTrail events
     if (props.eventBridgeAlerts) {
-      this.createEventBridgeAlerts(
-        props.eventBridgeAlerts,
-        props.alarms,
-        props.agentRuntimeName,
-        alarmNotificationTopic,
-      );
+      this.createEventBridgeAlerts(props.eventBridgeAlerts, props.alarms, props.agentRuntimeName, notificationTopic);
     }
 
     this.containment = this.createContainment(props, runtimeRole);
+    if (this.containment && props.containment?.autoContain) {
+      this.autoContainment = this.createAutoContainment(props, {
+        autoContain: props.containment.autoContain,
+        containment: this.containment,
+        executionRoleArn: this.getRoleArn(runtimeRole),
+        executionRoleGrantedActions: grantedActions,
+        notificationTopic,
+      });
+    }
 
     // Store runtime information in SSM Parameter Store
     this.storeSSMParameters(props.agentRuntimeName);
@@ -1520,15 +1536,15 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
    * CloudTrail `requestParameters` field carrying the runtime's identity differs
    * per API (the lifecycle APIs take `agentRuntimeId`; invocation takes the ARN).
    *
-   * @param createdTopic the SNS topic {@link createAlarms} created, when it created
-   * one. Passed in rather than read from instance state so the dependency on
+   * @param notificationTopic the alarms topic, created by {@link createAlarms} or imported by
+   * {@link importNotificationTopic}. Passed in rather than read from instance state so the dependency on
    * createAlarms having already run is explicit in the signature.
    */
   private createEventBridgeAlerts(
     eventBridgeAlerts: EventBridgeConfiguration,
     alarms: AlarmsConfiguration | undefined,
     runtimeName: string,
-    createdTopic?: ITopic,
+    notificationTopic?: ITopic,
   ): void {
     // The rules' default target is the alarms topic. Without a topic the rules would
     // deploy with no target and silently notify nothing, so fail at synth instead.
@@ -1540,25 +1556,22 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       );
     }
 
-    let notificationTopic: ITopic;
-    if (createdTopic) {
-      notificationTopic = createdTopic;
-    } else if (alarms.notificationTopicArn) {
-      notificationTopic = Topic.fromTopicArn(this, 'EventBridgeAlertTopic', alarms.notificationTopicArn);
-      // CDK cannot attach a resource policy to an imported topic, so the EventBridge
-      // publish grant the SNS target would normally add is silently skipped. Warn
-      // rather than fail: the topic may already allow events.amazonaws.com, and MDAA
-      // cannot see its policy at synth time.
-      Annotations.of(this).addWarningV2(
-        '@aws-mdaa/bedrock-agentcore-runtime:eventBridgeAlertsImportedTopicGrant',
-        `eventBridgeAlerts targets the existing SNS topic ${alarms.notificationTopicArn}, whose resource policy ` +
-          `MDAA cannot modify. Ensure that topic allows the events.amazonaws.com service principal to sns:Publish ` +
-          `(and, if it is CMK-encrypted, to use the key), or the rules will match but deliver nothing.`,
-      );
-    } else {
+    if (!notificationTopic) {
       throw new Error(
         'eventBridgeAlerts requires the alarms block to supply a notification topic, but it sets neither ' +
           'createNotificationTopic nor notificationTopicArn.',
+      );
+    }
+    if (!alarms.createNotificationTopic && alarms.notificationTopicArn) {
+      // Each rule publishes through its own delivery role, whose identity policy grants sns:Publish on the
+      // topic, so the topic policy needs no grant. A CMK-encrypted topic's key policy is the one thing MDAA
+      // cannot grant for a topic it did not create, and cannot see at synth time, so warn rather than fail.
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-runtime:eventBridgeAlertsImportedTopicGrant',
+        `eventBridgeAlerts notifies the existing SNS topic ${alarms.notificationTopicArn} through a delivery ` +
+          `role per rule, which needs no grant in the topic policy. If that topic is CMK-encrypted, its key policy ` +
+          `must let those roles use the key, which MDAA cannot grant for a topic it did not create, or the ` +
+          `notifications are dropped.`,
       );
     }
 
@@ -1639,12 +1652,23 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
     };
   }
 
-  private createOrReferenceRuntimeRole(props: BedrockAgentcoreRuntimeProps): MdaaRole | MdaaRoleRef {
+  /**
+   * Creates the execution role, or references the one `roleArn` names.
+   *
+   * @returns the role, and for a created role the actions its `Allow` statements grant, module and `policies`
+   * alike, for the auto-contain overlap check; a referenced role's grants are not known
+   */
+  private createOrReferenceRuntimeRole(props: BedrockAgentcoreRuntimeProps): {
+    role: MdaaRole | MdaaRoleRef;
+    grantedActions?: string[];
+  } {
     // If RoleArn is provided, return a reference
     if (props.roleArn) {
       return {
-        arn: props.roleArn,
-        name: props.roleArn.split('/').pop()!,
+        role: {
+          arn: props.roleArn,
+          name: props.roleArn.split('/').pop()!,
+        },
       };
     }
 
@@ -1789,6 +1813,9 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
 
     // Add custom policy statements from config
     policyStatements.push(...extractCustomPolicyStatements(props.policies));
+    const grantedActions = policyStatements
+      .filter(statement => statement.effect === Effect.ALLOW)
+      .flatMap(statement => statement.actions);
 
     // Build managed policies list
     const managedPolicies =
@@ -1865,7 +1892,7 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       );
     }
 
-    return mdaaRole;
+    return { role: mdaaRole, grantedActions };
   }
 
   /**
@@ -1884,14 +1911,21 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   }
 
   /**
-   * Creates the containment runbooks unless `containment.enabled` is `false`. A referenced role gets no
-   * headroom check, since MDAA cannot see what is attached to it.
+   * Creates the containment runbooks unless `containment.enabled` is `false`, which `containment.autoContain`
+   * cannot be combined with. A referenced role gets no headroom check, since MDAA cannot see what is attached
+   * to it.
    */
   private createContainment(
     props: BedrockAgentcoreRuntimeL3ConstructProps,
     runtimeRole: MdaaRole | MdaaRoleRef,
   ): RuntimeContainment | undefined {
     if (props.containment?.enabled === false) {
+      if (props.containment.autoContain) {
+        throw new Error(
+          'containment.autoContain starts the contain runbook, which containment.enabled: false does not create. ' +
+            'Remove containment.autoContain, or remove containment.enabled: false.',
+        );
+      }
       return undefined;
     }
 
@@ -1921,6 +1955,104 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       executionRoleArn: this.getRoleArn(runtimeRole),
       maxLifetimeSeconds: props.lifecycleConfiguration?.maxLifetime ?? AGENTCORE_DEFAULT_MAX_LIFETIME_SECONDS,
     });
+  }
+
+  /**
+   * Validates `containment.autoContain` and creates its rule. Fails synth on an event source the rule could
+   * never see or one the execution role is granted, or approvals `aws:approve` would refuse, and warns where
+   * the rule works but a human may not hear of a match.
+   */
+  private createAutoContainment(
+    props: BedrockAgentcoreRuntimeL3ConstructProps,
+    inputs: {
+      autoContain: AutoContainProperty;
+      containment: RuntimeContainment;
+      executionRoleArn: string;
+      /** Actions the created execution role is granted; undefined for a `roleArn` role. */
+      executionRoleGrantedActions?: string[];
+      notificationTopic?: ITopic;
+    },
+  ): RuntimeAutoContainment {
+    const { minRequiredApprovals } = inputs.autoContain;
+    // aws:approve matches approvers as given, so surrounding spaces from the config are not passed on.
+    const approvers = inputs.autoContain.approvers?.map(approver => approver.trim());
+    const eventSources = resolveAutoContainEventSources(inputs.autoContain.eventSources);
+    if (inputs.executionRoleGrantedActions) {
+      validateAutoContainPolicyOverlap(eventSources, inputs.executionRoleGrantedActions);
+    }
+    validateAutoContainApprovers(approvers);
+    validateAutoContainMinApprovals(approvers, minRequiredApprovals);
+    this.addAutoContainWarnings(
+      props,
+      validateAutoContainRegion(eventSources, Stack.of(this).region),
+      inputs.notificationTopic,
+    );
+
+    return new RuntimeAutoContainment(this, 'AutoContainment', {
+      naming: this.props.naming,
+      createParams: this.props.createParams,
+      createOutputs: this.props.createOutputs,
+      runtimeName: props.agentRuntimeName,
+      executionRoleArn: inputs.executionRoleArn,
+      eventSources,
+      approvers,
+      minRequiredApprovals,
+      containment: inputs.containment,
+      notificationTopic: inputs.notificationTopic,
+    });
+  }
+
+  /**
+   * Warns about what `autoContain` cannot check or do at synth: us-east-1-only sources in a Region not known
+   * yet, nobody to notify, an imported topic whose key policy MDAA cannot change, and a referenced role
+   * shared with other users.
+   */
+  private addAutoContainWarnings(
+    props: BedrockAgentcoreRuntimeL3ConstructProps,
+    unresolvedRegionSources: string[],
+    notificationTopic?: ITopic,
+  ): void {
+    if (unresolvedRegionSources.length > 0) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-runtime:autoContainUsEast1OnlySource',
+        `containment.autoContain.eventSources lists ${unresolvedRegionSources.join(', ')}, which CloudTrail records ` +
+          `only in us-east-1. The stack's Region is not known at synth, so the rule matches them only if it deploys there.`,
+      );
+    }
+    if (!notificationTopic) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-runtime:autoContainNoTopic',
+        'containment.autoContain has no alarms topic to notify, so containment starts, and waits for approval ' +
+          'when approvers are set, without notifying anyone. Add an alarms block with createNotificationTopic ' +
+          'or notificationTopicArn.',
+      );
+    } else if (!props.alarms?.createNotificationTopic && props.alarms?.notificationTopicArn) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-runtime:autoContainImportedTopic',
+        `containment.autoContain notifies the existing SNS topic ${props.alarms.notificationTopicArn} through a ` +
+          `delivery role. If that topic is CMK-encrypted, its key policy must let the role use the key, which ` +
+          `MDAA cannot grant for a topic it did not create, or the notifications are dropped.`,
+      );
+    }
+    if (props.roleArn) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-agentcore-runtime:autoContainReferencedRole',
+        `containment.autoContain matches denied calls by the referenced execution role ${props.roleArn}, so a ` +
+          `denied call by any user of that role contains it, not only one by this runtime. MDAA cannot see the ` +
+          `role's grants either, so make sure it is granted none of the services in eventSources.`,
+      );
+    }
+  }
+
+  /**
+   * Imports the topic `alarms.notificationTopicArn` names, once, for every rule that notifies it. Undefined
+   * when the alarms block creates its own topic or names none.
+   */
+  private importNotificationTopic(alarms?: AlarmsConfiguration): ITopic | undefined {
+    if (!alarms?.notificationTopicArn || alarms.createNotificationTopic) {
+      return undefined;
+    }
+    return Topic.fromTopicArn(this, 'EventBridgeAlertTopic', alarms.notificationTopicArn);
   }
 
   private getRoleArn(role: MdaaRole | MdaaRoleRef): string {

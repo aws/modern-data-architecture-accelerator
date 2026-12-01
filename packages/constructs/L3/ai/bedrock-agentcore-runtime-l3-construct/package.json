@@ -24,8 +24,10 @@
   "types": "lib/index.d.ts",
   "devDependencies": {
     "@aws-mdaa/agentcore-shared": "1.10.1",
+    "@aws-mdaa/cloudwatch-constructs": "1.10.1",
     "@aws-mdaa/construct": "1.10.1",
     "@aws-mdaa/ec2-constructs": "1.10.1",
+    "@aws-mdaa/eventbridge-constructs": "1.10.1",
     "@aws-mdaa/iam-constructs": "1.10.1",
     "@aws-mdaa/iam-role-helper": "1.10.1",
     "@aws-mdaa/kms-constructs": "1.10.1",
@@ -46,8 +48,10 @@
   },
   "peerDependencies": {
     "@aws-mdaa/agentcore-shared": "1.10.1",
+    "@aws-mdaa/cloudwatch-constructs": "1.10.1",
     "@aws-mdaa/construct": "1.10.1",
     "@aws-mdaa/ec2-constructs": "1.10.1",
+    "@aws-mdaa/eventbridge-constructs": "1.10.1",
     "@aws-mdaa/iam-constructs": "1.10.1",
     "@aws-mdaa/iam-role-helper": "1.10.1",
     "@aws-mdaa/kms-constructs": "1.10.1",
@@ -63,8 +67,10 @@
   "dependencies": {
     "@aws-mdaa/agentcore-shared": "1.10.1",
     "@aws-mdaa/ai-helper": "1.10.1",
+    "@aws-mdaa/cloudwatch-constructs": "1.10.1",
     "@aws-mdaa/construct": "1.10.1",
     "@aws-mdaa/ec2-constructs": "1.10.1",
+    "@aws-mdaa/eventbridge-constructs": "1.10.1",
     "@aws-mdaa/iam-constructs": "1.10.1",
     "@aws-mdaa/iam-role-helper": "1.10.1",
     "@aws-mdaa/kms-constructs": "1.10.1",

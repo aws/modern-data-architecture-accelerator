@@ -15,8 +15,9 @@ import { join } from 'node:path';
 /**
  * Containment runbooks for the runtime's execution role. Enabled by default: the module creates a
  * deny-all containment policy (unattached), `contain` and `release` Systems Manager Automation runbooks
- * that attach and detach it, an automation role for each runbook, and two responder policies (unattached)
- * that grant permission to start each runbook. Nothing changes for the agent until `contain` is run.
+ * that attach and detach it, an automation role for each runbook, and two responder policies that grant
+ * permission to start each runbook, for customers to attach to their own roles (the auto-contain rule's
+ * target role, when `autoContain` is set, holds the contain one). Nothing changes for the agent until `contain` is run.
  *
  * Use cases: incident response on a compromised agent, automated containment from GuardDuty or DNS
  * Firewall findings, opting out where incident response runs centrally
@@ -39,6 +40,83 @@ export interface ContainmentProperty {
    * @default true
    **/
   readonly enabled?: boolean;
+  /**
+   * Starts `contain` automatically when the execution role is denied a call to a listed service. Opt-in:
+   * the presence of the block enables it. A match is an outage: the agent stays contained until someone runs
+   * `release`, which refuses until the release gate opens (at least about 9 hours with defaults) unless
+   * forced, so list only services a working agent never calls.
+   *
+   * Use cases: automatic containment without cross-account detection wiring, a second signal that names
+   * the runtime directly
+   *
+   * AWS: EventBridge rule on CloudTrail events -> Systems Manager Automation (`contain`), plus the alarms
+   * SNS topic when there is one
+   *
+   * Validation: Optional; AutoContainProperty; requires containment enabled and a CloudTrail trail
+   * logging read and write management events
+   **/
+  readonly autoContain?: AutoContainProperty;
+}
+
+/**
+ * Automatic containment on the execution role's own denied calls. MDAA creates an EventBridge rule
+ * matching CloudTrail events in which this runtime's execution role was denied a call to a listed service,
+ * targeting the `contain` runbook and the alarms topic. Denied read-only calls match too, since most
+ * reconnaissance is `Describe*`, `List*` and `Get*`.
+ *
+ * Use cases: containing a prompt-injected agent that probes its permissions
+ *
+ * AWS: EventBridge rule (state `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`), target role, SSM Automation
+ *
+ * Validation: Optional; omit eventSources for the default list
+ */
+export interface AutoContainProperty {
+  /**
+   * CloudTrail event sources whose denied calls by the execution role start `contain`. Replaces the
+   * default list rather than extending it. IAM, Organizations and CloudFront events are logged only in
+   * us-east-1, so listing them fails synth when the stack's Region is known and is another one, and warns
+   * when the Region is unresolved at synth. A source whose service the execution role is granted, by the
+   * module or by `policies`, fails synth, because a call just outside the grant would contain a healthy agent.
+   *
+   * Use cases: adding services the agent has no business calling, removing one the agent uses
+   *
+   * AWS: EventBridge `detail.eventSource` pattern match
+   *
+   * Validation: Optional; String[]; non-empty; each `<service>.amazonaws.com`
+   * @default ["ec2.amazonaws.com", "cloudtrail.amazonaws.com", "guardduty.amazonaws.com"]
+   * @minItems 1
+   **/
+  readonly eventSources?: string[];
+  /**
+   * Principals passed to `contain` as its `Approvers` input, any one of whom must approve before the
+   * containment policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, as
+   * `aws:approve` accepts them. Approval requests send no notification of their own, so pair this with an
+   * `alarms` topic. Omit to contain immediately.
+   *
+   * Use cases: requiring a human before the outage
+   *
+   * AWS: `aws:approve` step in the `contain` Automation runbook
+   *
+   * Validation: Optional; String[]; 1 to 10 entries, the `aws:approve` maximum
+   * @minItems 1
+   * @maxItems 10
+   **/
+  readonly approvers?: string[];
+  /**
+   * How many of `approvers`, each a different principal, must approve before the containment policy is
+   * attached. Passed to `contain` as its `MinRequiredApprovals` input.
+   *
+   * Use cases: requiring two people to approve an automatic outage
+   *
+   * AWS: `MinRequiredApprovals` of the `aws:approve` step in the `contain` Automation runbook
+   *
+   * Validation: Optional; Integer; 1 to the number of approvers
+   * @default 1
+   * @TJS-type integer
+   * @minimum 1
+   * @maximum 10
+   **/
+  readonly minRequiredApprovals?: number;
 }
 
 /** Tag the `contain` runbook writes on the execution role; the `release` runbook's gate is measured from it. */
@@ -63,6 +141,13 @@ const EXECUTE_AWS_API_ACTION = 'aws:executeAwsApi';
 // Both runbooks resolve the role name from its ARN first; later steps read it from this output.
 const RESOLVE_ROLE_STEP = 'ResolveExecutionRole';
 const EXECUTION_ROLE_NAME = `{{ ${RESOLVE_ROLE_STEP}.RoleName }}`;
+
+const ATTACH_STEP = 'AttachContainmentPolicy';
+const DETACH_STEP = 'DetachContainmentPolicy';
+const STOP_SESSIONS_STEP = 'StopSessions';
+const SKIP_IF_CONTAINED_SCRIPT = 'check_contained.py';
+const BOOLEAN_TYPE = 'Boolean';
+const CHECK_APPROVERS_STEP = 'CheckApprovers';
 
 // AWS reserves these as SSM document name prefixes; CreateDocument rejects them at deploy.
 const RESERVED_DOCUMENT_NAME_PREFIXES = ['aws', 'amazon', 'amzn'];
@@ -196,9 +281,9 @@ function formatHours(seconds: number): string {
  * Deploys the containment mechanism for one AgentCore runtime: an unattached deny-all policy for the
  * execution role, `contain` and `release` Automation runbooks, and a separate automation role for each
  * runbook. Both roles trust only Systems Manager Automation executions in this account. The contain role can only
- * attach the containment policy, write the containment tag and stop sessions; the release role can only
- * detach it, remove the tag and read the role. Unattached responder policies grant starting each runbook
- * with its own role, so holding the contain grant never confers the ability to release.
+ * attach the containment policy, write the containment tag, read the role's attached policies and stop
+ * sessions; the release role can only detach it, remove the tag and read the role. Responder policies grant
+ * starting each runbook with its own role, so holding the contain grant never confers the ability to release.
  *
  * Every AWS call made with the execution role is denied except log writes to the runtime's own log groups,
  * so the contained agent's activity is still recorded. Running sessions are cut off at their next AWS call,
@@ -213,6 +298,8 @@ export class RuntimeContainment extends Construct {
   public readonly containResponderPolicy: MdaaManagedPolicy;
   public readonly releaseResponderPolicy: MdaaManagedPolicy;
   private readonly props: RuntimeContainmentProps;
+  /** Name of the `contain` document, which its deduplication step looks up active runs of. */
+  private readonly containRunbookName: string;
 
   constructor(scope: Construct, id: string, props: RuntimeContainmentProps) {
     super(scope, id);
@@ -223,6 +310,7 @@ export class RuntimeContainment extends Construct {
     this.releaseAutomationRole = this.createAutomationRole('release');
 
     const containRunbookName = this.runbookName('contain');
+    this.containRunbookName = containRunbookName;
     const releaseRunbookName = this.runbookName('release');
     this.containRunbook = this.createRunbook('ContainRunbook', containRunbookName, this.containRunbookContent());
     this.releaseRunbook = this.createRunbook('ReleaseRunbook', releaseRunbookName, this.releaseRunbookContent());
@@ -280,6 +368,20 @@ export class RuntimeContainment extends Construct {
         statements: verb === 'contain' ? this.containAutomationStatements() : this.releaseAutomationStatements(),
       }),
     });
+    if (verb === 'contain') {
+      MdaaNagSuppressions.addCodeResourceSuppressions(policy, [
+        {
+          id: 'AwsSolutions-IAM5',
+          reason:
+            'ssm:DescribeAutomationExecutions supports no resource-level permissions, so it is granted on *, and ' +
+            'ssm:GetAutomationExecution requires the automation-execution resource, whose ID is generated when an ' +
+            "execution starts, so it is granted on this account and Region's executions. Both are read-only: the " +
+            "contain runbook's deduplication step uses them to find earlier active runs of its own document and " +
+            `read the inputs they were started with. See ${SSM_SERVICE_AUTHORIZATION_URL}`,
+          appliesTo: ['Resource::*', { regex: String.raw`/^Resource::arn:.+:ssm:.+:automation-execution\/\*$/` }],
+        },
+      ]);
+    }
     return new MdaaRole(this, `${capitalize(verb)}AutomationRole`, {
       naming: this.props.naming,
       roleName: `agentcore-${verb}-${this.props.runtimeName}`,
@@ -289,15 +391,18 @@ export class RuntimeContainment extends Construct {
     });
   }
 
+  private ssmArnPrefix(): string {
+    const stack = Stack.of(this);
+    return `arn:${stack.partition}:ssm:${stack.region}:${stack.account}`;
+  }
+
   /** Systems Manager, only for Automation executions in this account and region. */
   private automationPrincipal(): ServicePrincipal {
     const stack = Stack.of(this);
     return new ServicePrincipal('ssm.amazonaws.com', {
       conditions: {
         StringEquals: { 'aws:SourceAccount': stack.account },
-        ArnLike: {
-          'aws:SourceArn': `arn:${stack.partition}:ssm:${stack.region}:${stack.account}:automation-execution/*`,
-        },
+        ArnLike: { 'aws:SourceArn': `${this.ssmArnPrefix()}:automation-execution/*` },
       },
     });
   }
@@ -312,6 +417,28 @@ export class RuntimeContainment extends Construct {
         effect: Effect.ALLOW,
         actions: ['bedrock-agentcore:StopRuntimeSession'],
         resources: [this.props.runtimeArn, ...this.props.runtimeEndpointArns],
+      }),
+      // SkipIfContained reads the attachments to tell whether the role is already contained.
+      new PolicyStatement({
+        sid: 'ReadAttachedPoliciesForSkip',
+        effect: Effect.ALLOW,
+        actions: ['iam:ListAttachedRolePolicies'],
+        resources: [this.props.executionRoleArn],
+      }),
+      // SkipIfContained also lists this document's active runs, so matches before the first approval do not
+      // each queue a run. The action supports no resource-level permissions, so it takes `*`.
+      new PolicyStatement({
+        sid: 'ListActiveRunsForSkip',
+        effect: Effect.ALLOW,
+        actions: ['ssm:DescribeAutomationExecutions'],
+        resources: ['*'],
+      }),
+      // ...and reads each earlier run's inputs, so only a run on the same approval terms holds this one back.
+      new PolicyStatement({
+        sid: 'ReadActiveRunInputsForSkip',
+        effect: Effect.ALLOW,
+        actions: ['ssm:GetAutomationExecution'],
+        resources: [`${this.ssmArnPrefix()}:automation-execution/*`],
       }),
     ];
   }
@@ -453,7 +580,7 @@ export class RuntimeContainment extends Construct {
         'Attaches the containment policy to the execution role. Every AWS call made with the role is then denied, ' +
           "except log writes to the runtime's own log groups. Running sessions fail at their next AWS call, as do " +
           'new sessions, and credentials copied out of a session are denied too. It stops neither callers nor ' +
-          'session billing.',
+          'session billing. With SkipIfContained, a run on a role that is already contained only stops SessionIds.',
       ),
       assumeRole: '{{ AutomationAssumeRole }}',
       parameters: this.containParameters(),
@@ -477,12 +604,16 @@ export class RuntimeContainment extends Construct {
         default: defaultQualifier,
         allowedValues: this.props.qualifiers,
       },
-      Approvers: {
-        type: 'StringList',
+      ...this.approvalParameters('contain'),
+      SkipIfContained: {
+        type: BOOLEAN_TYPE,
         description:
-          '(Optional) IAM principal ARNs, any one of whom must approve before the policy is attached. ' +
-          'Leave empty to contain immediately.',
-        default: [],
+          'When true and the containment policy is already attached, skips approval, the attach and the ' +
+          'containment tag, so the release gate is not pushed out; SessionIds are still stopped. With Approvers, ' +
+          'it also skips while an earlier run with SkipIfContained and the same Approvers and ' +
+          'MinRequiredApprovals is still pending, in progress or waiting, so runs do not pile up waiting for ' +
+          'approval. Set by the auto-contain rule. Leave false by hand, so the run moves the containment time forward.',
+        default: false,
       },
     };
   }
@@ -490,34 +621,19 @@ export class RuntimeContainment extends Construct {
   private containSteps(): { [key: string]: unknown }[] {
     return [
       this.resolveRoleStep(),
-      this.scriptStep({
-        name: 'CheckApprovers',
-        file: 'has_approvers.py',
-        payload: { Approvers: '{{ Approvers }}' },
-        outputs: [payloadOutput('HasApprovers', 'Boolean')],
+      ...this.skipIfContainedSteps({
+        name: 'CheckContained',
+        next: CHECK_APPROVERS_STEP,
+        skipIfEarlierRunActive: true,
       }),
-      {
-        name: 'BranchOnApprovers',
-        action: 'aws:branch',
-        inputs: {
-          Choices: [
-            { NextStep: 'WaitForApproval', Variable: '{{ CheckApprovers.HasApprovers }}', BooleanEquals: true },
-          ],
-          Default: 'AttachContainmentPolicy',
-        },
-      },
-      {
-        name: 'WaitForApproval',
-        action: 'aws:approve',
-        onFailure: 'Abort',
-        inputs: {
-          Approvers: '{{ Approvers }}',
-          MinRequiredApprovals: 1,
-          Message: `Approve containment of Bedrock AgentCore runtime ${this.props.runtimeArn}. Every AWS call made with its execution role will be denied until release.`,
-        },
-      },
+      ...this.approvalSteps(
+        ATTACH_STEP,
+        `Approve containment of Bedrock AgentCore runtime ${this.props.runtimeArn}. Every AWS call made with its execution role will be denied until release.`,
+      ),
+      // Executions queued behind the first approval find the role contained once they are approved.
+      ...this.skipIfContainedSteps({ name: 'RecheckContained', next: ATTACH_STEP, skipIfEarlierRunActive: false }),
       this.iamStep({
-        name: 'AttachContainmentPolicy',
+        name: ATTACH_STEP,
         onFailure: 'Abort',
         api: 'AttachRolePolicy',
         inputs: { RoleName: EXECUTION_ROLE_NAME, PolicyArn: this.containmentPolicy.managedPolicyArn },
@@ -526,7 +642,7 @@ export class RuntimeContainment extends Construct {
       // before the execution reports Failed. Without the tag, release requires Force.
       this.scriptStep({
         name: 'RecordContainmentTime',
-        onFailure: 'step:StopSessions',
+        onFailure: `step:${STOP_SESSIONS_STEP}`,
         file: 'record_containment.py',
         payload: { RoleName: EXECUTION_ROLE_NAME, TagKey: CONTAINMENT_TAG_KEY },
         outputs: [payloadOutput('ContainedAt', 'String')],
@@ -534,7 +650,7 @@ export class RuntimeContainment extends Construct {
       // Not critical: the role is contained whether or not every session stopped. The step's
       // failure message names the sessions it could not stop.
       this.scriptStep({
-        name: 'StopSessions',
+        name: STOP_SESSIONS_STEP,
         isCritical: false,
         onFailure: 'Continue',
         isEnd: true,
@@ -542,6 +658,129 @@ export class RuntimeContainment extends Construct {
         payload: { SessionIds: '{{ SessionIds }}', RuntimeArn: this.props.runtimeArn, Qualifier: '{{ Qualifier }}' },
       }),
     ];
+  }
+
+  /**
+   * Checks whether this run should change nothing, then branches on it. With `SkipIfContained` and the
+   * containment policy already attached, the run goes straight to stopping sessions, so repeated triggers
+   * neither queue approvals nor move the containment tag. Before approval (`skipIfEarlierRunActive`), a run
+   * with `Approvers` also skips while an earlier run on the same approval terms is still active, so matches
+   * before the first approval do not each queue a run; after approval only containment counts, so an approved
+   * run is never held back by another one still waiting. A failed check continues to `next`, since containing
+   * again is the safe direction.
+   */
+  private skipIfContainedSteps(options: {
+    /** The check step's name; its branch is `BranchOn<name>`. */
+    name: string;
+    /** The step to continue to when the run should go on, or when the check fails. */
+    next: string;
+    /** Whether an earlier active run on the same approval terms also makes this run skip. */
+    skipIfEarlierRunActive: boolean;
+  }): { [key: string]: unknown }[] {
+    const { name, next, skipIfEarlierRunActive } = options;
+    return [
+      this.scriptStep({
+        name,
+        onFailure: `step:${next}`,
+        file: SKIP_IF_CONTAINED_SCRIPT,
+        payload: {
+          RoleName: EXECUTION_ROLE_NAME,
+          PolicyArn: this.containmentPolicy.managedPolicyArn,
+          SkipIfContained: '{{ SkipIfContained }}',
+          SkipIfEarlierRunActive: skipIfEarlierRunActive,
+          Approvers: '{{ Approvers }}',
+          MinRequiredApprovals: '{{ MinRequiredApprovals }}',
+          DocumentName: this.containRunbookName,
+          ExecutionId: '{{ automation:EXECUTION_ID }}',
+        },
+        outputs: [payloadOutput('Skip', BOOLEAN_TYPE)],
+      }),
+      {
+        name: `BranchOn${name}`,
+        action: 'aws:branch',
+        inputs: {
+          Choices: [{ NextStep: STOP_SESSIONS_STEP, Variable: `{{ ${name}.Skip }}`, BooleanEquals: true }],
+          Default: next,
+        },
+      },
+    ];
+  }
+
+  /** The `Approvers` and `MinRequiredApprovals` inputs, built the same way for both runbooks. */
+  private approvalParameters(verb: Verb): { [key: string]: unknown } {
+    const gated = verb === 'contain' ? 'the policy is attached' : 'the policy is detached';
+    const withoutApproval = verb === 'contain' ? 'contain immediately' : 'release without approval';
+    return {
+      Approvers: {
+        type: 'StringList',
+        description:
+          `(Optional) Principals who may approve before ${gated}: IAM role ARNs, assumed-role ARNs, IAM user ` +
+          `ARNs or IAM user names, at most 10. Leave empty to ${withoutApproval}.`,
+        default: [],
+      },
+      MinRequiredApprovals: {
+        type: 'Integer',
+        description:
+          `Approvals required before ${gated}, each from a different approver; at most the number of ` +
+          'Approvers. Ignored when Approvers is empty.',
+        default: 1,
+      },
+    };
+  }
+
+  /**
+   * Waits for `MinRequiredApprovals` of `Approvers` when any are named, then continues with the step after
+   * `WaitForApproval`; with no approvers it goes straight to `next`. `aws:branch` cannot test a `StringList`
+   * for emptiness, so a script step turns it into a boolean first.
+   */
+  private approvalSteps(next: string, message: string): { [key: string]: unknown }[] {
+    return [
+      this.scriptStep({
+        name: CHECK_APPROVERS_STEP,
+        file: 'has_approvers.py',
+        payload: { Approvers: '{{ Approvers }}' },
+        outputs: [payloadOutput('HasApprovers', BOOLEAN_TYPE)],
+      }),
+      {
+        name: 'BranchOnApprovers',
+        action: 'aws:branch',
+        inputs: {
+          Choices: [
+            {
+              NextStep: 'WaitForApproval',
+              Variable: `{{ ${CHECK_APPROVERS_STEP}.HasApprovers }}`,
+              BooleanEquals: true,
+            },
+          ],
+          Default: next,
+        },
+      },
+      {
+        name: 'WaitForApproval',
+        action: 'aws:approve',
+        onFailure: 'Abort',
+        inputs: {
+          Approvers: '{{ Approvers }}',
+          MinRequiredApprovals: '{{ MinRequiredApprovals }}',
+          Message: message,
+        },
+      },
+    ];
+  }
+
+  private releaseGateStep(name: string): { [key: string]: unknown } {
+    return this.scriptStep({
+      name,
+      onFailure: 'Abort',
+      file: 'release_gate.py',
+      payload: {
+        RoleName: EXECUTION_ROLE_NAME,
+        TagKey: CONTAINMENT_TAG_KEY,
+        MaxLifetimeSeconds: this.props.maxLifetimeSeconds,
+        Force: '{{ Force }}',
+      },
+      outputs: [payloadOutput('GateStatus', 'String')],
+    });
   }
 
   private releaseRunbookContent(): object {
@@ -554,35 +793,33 @@ export class RuntimeContainment extends Construct {
           `(${formatHours(this.props.maxLifetimeSeconds)}), plus the role's MaxSessionDuration. Until then, a ` +
           'session that was running at containment may still hold credentials that would work again on release. ' +
           'Sessions started or resumed while contained are not covered, so block new invocations before relying ' +
-          'on the gate.',
+          'on the gate. With Approvers, it also waits for MinRequiredApprovals of them, and checks the gate again ' +
+          'once approved; Force skips the gate, not the approval.',
       ),
       assumeRole: '{{ AutomationAssumeRole }}',
       parameters: {
         AutomationAssumeRole: this.assumeRoleParameter('release'),
         Force: {
-          type: 'Boolean',
+          type: BOOLEAN_TYPE,
           description:
             "Skips the release gate. Use only after stopping the live sessions by ID and revoking the role's " +
             'active sessions.',
           default: false,
         },
+        ...this.approvalParameters('release'),
       },
       mainSteps: [
         this.resolveRoleStep(),
-        this.scriptStep({
-          name: 'CheckReleaseGate',
-          onFailure: 'Abort',
-          file: 'release_gate.py',
-          payload: {
-            RoleName: EXECUTION_ROLE_NAME,
-            TagKey: CONTAINMENT_TAG_KEY,
-            MaxLifetimeSeconds: this.props.maxLifetimeSeconds,
-            Force: '{{ Force }}',
-          },
-          outputs: [payloadOutput('GateStatus', 'String')],
-        }),
+        // Checked first so approvers are not asked to approve a release that would be refused.
+        this.releaseGateStep('CheckReleaseGate'),
+        ...this.approvalSteps(
+          DETACH_STEP,
+          `Approve release of Bedrock AgentCore runtime ${this.props.runtimeArn}. Its execution role's AWS calls will be allowed again.`,
+        ),
+        // Checked again because the role may have been contained afresh, moving the gate, during approval.
+        this.releaseGateStep('RecheckReleaseGate'),
         this.iamStep({
-          name: 'DetachContainmentPolicy',
+          name: DETACH_STEP,
           onFailure: 'Abort',
           api: 'DetachRolePolicy',
           inputs: { RoleName: EXECUTION_ROLE_NAME, PolicyArn: this.containmentPolicy.managedPolicyArn },
@@ -599,8 +836,9 @@ export class RuntimeContainment extends Construct {
   }
 
   /**
-   * Creates the unattached policy a customer attaches to the principals allowed to start one runbook. It
-   * passes only that runbook's automation role, so the contain grant cannot be used to release.
+   * Creates the policy for the principals allowed to start one runbook: customers attach it to their own
+   * roles, and the auto-contain rule's target role holds the contain one. It passes only that runbook's
+   * automation role, so the contain grant cannot be used to release.
    */
   private createResponderPolicy(verb: Verb, runbookName: string, runbookParam: MdaaParamAndOutput): MdaaManagedPolicy {
     const policy = new MdaaManagedPolicy(this, `${capitalize(verb)}ResponderPolicy`, {
@@ -628,8 +866,7 @@ export class RuntimeContainment extends Construct {
   }
 
   private responderStatements(verb: Verb, runbookName: string, runbookParam: MdaaParamAndOutput): PolicyStatement[] {
-    const stack = Stack.of(this);
-    const ssmArnPrefix = `arn:${stack.partition}:ssm:${stack.region}:${stack.account}`;
+    const ssmArnPrefix = this.ssmArnPrefix();
     const automationExecutions = `${ssmArnPrefix}:automation-execution/*`;
     return [
       new PolicyStatement({

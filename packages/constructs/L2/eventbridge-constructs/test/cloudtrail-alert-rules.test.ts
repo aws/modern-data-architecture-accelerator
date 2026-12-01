@@ -361,7 +361,36 @@ describe('createCloudTrailAlertRules', () => {
       // The rule passes the role to EventBridge rather than relying on the service
       // principal; without RoleArn the target would fall back to the wide grant.
       const rule = Object.values(template.findResources('AWS::Events::Rule'))[0];
-      expect(rule.Properties.Targets[0].RoleArn).toBeDefined();
+      const roleId = Object.keys(template.findResources('AWS::IAM::Role')).find(id => id.includes('NotificationRole'));
+      expect(roleId).toBeDefined();
+      expect(rule.Properties.Targets[0].RoleArn).toEqual({ 'Fn::GetAtt': [roleId, 'Arn'] });
+    });
+
+    test('trusts EventBridge for the delivery role only on behalf of this rule in this account', () => {
+      createCloudTrailAlertRules(testApp.testStack, 'Alerts', {
+        ...baseProps(),
+        rules: { 'auth-failure': { errorCodes: ['AccessDenied'] } },
+      });
+
+      const template = Template.fromStack(testApp.testStack);
+      const rule = Object.values(template.findResources('AWS::Events::Rule'))[0];
+      template.hasResourceProperties('AWS::IAM::Role', {
+        AssumeRolePolicyDocument: {
+          Statement: [
+            {
+              Action: 'sts:AssumeRole',
+              Effect: 'Allow',
+              Principal: { Service: 'events.amazonaws.com' },
+              Condition: {
+                StringEquals: {
+                  'aws:SourceAccount': 'test-account',
+                  'aws:SourceArn': `arn:test-partition:events:test-region:test-account:rule/${rule.Properties.Name}`,
+                },
+              },
+            },
+          ],
+        },
+      });
     });
 
     // REGRESSION GUARD: CDK's default (authorizeUsingRole omitted) adds an

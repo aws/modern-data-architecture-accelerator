@@ -1244,37 +1244,12 @@
             },
             "RoleArn": {
               "Fn::GetAtt": [
-                "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureEventsRole213F46D2",
+                "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A",
                 "Arn"
               ]
             }
           }
         ]
-      },
-      "Metadata": {
-        "cdk_nag": {
-          "rules_to_suppress": [
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "HIPAA.Security-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "PCI.DSS.321-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
-              "id": "AwsSolutions-IAM5",
-              "applies_to": [
-                "Action::kms:GenerateDataKey*"
-              ]
-            }
-          ]
-        }
       }
     },
     "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureeventbridgeruleauthfailuretestAgentRuntimenamessmF1CDDDBC": {
@@ -1291,31 +1266,6 @@
         "Type": "String",
         "Value": {
           "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailure42157EA8"
-        }
-      },
-      "Metadata": {
-        "cdk_nag": {
-          "rules_to_suppress": [
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "HIPAA.Security-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "PCI.DSS.321-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
-              "id": "AwsSolutions-IAM5",
-              "applies_to": [
-                "Action::kms:GenerateDataKey*"
-              ]
-            }
-          ]
         }
       }
     },
@@ -1337,40 +1287,21 @@
             "Arn"
           ]
         }
-      },
-      "Metadata": {
-        "cdk_nag": {
-          "rules_to_suppress": [
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "HIPAA.Security-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "PCI.DSS.321-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
-              "id": "AwsSolutions-IAM5",
-              "applies_to": [
-                "Action::kms:GenerateDataKey*"
-              ]
-            }
-          ]
-        }
       }
     },
-    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureEventsRole213F46D2": {
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A": {
       "Type": "AWS::IAM::Role",
       "Properties": {
         "AssumeRolePolicyDocument": {
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account",
+                  "aws:SourceArn": "arn:test-partition:events:test-region:test-account:rule/test-org-test-env-test-domain-test-bedrock-agentcore-r--7bb0f74c"
+                }
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "events.amazonaws.com"
@@ -1379,6 +1310,8 @@
           ],
           "Version": "2012-10-17"
         },
+        "Description": "Publishes the matches of one EventBridge rule to its notification topic",
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-agentcore-ru--8f4797e",
         "Tags": [
           {
             "Key": "mdaa_cdk_app",
@@ -1406,19 +1339,19 @@
         "cdk_nag": {
           "rules_to_suppress": [
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "NIST.800.53.R5-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "HIPAA.Security-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "PCI.DSS.321-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
               "id": "AwsSolutions-IAM5",
               "applies_to": [
                 "Action::kms:GenerateDataKey*"
@@ -1428,7 +1361,139 @@
         }
       }
     },
-    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureEventsRoleDefaultPolicyE137EE6E": {
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleroleauthfailuretestAgentRuntimenotifyarnssmEA270E44": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-main/role/auth-failure-testagentruntime-notify/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A",
+            "Arn"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Action::kms:GenerateDataKey*"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleroleauthfailuretestAgentRuntimenotifyidssm9A1C3909": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-main/role/auth-failure-testagentruntime-notify/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A",
+            "RoleId"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Action::kms:GenerateDataKey*"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleroleauthfailuretestAgentRuntimenotifynamessm1EDE8DD3": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-main/role/auth-failure-testagentruntime-notify/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Action::kms:GenerateDataKey*"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleDefaultPolicyA58DC65F": {
       "Type": "AWS::IAM::Policy",
       "Properties": {
         "PolicyDocument": {
@@ -1456,10 +1521,10 @@
           ],
           "Version": "2012-10-17"
         },
-        "PolicyName": "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureEventsRoleDefaultPolicyE137EE6E",
+        "PolicyName": "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleDefaultPolicyA58DC65F",
         "Roles": [
           {
-            "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureEventsRole213F46D2"
+            "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A"
           }
         ]
       },
@@ -1467,19 +1532,19 @@
         "cdk_nag": {
           "rules_to_suppress": [
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "NIST.800.53.R5-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "HIPAA.Security-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "PCI.DSS.321-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
               "id": "AwsSolutions-IAM5",
               "applies_to": [
                 "Action::kms:GenerateDataKey*"
@@ -1601,7 +1666,7 @@
             },
             "RoleArn": {
               "Fn::GetAtt": [
-                "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeEventsRole40394763",
+                "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9",
                 "Arn"
               ]
             }
@@ -1611,31 +1676,6 @@
             "Id": "Target1"
           }
         ]
-      },
-      "Metadata": {
-        "cdk_nag": {
-          "rules_to_suppress": [
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "HIPAA.Security-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "PCI.DSS.321-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
-              "id": "AwsSolutions-IAM5",
-              "applies_to": [
-                "Action::kms:GenerateDataKey*"
-              ]
-            }
-          ]
-        }
       }
     },
     "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeeventbridgeruleconfigchangetestAgentRuntimenamessm62DFC739": {
@@ -1652,31 +1692,6 @@
         "Type": "String",
         "Value": {
           "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeF457F32E"
-        }
-      },
-      "Metadata": {
-        "cdk_nag": {
-          "rules_to_suppress": [
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "HIPAA.Security-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "PCI.DSS.321-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
-              "id": "AwsSolutions-IAM5",
-              "applies_to": [
-                "Action::kms:GenerateDataKey*"
-              ]
-            }
-          ]
         }
       }
     },
@@ -1698,40 +1713,21 @@
             "Arn"
           ]
         }
-      },
-      "Metadata": {
-        "cdk_nag": {
-          "rules_to_suppress": [
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "HIPAA.Security-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
-              "id": "PCI.DSS.321-IAMNoInlinePolicy"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
-              "id": "AwsSolutions-IAM5",
-              "applies_to": [
-                "Action::kms:GenerateDataKey*"
-              ]
-            }
-          ]
-        }
       }
     },
-    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeEventsRole40394763": {
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9": {
       "Type": "AWS::IAM::Role",
       "Properties": {
         "AssumeRolePolicyDocument": {
           "Statement": [
             {
               "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account",
+                  "aws:SourceArn": "arn:test-partition:events:test-region:test-account:rule/test-org-test-env-test-domain-test-bedrock-agentcore-r--33bd14f0"
+                }
+              },
               "Effect": "Allow",
               "Principal": {
                 "Service": "events.amazonaws.com"
@@ -1740,6 +1736,8 @@
           ],
           "Version": "2012-10-17"
         },
+        "Description": "Publishes the matches of one EventBridge rule to its notification topic",
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-agentcore-r--79be7b5a",
         "Tags": [
           {
             "Key": "mdaa_cdk_app",
@@ -1767,19 +1765,19 @@
         "cdk_nag": {
           "rules_to_suppress": [
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "NIST.800.53.R5-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "HIPAA.Security-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "PCI.DSS.321-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
               "id": "AwsSolutions-IAM5",
               "applies_to": [
                 "Action::kms:GenerateDataKey*"
@@ -1789,7 +1787,139 @@
         }
       }
     },
-    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeEventsRoleDefaultPolicyD875EB6F": {
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleroleconfigchangetestAgentRuntimenotifyarnssm8B19382C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-main/role/config-change-testagentruntime-notify/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9",
+            "Arn"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Action::kms:GenerateDataKey*"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleroleconfigchangetestAgentRuntimenotifyidssm31DEA825": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-main/role/config-change-testagentruntime-notify/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9",
+            "RoleId"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Action::kms:GenerateDataKey*"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleroleconfigchangetestAgentRuntimenotifynamessm86E7F965": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-main/role/config-change-testagentruntime-notify/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Action::kms:GenerateDataKey*"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleDefaultPolicy39B8EA8D": {
       "Type": "AWS::IAM::Policy",
       "Properties": {
         "PolicyDocument": {
@@ -1817,10 +1947,10 @@
           ],
           "Version": "2012-10-17"
         },
-        "PolicyName": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeEventsRoleDefaultPolicyD875EB6F",
+        "PolicyName": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleDefaultPolicy39B8EA8D",
         "Roles": [
           {
-            "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeEventsRole40394763"
+            "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9"
           }
         ]
       },
@@ -1828,19 +1958,19 @@
         "cdk_nag": {
           "rules_to_suppress": [
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "NIST.800.53.R5-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "HIPAA.Security-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] Role is created by the CDK EventBridge target solely to publish this rule to its notification topic, so a managed policy would be less scoped, not more. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] CDK's SNS target grants this role publish on one notification topic, and use of that topic's key, as an inline policy. The role exists only to publish one rule's matches, so a managed policy would be no more scoped. Matches the EventBridge target-role suppression in @aws-mdaa/dataops-stepfunction-l3-construct.",
               "id": "PCI.DSS.321-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/cloudtrail-alert-rules.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
+              "reason": "[MDAA:@aws-mdaa/eventbridge-constructs/lib/notification-target.ts] kms:GenerateDataKey* is an action family required for SNS envelope encryption, not a resource wildcard - the trailing * is part of the action name and resources stay scoped to this topic and its key. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html",
               "id": "AwsSolutions-IAM5",
               "applies_to": [
                 "Action::kms:GenerateDataKey*"
@@ -2797,6 +2927,36 @@
         "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:eventbridge-rule:authfailuretestagentruntime:arn"
       }
     },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleroleauthfailuretestAgentRuntimenotifyarnout51BCEA58": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:role:authfailuretestagentruntimenotify:arn"
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleroleauthfailuretestAgentRuntimenotifyidoutE42FD17C": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:role:authfailuretestagentruntimenotify:id"
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRoleroleauthfailuretestAgentRuntimenotifynameoutF33DBA13": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleauthfailureNotificationRole11ADD16A"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:role:authfailuretestagentruntimenotify:name"
+      }
+    },
     "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeeventbridgeruleconfigchangetestAgentRuntimenameoutCBFE5D88": {
       "Value": {
         "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeF457F32E"
@@ -2814,6 +2974,36 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:eventbridge-rule:configchangetestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleroleconfigchangetestAgentRuntimenotifyarnout8563358E": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:role:configchangetestagentruntimenotify:arn"
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleroleconfigchangetestAgentRuntimenotifyidout38ACCABF": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:role:configchangetestagentruntimenotify:id"
+      }
+    },
+    "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRoleroleconfigchangetestAgentRuntimenotifynameout728E799C": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeEventBridgeAlertsRuleconfigchangeNotificationRole64CA97F9"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-main:role:configchangetestagentruntimenotify:name"
       }
     },
     "bedrockagentcoreruntimeagentRuntimetestAgentRuntimearnoutA7A7C358": {

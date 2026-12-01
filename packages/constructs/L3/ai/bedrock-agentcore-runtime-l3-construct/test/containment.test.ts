@@ -183,12 +183,33 @@ describe('Runtime containment', () => {
       }
     });
 
-    test('lets the contain role only attach the containment policy, tag the role and stop sessions', () => {
+    test('lets the contain role only attach the containment policy, tag the role, stop sessions and read attachments and runs', () => {
       expect(statements(template, 'ContainmentContainAutomationPolicy').map(s => s.Sid)).toEqual([
         'AttachContainmentPolicyOnly',
         'TagContainmentTimeOnly',
         'StopRuntimeSessions',
+        'ReadAttachedPoliciesForSkip',
+        'ListActiveRunsForSkip',
+        'ReadActiveRunInputsForSkip',
       ]);
+      expect(statement(template, 'ContainmentContainAutomationPolicy', 'ReadAttachedPoliciesForSkip')).toEqual({
+        Sid: 'ReadAttachedPoliciesForSkip',
+        Effect: 'Allow',
+        Action: 'iam:ListAttachedRolePolicies',
+        Resource: { 'Fn::GetAtt': [executionRoleId, 'Arn'] },
+      });
+      expect(statement(template, 'ContainmentContainAutomationPolicy', 'ListActiveRunsForSkip')).toEqual({
+        Sid: 'ListActiveRunsForSkip',
+        Effect: 'Allow',
+        Action: 'ssm:DescribeAutomationExecutions',
+        Resource: '*',
+      });
+      expect(statement(template, 'ContainmentContainAutomationPolicy', 'ReadActiveRunInputsForSkip')).toEqual({
+        Sid: 'ReadActiveRunInputsForSkip',
+        Effect: 'Allow',
+        Action: 'ssm:GetAutomationExecution',
+        Resource: 'arn:test-partition:ssm:test-region:test-account:automation-execution/*',
+      });
       expect(statement(template, 'ContainmentContainAutomationPolicy', 'AttachContainmentPolicyOnly')).toEqual({
         Sid: 'AttachContainmentPolicyOnly',
         Effect: 'Allow',
@@ -296,9 +317,13 @@ describe('Runtime containment', () => {
       const content = runbook(template, 'ContainRunbook');
       expect(content.mainSteps.map(s => s.name)).toEqual([
         'ResolveExecutionRole',
+        'CheckContained',
+        'BranchOnCheckContained',
         'CheckApprovers',
         'BranchOnApprovers',
         'WaitForApproval',
+        'RecheckContained',
+        'BranchOnRecheckContained',
         'AttachContainmentPolicy',
         'RecordContainmentTime',
         'StopSessions',
@@ -310,7 +335,7 @@ describe('Runtime containment', () => {
       expect(step(content, 'WaitForApproval')).toMatchObject({
         action: 'aws:approve',
         onFailure: 'Abort',
-        inputs: { Approvers: '{{ Approvers }}', MinRequiredApprovals: 1 },
+        inputs: { Approvers: '{{ Approvers }}', MinRequiredApprovals: '{{ MinRequiredApprovals }}' },
       });
       expect(step(content, 'AttachContainmentPolicy')).toMatchObject({
         action: 'aws:executeAwsApi',
@@ -324,6 +349,52 @@ describe('Runtime containment', () => {
       });
       expect(content.parameters.Approvers).toMatchObject({ type: 'StringList', default: [] });
       expect(content.parameters.SessionIds).toMatchObject({ type: 'StringList', default: [] });
+    });
+
+    test('contain takes SkipIfContained, off by default, so a run by hand still moves the containment time', () => {
+      expect(runbook(template, 'ContainRunbook').parameters.SkipIfContained).toMatchObject({
+        type: 'Boolean',
+        default: false,
+      });
+    });
+
+    test.each([
+      ['CheckContained', 'CheckApprovers', true],
+      ['RecheckContained', 'AttachContainmentPolicy', false],
+    ])('%s skips to StopSessions when contained, and otherwise or on failure continues to %s', (name, next, dedupe) => {
+      const content = runbook(template, 'ContainRunbook');
+      const documentName = properties(template, 'AWS::SSM::Document', 'ContainRunbook').Name;
+      expect(step(content, name)).toMatchObject({
+        action: 'aws:executeScript',
+        onFailure: `step:${next}`,
+        inputs: {
+          InputPayload: {
+            RoleName: '{{ ResolveExecutionRole.RoleName }}',
+            PolicyArn: { Ref: containmentPolicyId },
+            SkipIfContained: '{{ SkipIfContained }}',
+            // Only before approval: an approved run is never held back by another still waiting.
+            SkipIfEarlierRunActive: dedupe,
+            // Dedup applies only to a run that waits for approval, and compares these with earlier runs' inputs.
+            Approvers: '{{ Approvers }}',
+            MinRequiredApprovals: '{{ MinRequiredApprovals }}',
+            DocumentName: documentName,
+            ExecutionId: '{{ automation:EXECUTION_ID }}',
+          },
+        },
+        outputs: [{ Name: 'Skip', Selector: '$.Payload.Skip', Type: 'Boolean' }],
+      });
+      expect(step(content, `BranchOn${name}`)).toMatchObject({
+        action: 'aws:branch',
+        inputs: {
+          Choices: [{ NextStep: 'StopSessions', Variable: `{{ ${name}.Skip }}`, BooleanEquals: true }],
+          Default: next,
+        },
+      });
+    });
+
+    test('contain rechecks right after approval, so a run approved after containment changes nothing', () => {
+      const names = runbook(template, 'ContainRunbook').mainSteps.map(s => s.name);
+      expect(names.indexOf('RecheckContained')).toBe(names.indexOf('WaitForApproval') + 1);
     });
 
     test('contain records the time before stopping sessions, and a stop failure does not fail containment', () => {
@@ -353,9 +424,13 @@ describe('Runtime containment', () => {
       expect(embedded(contain, 'ResolveExecutionRole').Script).toBe(script('resolve_role_name.py'));
       expect(embedded(release, 'ResolveExecutionRole').Script).toBe(script('resolve_role_name.py'));
       expect(embedded(contain, 'CheckApprovers').Script).toBe(script('has_approvers.py'));
+      expect(embedded(contain, 'CheckContained').Script).toBe(script('check_contained.py'));
+      expect(embedded(contain, 'RecheckContained').Script).toBe(script('check_contained.py'));
       expect(embedded(contain, 'RecordContainmentTime').Script).toBe(script('record_containment.py'));
       expect(embedded(contain, 'StopSessions').Script).toBe(script('stop_sessions.py'));
       expect(embedded(release, 'CheckReleaseGate').Script).toBe(script('release_gate.py'));
+      expect(embedded(release, 'RecheckReleaseGate').Script).toBe(script('release_gate.py'));
+      expect(embedded(release, 'CheckApprovers').Script).toBe(script('has_approvers.py'));
       expect(embedded(release, 'CheckReleaseGate')).toMatchObject({ Runtime: 'python3.12', Handler: 'handler' });
     });
 
@@ -364,6 +439,10 @@ describe('Runtime containment', () => {
       expect(content.mainSteps.map(s => s.name)).toEqual([
         'ResolveExecutionRole',
         'CheckReleaseGate',
+        'CheckApprovers',
+        'BranchOnApprovers',
+        'WaitForApproval',
+        'RecheckReleaseGate',
         'DetachContainmentPolicy',
         'RemoveContainmentTag',
       ]);
@@ -393,6 +472,43 @@ describe('Runtime containment', () => {
       expect(JSON.stringify(content.description)).toContain(
         'Sessions started or resumed while contained are not covered',
       );
+    });
+
+    test.each(['ContainRunbook', 'ReleaseRunbook'])(
+      '%s takes optional Approvers and MinRequiredApprovals, defaulting to no approval and one approver',
+      id => {
+        const { parameters } = runbook(template, id);
+        expect(parameters.Approvers).toMatchObject({ type: 'StringList', default: [] });
+        expect(parameters.MinRequiredApprovals).toMatchObject({ type: 'Integer', default: 1 });
+      },
+    );
+
+    test('release skips approval without approvers, and otherwise waits for MinRequiredApprovals', () => {
+      const content = runbook(template, 'ReleaseRunbook');
+      expect(step(content, 'CheckApprovers')).toMatchObject({
+        inputs: { InputPayload: { Approvers: '{{ Approvers }}' } },
+      });
+      expect(step(content, 'BranchOnApprovers').inputs).toEqual({
+        Choices: [{ NextStep: 'WaitForApproval', Variable: '{{ CheckApprovers.HasApprovers }}', BooleanEquals: true }],
+        Default: 'DetachContainmentPolicy',
+      });
+      expect(step(content, 'WaitForApproval')).toMatchObject({
+        action: 'aws:approve',
+        onFailure: 'Abort',
+        inputs: { Approvers: '{{ Approvers }}', MinRequiredApprovals: '{{ MinRequiredApprovals }}' },
+      });
+      expect(JSON.stringify(step(content, 'WaitForApproval'))).toContain(
+        'Approve release of Bedrock AgentCore runtime',
+      );
+    });
+
+    test('release rechecks the gate after approval, honouring Force there too but never skipping approval', () => {
+      const content = runbook(template, 'ReleaseRunbook');
+      const names = content.mainSteps.map(s => s.name);
+      expect(names.indexOf('RecheckReleaseGate')).toBe(names.indexOf('WaitForApproval') + 1);
+      expect(step(content, 'RecheckReleaseGate').inputs).toEqual(step(content, 'CheckReleaseGate').inputs);
+      expect(JSON.stringify(step(content, 'WaitForApproval'))).not.toContain('Force');
+      expect(JSON.stringify(content.description)).toContain('Force skips the gate, not the approval');
     });
 
     test.each([
@@ -449,6 +565,21 @@ describe('Runtime containment', () => {
       expect(JSON.stringify(read.Resource)).toContain(`document/${ownName}`);
       expect(JSON.stringify(read.Resource)).not.toContain(otherName);
       expect(JSON.stringify(read.Resource)).not.toContain('*');
+    });
+
+    test("scopes the contain role's wildcard suppression to the automation-run reads", () => {
+      const metadata = template.findResources('AWS::IAM::ManagedPolicy')[
+        logicalId(template, 'AWS::IAM::ManagedPolicy', 'ContainmentContainAutomationPolicy')
+      ].Metadata as { cdk_nag: { rules_to_suppress: { id: string; applies_to?: unknown[] }[] } };
+      expect(metadata.cdk_nag.rules_to_suppress.map(r => [r.id, r.applies_to])).toEqual([
+        [
+          'AwsSolutions-IAM5',
+          ['Resource::*', { regex: String.raw`/^Resource::arn:.+:ssm:.+:automation-execution\/\*$/` }],
+        ],
+      ]);
+      expect(
+        statements(template, 'ContainmentContainAutomationPolicy').filter(s => JSON.stringify(s.Resource) === '"*"'),
+      ).toHaveLength(1);
     });
 
     test('scopes the responder wildcard suppression to the automation ARNs', () => {

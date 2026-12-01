@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError, UnknownServiceError
 
+import check_contained
 import has_approvers
 import record_containment
 import release_gate
@@ -75,6 +76,238 @@ class TestHasApprovers:
     def test_true_when_an_approver_is_named(self):
         event = {'Approvers': ['arn:aws:iam::123456789012:role/SecurityLead']}
         assert has_approvers.handler(event, None) == {'HasApprovers': True}
+
+
+class TestCheckContained:
+    POLICY_ARN = 'arn:aws:iam::123456789012:policy/agentcore-containment-test'
+
+    def _iam(self, *pages):
+        iam = MagicMock()
+        iam.get_paginator.return_value.paginate.return_value = [{'AttachedPolicies': page} for page in pages]
+        return iam
+
+    def _event(self, skip_if_contained):
+        return {'RoleName': ROLE_NAME, 'PolicyArn': self.POLICY_ARN, 'SkipIfContained': skip_if_contained}
+
+    @pytest.mark.parametrize('skip_if_contained', [False, 'false', 'False', None, ''])
+    def test_never_skips_or_calls_iam_without_the_input(self, skip_if_contained):
+        with patch('check_contained.boto3.client') as client:
+            assert check_contained.handler(self._event(skip_if_contained), None) == {'Skip': False}
+        client.assert_not_called()
+
+    @pytest.mark.parametrize('skip_if_contained', [True, 'true', 'True'])
+    def test_skips_when_the_containment_policy_is_attached(self, skip_if_contained):
+        iam = self._iam(
+            [{'PolicyName': 'runtime', 'PolicyArn': 'arn:aws:iam::123456789012:policy/runtime'}],
+            [{'PolicyName': 'containment', 'PolicyArn': self.POLICY_ARN}],
+        )
+        with patch('check_contained.boto3.client', return_value=iam) as client:
+            assert check_contained.handler(self._event(skip_if_contained), None) == {'Skip': True}
+
+        client.assert_called_once_with('iam')
+        iam.get_paginator.assert_called_once_with('list_attached_role_policies')
+        iam.get_paginator.return_value.paginate.assert_called_once_with(RoleName=ROLE_NAME)
+
+    def test_does_not_skip_when_the_containment_policy_is_not_attached(self):
+        iam = self._iam([{'PolicyName': 'runtime', 'PolicyArn': 'arn:aws:iam::123456789012:policy/runtime'}], [])
+        with patch('check_contained.boto3.client', return_value=iam):
+            assert check_contained.handler(self._event('true'), None) == {'Skip': False}
+
+    def test_a_policy_arn_sharing_the_prefix_is_not_a_match(self):
+        iam = self._iam([{'PolicyName': 'other', 'PolicyArn': f'{self.POLICY_ARN}-other'}])
+        with patch('check_contained.boto3.client', return_value=iam):
+            assert check_contained.handler(self._event('true'), None) == {'Skip': False}
+
+    def test_propagates_an_iam_failure(self):
+        # The runbook continues to containment when this step fails, so the error must surface, not read as "skip".
+        iam = MagicMock()
+        iam.get_paginator.return_value.paginate.side_effect = _client_error('AccessDenied')
+        with patch('check_contained.boto3.client', return_value=iam):
+            with pytest.raises(ClientError):
+                check_contained.handler(self._event('true'), None)
+
+
+class TestCheckContainedDeduplication:
+    """With SkipIfEarlierRunActive, a run with approvers also skips while an earlier run on the same terms is active."""
+
+    POLICY_ARN = 'arn:aws:iam::123456789012:policy/agentcore-containment-test'
+    DOCUMENT = 'org-dom-mod-agentcore-contain-rt'
+    OWN_ID = 'exec-own'
+    APPROVER = 'arn:aws:iam::123456789012:role/SecurityLead'
+    T0 = datetime(2026, 11, 25, 12, 0, 0, tzinfo=timezone.utc)
+    # What the auto-contain rule passes when approvers are configured.
+    RULE_INPUTS = {'SkipIfContained': ['true'], 'Approvers': [APPROVER], 'MinRequiredApprovals': ['1']}
+
+    def _run(self, execution_id, seconds, document=None):
+        run = {'AutomationExecutionId': execution_id, 'DocumentName': document or self.DOCUMENT}
+        if seconds is not None:
+            run['ExecutionStartTime'] = self.T0 + timedelta(seconds=seconds)
+        return run
+
+    def _clients(self, runs, attached=(), inputs=None):
+        """`inputs` maps execution IDs to the parameters they were started with; any other run has the rule's."""
+        iam = MagicMock()
+        iam.get_paginator.return_value.paginate.return_value = [
+            {'AttachedPolicies': [{'PolicyArn': arn} for arn in attached]}
+        ]
+        ssm = MagicMock()
+        ssm.get_paginator.return_value.paginate.return_value = [{'AutomationExecutionMetadataList': runs}]
+        ssm.get_automation_execution.side_effect = lambda AutomationExecutionId: {
+            'AutomationExecution': {'Parameters': (inputs or {}).get(AutomationExecutionId, self.RULE_INPUTS)}
+        }
+        return iam, ssm, (lambda service, **_kwargs: iam if service == 'iam' else ssm)
+
+    def _event(self, dedupe=True, approvers=(APPROVER,), min_required=1):
+        return {
+            'RoleName': ROLE_NAME,
+            'PolicyArn': self.POLICY_ARN,
+            'SkipIfContained': 'true',
+            'SkipIfEarlierRunActive': dedupe,
+            'Approvers': list(approvers),
+            'MinRequiredApprovals': min_required,
+            'DocumentName': self.DOCUMENT,
+            'ExecutionId': self.OWN_ID,
+        }
+
+    def _skip(self, runs, event=None, inputs=None):
+        _iam, ssm, client = self._clients(runs, inputs=inputs)
+        with patch('check_contained.boto3.client', side_effect=client):
+            return check_contained.handler(event or self._event(), None), ssm
+
+    def test_skips_while_an_earlier_run_on_the_same_terms_is_active(self):
+        result, ssm = self._skip([self._run('exec-earlier', 0), self._run(self.OWN_ID, 5)])
+        assert result == {'Skip': True}
+        ssm.get_paginator.assert_called_once_with('describe_automation_executions')
+        ssm.get_paginator.return_value.paginate.assert_called_once_with(
+            Filters=[
+                {'Key': 'DocumentNamePrefix', 'Values': [self.DOCUMENT]},
+                {'Key': 'ExecutionStatus', 'Values': ['Pending', 'InProgress', 'Waiting']},
+            ]
+        )
+        ssm.get_automation_execution.assert_called_once_with(AutomationExecutionId='exec-earlier')
+
+    def test_reads_the_inputs_of_earlier_runs_only(self):
+        runs = [self._run('exec-earlier', 0), self._run(self.OWN_ID, 5), self._run('exec-later', 10)]
+        _result, ssm = self._skip(runs, inputs={'exec-earlier': {'Approvers': [self.APPROVER]}})
+        ssm.get_automation_execution.assert_called_once_with(AutomationExecutionId='exec-earlier')
+
+    def test_goes_on_when_it_is_the_earliest_active_run(self):
+        result, _ssm = self._skip([self._run(self.OWN_ID, 0), self._run('exec-later', 5)])
+        assert result == {'Skip': False}
+
+    def test_exactly_one_of_two_runs_started_together_goes_on(self):
+        runs = [self._run('exec-a', 0), self._run('exec-b', 0)]
+        decisions = {
+            own: self._skip(runs, event={**self._event(), 'ExecutionId': own})[0]['Skip']
+            for own in ('exec-a', 'exec-b')
+        }
+        assert decisions == {'exec-a': False, 'exec-b': True}
+
+    @pytest.mark.parametrize('approvers', [(), ('', '  ')])
+    def test_a_run_without_approvers_never_skips_for_another_run(self, approvers):
+        # It attaches within seconds, so there is no queue to protect, and an earlier run still waiting for its
+        # own approvers must not hold back a configuration that says "contain immediately".
+        result, ssm = self._skip(
+            [self._run('exec-earlier', 0), self._run(self.OWN_ID, 5)], event=self._event(approvers=approvers)
+        )
+        assert result == {'Skip': False}
+        ssm.get_paginator.assert_not_called()
+
+    def test_a_waiting_run_started_by_hand_without_skip_if_contained_does_not_hold_it_back(self):
+        # Started by hand on the same approvers, it may still be rejected; the rule's run asks on its own.
+        inputs = {'exec-manual': {'Approvers': [self.APPROVER], 'MinRequiredApprovals': ['1']}}
+        result, _ssm = self._skip([self._run('exec-manual', 0), self._run(self.OWN_ID, 5)], inputs=inputs)
+        assert result == {'Skip': False}
+
+    @pytest.mark.parametrize(
+        'earlier_inputs',
+        [
+            {'SkipIfContained': ['true'], 'Approvers': ['arn:aws:iam::123456789012:role/Other']},
+            {'SkipIfContained': ['true'], 'Approvers': ['arn:aws:iam::123456789012:role/SecurityLead', 'Other']},
+            {
+                'SkipIfContained': ['true'],
+                'Approvers': ['arn:aws:iam::123456789012:role/SecurityLead'],
+                'MinRequiredApprovals': ['2'],
+            },
+            {'SkipIfContained': ['true']},
+        ],
+    )
+    def test_an_earlier_run_on_other_approval_terms_does_not_hold_it_back(self, earlier_inputs):
+        inputs = {'exec-earlier': earlier_inputs}
+        result, _ssm = self._skip([self._run('exec-earlier', 0), self._run(self.OWN_ID, 5)], inputs=inputs)
+        assert result == {'Skip': False}
+
+    def test_inputs_left_out_take_the_runbook_defaults_and_approver_order_does_not_matter(self):
+        # Parameters holds only what was supplied at start, so a missing MinRequiredApprovals means 1.
+        event = self._event(approvers=('b-approver', 'a-approver'))
+        inputs = {'exec-earlier': {'SkipIfContained': ['True'], 'Approvers': ['a-approver', 'b-approver', ' ']}}
+        result, _ssm = self._skip([self._run('exec-earlier', 0), self._run(self.OWN_ID, 5)], event=event, inputs=inputs)
+        assert result == {'Skip': True}
+
+    def test_holds_back_on_any_earlier_run_on_the_same_terms(self):
+        runs = [self._run('exec-manual', 0), self._run('exec-rule', 1), self._run(self.OWN_ID, 5)]
+        result, _ssm = self._skip(runs, inputs={'exec-manual': {'Approvers': ['arn:aws:iam::123456789012:role/Other']}})
+        assert result == {'Skip': True}
+
+    def test_ignores_runs_of_documents_that_only_share_the_prefix(self):
+        runs = [self._run('exec-other', 0, document=f'{self.DOCUMENT}-2'), self._run(self.OWN_ID, 5)]
+        result, ssm = self._skip(runs)
+        assert result == {'Skip': False}
+        ssm.get_automation_execution.assert_not_called()
+
+    def test_ignores_an_earlier_listed_run_with_no_start_time(self):
+        # It has not reached its own check yet. Once it starts, this run is the earlier one for it, so it is the
+        # one that skips; counting it as earlier here could leave both runs skipping because of each other.
+        result, ssm = self._skip([self._run('exec-pending', None), self._run(self.OWN_ID, 5)])
+        assert result == {'Skip': False}
+        ssm.get_automation_execution.assert_not_called()
+
+    def test_goes_on_when_its_own_run_has_no_start_time(self):
+        # Without its own start time it cannot tell which runs are earlier; containing is the safe direction.
+        result, ssm = self._skip([self._run('exec-earlier', 0), self._run(self.OWN_ID, None)])
+        assert result == {'Skip': False}
+        ssm.get_automation_execution.assert_not_called()
+
+    def test_goes_on_when_it_cannot_find_its_own_run(self):
+        # Skipping here could leave every run skipping because of the others; containing is the safe direction.
+        result, _ssm = self._skip([self._run('exec-earlier', 0)])
+        assert result == {'Skip': False}
+
+    def test_does_not_list_runs_once_contained(self):
+        _iam, ssm, client = self._clients([], attached=[self.POLICY_ARN])
+        with patch('check_contained.boto3.client', side_effect=client):
+            assert check_contained.handler(self._event(), None) == {'Skip': True}
+        ssm.get_paginator.assert_not_called()
+
+    def test_does_not_list_runs_without_the_input(self):
+        # The check after approval leaves it off, so an approved run is never held back by one still waiting.
+        result, ssm = self._skip(
+            [self._run('exec-earlier', 0), self._run(self.OWN_ID, 5)], event=self._event(dedupe=False)
+        )
+        assert result == {'Skip': False}
+        ssm.get_paginator.assert_not_called()
+
+    def test_retries_throttling_with_the_standard_retry_mode(self):
+        _iam, _ssm, client = self._clients([self._run(self.OWN_ID, 0)])
+        with patch('check_contained.boto3.client', side_effect=client) as boto_client:
+            check_contained.handler(self._event(), None)
+        ssm_call = next(call for call in boto_client.call_args_list if call.args[0] == 'ssm')
+        assert ssm_call.kwargs['config'].retries == {'mode': 'standard', 'max_attempts': 5}
+
+    def test_propagates_a_throttling_failure(self):
+        # The runbook sends a failed check on to approval, so the error must surface, not read as "skip".
+        _iam, ssm, client = self._clients([])
+        ssm.get_paginator.return_value.paginate.side_effect = _client_error('ThrottlingException')
+        with patch('check_contained.boto3.client', side_effect=client):
+            with pytest.raises(ClientError):
+                check_contained.handler(self._event(), None)
+
+    def test_propagates_a_failure_to_read_an_earlier_run(self):
+        _iam, ssm, client = self._clients([self._run('exec-earlier', 0), self._run(self.OWN_ID, 5)])
+        ssm.get_automation_execution.side_effect = _client_error('ThrottlingException')
+        with patch('check_contained.boto3.client', side_effect=client):
+            with pytest.raises(ClientError):
+                check_contained.handler(self._event(), None)
 
 
 class TestRecordContainment:

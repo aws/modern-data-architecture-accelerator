@@ -38,6 +38,9 @@
       "path": "../construct"
     },
     {
+      "path": "../iam-constructs"
+    },
+    {
       "path": "../../../utilities/mdaa-naming"
     },
     {

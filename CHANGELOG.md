@@ -21,6 +21,9 @@
 #### Bedrock AgentCore Runtime Module
 
 - Added optional `guardrail` to put the agent's model calls behind a Bedrock Guardrail, refusing calls that do not name it unless `enforce` is false. See [Bedrock Guardrail](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#bedrock-guardrail).
+- Added opt-in `containment.autoContain`, which starts the `contain` runbook when a runtime's execution role is denied a call to a listed service (by default EC2, CloudTrail or GuardDuty), optionally after approval. Existing configs are unchanged; see [Automatic Containment](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#automatic-containment) for the CloudTrail trail it needs and the outage a match causes.
+- The `contain` and `release` runbooks take optional `Approvers` and `MinRequiredApprovals` inputs, so release can require one or more approvers, and `contain` takes `SkipIfContained`. `Upgrade impact:` every runtime stack with containment enabled updates both runbooks and grants the contain automation role new read-only permissions, which a permissions boundary or SCP must allow. See [Containment Runbooks](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#containment-runbooks) and, for the actions to allow, [Permissions boundaries, SCPs and opting out](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#permissions-boundaries-scps-and-opting-out).
+- `eventBridgeAlerts` rules now publish to the alarms topic through a delivery role that EventBridge can assume only for that rule in this account. `Upgrade impact:` in stacks with `eventBridgeAlerts`, the next deploy replaces each rule's SNS delivery role; notifications continue. See [EventBridge Alerting](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#eventbridge-alerting).
 
 #### DataOps Project Module
 

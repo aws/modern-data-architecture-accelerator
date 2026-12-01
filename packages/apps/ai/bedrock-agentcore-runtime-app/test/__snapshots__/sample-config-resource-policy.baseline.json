@@ -870,9 +870,48 @@
                 }
               ],
               "Sid": "StopRuntimeSessions"
+            },
+            {
+              "Action": "iam:ListAttachedRolePolicies",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "ReadAttachedPoliciesForSkip"
+            },
+            {
+              "Action": "ssm:DescribeAutomationExecutions",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "ListActiveRunsForSkip"
+            },
+            {
+              "Action": "ssm:GetAutomationExecution",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:automation-execution/*",
+              "Sid": "ReadActiveRunInputsForSkip"
             }
           ],
           "Version": "2012-10-17"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/containment.ts] ssm:DescribeAutomationExecutions supports no resource-level permissions, so it is granted on *, and ssm:GetAutomationExecution requires the automation-execution resource, whose ID is generated when an execution starts, so it is granted on this account and Region's executions. Both are read-only: the contain runbook's deduplication step uses them to find earlier active runs of its own document and read the inputs they were started with. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Resource::*",
+                {
+                  "regex": "/^Resource::arn:.+:ssm:.+:automation-execution\\/\\*$/"
+                }
+              ]
+            }
+          ]
         }
       }
     },
@@ -1275,7 +1314,7 @@
             "Fn::Join": [
               "",
               [
-                "# Contain a Bedrock AgentCore runtime\n\nAttaches the containment policy to the execution role. Every AWS call made with the role is then denied, except log writes to the runtime's own log groups. Running sessions fail at their next AWS call, as do new sessions, and credentials copied out of a session are denied too. It stops neither callers nor session billing.\n\n* Runtime: ",
+                "# Contain a Bedrock AgentCore runtime\n\nAttaches the containment policy to the execution role. Every AWS call made with the role is then denied, except log writes to the runtime's own log groups. Running sessions fail at their next AWS call, as do new sessions, and credentials copied out of a session are denied too. It stops neither callers nor session billing. With SkipIfContained, a run on a role that is already contained only stops SessionIds.\n\n* Runtime: ",
                 {
                   "Fn::GetAtt": [
                     "bedrockagentcoreruntimeRuntime84537D71",
@@ -1323,8 +1362,18 @@
             },
             "Approvers": {
               "type": "StringList",
-              "description": "(Optional) IAM principal ARNs, any one of whom must approve before the policy is attached. Leave empty to contain immediately.",
+              "description": "(Optional) Principals who may approve before the policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, at most 10. Leave empty to contain immediately.",
               "default": []
+            },
+            "MinRequiredApprovals": {
+              "type": "Integer",
+              "description": "Approvals required before the policy is attached, each from a different approver; at most the number of Approvers. Ignored when Approvers is empty.",
+              "default": 1
+            },
+            "SkipIfContained": {
+              "type": "Boolean",
+              "description": "When true and the containment policy is already attached, skips approval, the attach and the containment tag, so the release gate is not pushed out; SessionIds are still stopped. With Approvers, it also skips while an earlier run with SkipIfContained and the same Approvers and MinRequiredApprovals is still pending, in progress or waiting, so runs do not pile up waiting for approval. Set by the auto-contain rule. Leave false by hand, so the run moves the containment time forward.",
+              "default": false
             }
           },
           "mainSteps": [
@@ -1351,6 +1400,49 @@
                     ]
                   }
                 }
+              }
+            },
+            {
+              "name": "CheckContained",
+              "onFailure": "step:CheckApprovers",
+              "outputs": [
+                {
+                  "Name": "Skip",
+                  "Selector": "$.Payload.Skip",
+                  "Type": "Boolean"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: reports whether this run should change nothing.\n\nWith SkipIfContained, a run on a role that already carries the containment\npolicy skips approval, the attach and the containment tag, so repeated\nautomatic triggers neither queue approvals nor move the release gate forward.\nWithout it, the step makes no AWS call and the run proceeds as before.\n\nWith SkipIfEarlierRunActive as well, a run that will wait for approval also\nskips while an earlier run on the same terms is still pending, in progress or\nwaiting: a run of the same document with SkipIfContained and the same\nApprovers and MinRequiredApprovals, as every run the auto-contain rule starts\nhas. Until the first run is approved the policy is not attached, so without\nthis every denied call would queue another run waiting for approval. Other\nruns never cause a skip: a run with no approvers attaches within seconds, so\nthere is no queue to protect, and a run started by hand on other terms may\nnever be approved. Only an earlier run counts, by start time and then\nexecution ID, so of several runs started together exactly one goes on. When\nthe run cannot find itself in the list, it does not skip: going on to contain\nis the safe direction.\n\"\"\"\n\nimport boto3\nfrom botocore.config import Config\n\nACTIVE_STATUSES = [\"Pending\", \"InProgress\", \"Waiting\"]\n\n# The runbook's MinRequiredApprovals default, for a run that did not supply it.\nDEFAULT_MIN_REQUIRED_APPROVALS = 1\n\n# DescribeAutomationExecutions allows 3 requests per second per account; retry throttling before failing.\n_RETRY_CONFIG = Config(retries={\"mode\": \"standard\", \"max_attempts\": 5})\n\n\ndef handler(events: dict, _context: object) -> dict:\n    if not _is_true(events.get(\"SkipIfContained\")):\n        return {\"Skip\": False}\n    if _is_contained(events[\"RoleName\"], events[\"PolicyArn\"]):\n        return {\"Skip\": True}\n    terms = _terms(events.get(\"Approvers\"), events.get(\"MinRequiredApprovals\"))\n    approvers, _min_required = terms\n    if _is_true(events.get(\"SkipIfEarlierRunActive\")) and approvers:\n        return {\"Skip\": _earlier_run_on_same_terms(events[\"DocumentName\"], events[\"ExecutionId\"], terms)}\n    return {\"Skip\": False}\n\n\ndef _is_contained(role_name: str, policy_arn: str) -> bool:\n    pages = boto3.client(\"iam\").get_paginator(\"list_attached_role_policies\").paginate(RoleName=role_name)\n    return any(policy[\"PolicyArn\"] == policy_arn for page in pages for policy in page.get(\"AttachedPolicies\", []))\n\n\ndef _earlier_run_on_same_terms(document_name: str, execution_id: str, terms: tuple) -> bool:\n    ssm = boto3.client(\"ssm\", config=_RETRY_CONFIG)\n    pages = ssm.get_paginator(\"describe_automation_executions\").paginate(\n        Filters=[\n            # A prefix filter, so other documents sharing the prefix are dropped below.\n            {\"Key\": \"DocumentNamePrefix\", \"Values\": [document_name]},\n            {\"Key\": \"ExecutionStatus\", \"Values\": ACTIVE_STATUSES},\n        ]\n    )\n    runs = [\n        run\n        for page in pages\n        for run in page.get(\"AutomationExecutionMetadataList\", [])\n        if run.get(\"DocumentName\") == document_name\n    ]\n    own = next((run for run in runs if run[\"AutomationExecutionId\"] == execution_id), None)\n    if own is None or \"ExecutionStartTime\" not in own:\n        return False\n    # A run with no start time has not reached this check yet. Once it starts, its start time is later than\n    # this run's, so this run is the earlier one for it too. Counting it as earlier here instead could leave\n    # both runs skipping because of each other.\n    earlier = (\n        run\n        for run in runs\n        if run[\"AutomationExecutionId\"] != execution_id and \"ExecutionStartTime\" in run and _order(run) < _order(own)\n    )\n    return any(_run_terms(ssm, run[\"AutomationExecutionId\"]) == terms for run in earlier)\n\n\ndef _order(run: dict) -> tuple:\n    return (run[\"ExecutionStartTime\"], run[\"AutomationExecutionId\"])\n\n\ndef _run_terms(ssm: object, execution_id: str) -> tuple | None:\n    \"\"\"The terms another run contains on, or None when it would not skip itself (started without SkipIfContained).\"\"\"\n    execution = ssm.get_automation_execution(AutomationExecutionId=execution_id)[\"AutomationExecution\"]\n    # Parameters holds only the values supplied at start; a missing one takes the runbook default.\n    parameters = execution.get(\"Parameters\", {})\n    if not _is_true(_first(parameters, \"SkipIfContained\")):\n        return None\n    return _terms(parameters.get(\"Approvers\"), _first(parameters, \"MinRequiredApprovals\"))\n\n\ndef _terms(approvers: object, min_required: object) -> tuple:\n    named = sorted(a.strip() for a in approvers or [] if isinstance(a, str) and a.strip())\n    required = DEFAULT_MIN_REQUIRED_APPROVALS if min_required in (None, \"\") else int(min_required)\n    return (tuple(named), required)\n\n\ndef _first(parameters: dict, name: str) -> object:\n    values = parameters.get(name)\n    return values[0] if values else None\n\n\ndef _is_true(value: object) -> bool:\n    return value is True or str(value).lower() == \"true\"\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "PolicyArn": {
+                    "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                  },
+                  "SkipIfContained": "{{ SkipIfContained }}",
+                  "SkipIfEarlierRunActive": true,
+                  "Approvers": "{{ Approvers }}",
+                  "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
+                  "DocumentName": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-resource-policy-agentcore-contain-testagentruntime",
+                  "ExecutionId": "{{ automation:EXECUTION_ID }}"
+                }
+              }
+            },
+            {
+              "name": "BranchOnCheckContained",
+              "action": "aws:branch",
+              "inputs": {
+                "Choices": [
+                  {
+                    "NextStep": "StopSessions",
+                    "Variable": "{{ CheckContained.Skip }}",
+                    "BooleanEquals": true
+                  }
+                ],
+                "Default": "CheckApprovers"
               }
             },
             {
@@ -1392,7 +1484,7 @@
               "onFailure": "Abort",
               "inputs": {
                 "Approvers": "{{ Approvers }}",
-                "MinRequiredApprovals": 1,
+                "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
                 "Message": {
                   "Fn::Join": [
                     "",
@@ -1408,6 +1500,49 @@
                     ]
                   ]
                 }
+              }
+            },
+            {
+              "name": "RecheckContained",
+              "onFailure": "step:AttachContainmentPolicy",
+              "outputs": [
+                {
+                  "Name": "Skip",
+                  "Selector": "$.Payload.Skip",
+                  "Type": "Boolean"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: reports whether this run should change nothing.\n\nWith SkipIfContained, a run on a role that already carries the containment\npolicy skips approval, the attach and the containment tag, so repeated\nautomatic triggers neither queue approvals nor move the release gate forward.\nWithout it, the step makes no AWS call and the run proceeds as before.\n\nWith SkipIfEarlierRunActive as well, a run that will wait for approval also\nskips while an earlier run on the same terms is still pending, in progress or\nwaiting: a run of the same document with SkipIfContained and the same\nApprovers and MinRequiredApprovals, as every run the auto-contain rule starts\nhas. Until the first run is approved the policy is not attached, so without\nthis every denied call would queue another run waiting for approval. Other\nruns never cause a skip: a run with no approvers attaches within seconds, so\nthere is no queue to protect, and a run started by hand on other terms may\nnever be approved. Only an earlier run counts, by start time and then\nexecution ID, so of several runs started together exactly one goes on. When\nthe run cannot find itself in the list, it does not skip: going on to contain\nis the safe direction.\n\"\"\"\n\nimport boto3\nfrom botocore.config import Config\n\nACTIVE_STATUSES = [\"Pending\", \"InProgress\", \"Waiting\"]\n\n# The runbook's MinRequiredApprovals default, for a run that did not supply it.\nDEFAULT_MIN_REQUIRED_APPROVALS = 1\n\n# DescribeAutomationExecutions allows 3 requests per second per account; retry throttling before failing.\n_RETRY_CONFIG = Config(retries={\"mode\": \"standard\", \"max_attempts\": 5})\n\n\ndef handler(events: dict, _context: object) -> dict:\n    if not _is_true(events.get(\"SkipIfContained\")):\n        return {\"Skip\": False}\n    if _is_contained(events[\"RoleName\"], events[\"PolicyArn\"]):\n        return {\"Skip\": True}\n    terms = _terms(events.get(\"Approvers\"), events.get(\"MinRequiredApprovals\"))\n    approvers, _min_required = terms\n    if _is_true(events.get(\"SkipIfEarlierRunActive\")) and approvers:\n        return {\"Skip\": _earlier_run_on_same_terms(events[\"DocumentName\"], events[\"ExecutionId\"], terms)}\n    return {\"Skip\": False}\n\n\ndef _is_contained(role_name: str, policy_arn: str) -> bool:\n    pages = boto3.client(\"iam\").get_paginator(\"list_attached_role_policies\").paginate(RoleName=role_name)\n    return any(policy[\"PolicyArn\"] == policy_arn for page in pages for policy in page.get(\"AttachedPolicies\", []))\n\n\ndef _earlier_run_on_same_terms(document_name: str, execution_id: str, terms: tuple) -> bool:\n    ssm = boto3.client(\"ssm\", config=_RETRY_CONFIG)\n    pages = ssm.get_paginator(\"describe_automation_executions\").paginate(\n        Filters=[\n            # A prefix filter, so other documents sharing the prefix are dropped below.\n            {\"Key\": \"DocumentNamePrefix\", \"Values\": [document_name]},\n            {\"Key\": \"ExecutionStatus\", \"Values\": ACTIVE_STATUSES},\n        ]\n    )\n    runs = [\n        run\n        for page in pages\n        for run in page.get(\"AutomationExecutionMetadataList\", [])\n        if run.get(\"DocumentName\") == document_name\n    ]\n    own = next((run for run in runs if run[\"AutomationExecutionId\"] == execution_id), None)\n    if own is None or \"ExecutionStartTime\" not in own:\n        return False\n    # A run with no start time has not reached this check yet. Once it starts, its start time is later than\n    # this run's, so this run is the earlier one for it too. Counting it as earlier here instead could leave\n    # both runs skipping because of each other.\n    earlier = (\n        run\n        for run in runs\n        if run[\"AutomationExecutionId\"] != execution_id and \"ExecutionStartTime\" in run and _order(run) < _order(own)\n    )\n    return any(_run_terms(ssm, run[\"AutomationExecutionId\"]) == terms for run in earlier)\n\n\ndef _order(run: dict) -> tuple:\n    return (run[\"ExecutionStartTime\"], run[\"AutomationExecutionId\"])\n\n\ndef _run_terms(ssm: object, execution_id: str) -> tuple | None:\n    \"\"\"The terms another run contains on, or None when it would not skip itself (started without SkipIfContained).\"\"\"\n    execution = ssm.get_automation_execution(AutomationExecutionId=execution_id)[\"AutomationExecution\"]\n    # Parameters holds only the values supplied at start; a missing one takes the runbook default.\n    parameters = execution.get(\"Parameters\", {})\n    if not _is_true(_first(parameters, \"SkipIfContained\")):\n        return None\n    return _terms(parameters.get(\"Approvers\"), _first(parameters, \"MinRequiredApprovals\"))\n\n\ndef _terms(approvers: object, min_required: object) -> tuple:\n    named = sorted(a.strip() for a in approvers or [] if isinstance(a, str) and a.strip())\n    required = DEFAULT_MIN_REQUIRED_APPROVALS if min_required in (None, \"\") else int(min_required)\n    return (tuple(named), required)\n\n\ndef _first(parameters: dict, name: str) -> object:\n    values = parameters.get(name)\n    return values[0] if values else None\n\n\ndef _is_true(value: object) -> bool:\n    return value is True or str(value).lower() == \"true\"\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "PolicyArn": {
+                    "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                  },
+                  "SkipIfContained": "{{ SkipIfContained }}",
+                  "SkipIfEarlierRunActive": false,
+                  "Approvers": "{{ Approvers }}",
+                  "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
+                  "DocumentName": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-resource-policy-agentcore-contain-testagentruntime",
+                  "ExecutionId": "{{ automation:EXECUTION_ID }}"
+                }
+              }
+            },
+            {
+              "name": "BranchOnRecheckContained",
+              "action": "aws:branch",
+              "inputs": {
+                "Choices": [
+                  {
+                    "NextStep": "StopSessions",
+                    "Variable": "{{ RecheckContained.Skip }}",
+                    "BooleanEquals": true
+                  }
+                ],
+                "Default": "AttachContainmentPolicy"
               }
             },
             {
@@ -1508,7 +1643,7 @@
             "Fn::Join": [
               "",
               [
-                "# Release a contained Bedrock AgentCore runtime\n\nDetaches the containment policy from the execution role and removes the containment tag. Refuses until the release gate has passed: the containment time, plus the runtime's maxLifetime (8 hours), plus the role's MaxSessionDuration. Until then, a session that was running at containment may still hold credentials that would work again on release. Sessions started or resumed while contained are not covered, so block new invocations before relying on the gate.\n\n* Runtime: ",
+                "# Release a contained Bedrock AgentCore runtime\n\nDetaches the containment policy from the execution role and removes the containment tag. Refuses until the release gate has passed: the containment time, plus the runtime's maxLifetime (8 hours), plus the role's MaxSessionDuration. Until then, a session that was running at containment may still hold credentials that would work again on release. Sessions started or resumed while contained are not covered, so block new invocations before relying on the gate. With Approvers, it also waits for MinRequiredApprovals of them, and checks the gate again once approved; Force skips the gate, not the approval.\n\n* Runtime: ",
                 {
                   "Fn::GetAtt": [
                     "bedrockagentcoreruntimeRuntime84537D71",
@@ -1545,6 +1680,16 @@
               "type": "Boolean",
               "description": "Skips the release gate. Use only after stopping the live sessions by ID and revoking the role's active sessions.",
               "default": false
+            },
+            "Approvers": {
+              "type": "StringList",
+              "description": "(Optional) Principals who may approve before the policy is detached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, at most 10. Leave empty to release without approval.",
+              "default": []
+            },
+            "MinRequiredApprovals": {
+              "type": "Integer",
+              "description": "Approvals required before the policy is detached, each from a different approver; at most the number of Approvers. Ignored when Approvers is empty.",
+              "default": 1
             }
           },
           "mainSteps": [
@@ -1575,6 +1720,86 @@
             },
             {
               "name": "CheckReleaseGate",
+              "onFailure": "Abort",
+              "outputs": [
+                {
+                  "Name": "GateStatus",
+                  "Selector": "$.Payload.GateStatus",
+                  "Type": "String"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`release` runbook step: refuses to release before the release gate has passed.\n\nA session running at containment keeps receiving fresh role credentials until it\nends, and those credentials work again once the containment policy is detached.\nRelease is therefore safe only after every such session has ended (at most the\nruntime's maxLifetime after containment) and the last credential issued to it has\nexpired (at most the role's MaxSessionDuration after that).\n\nSessions started or resumed after containment are not covered: invocations still\narrive while the role is contained, and a session they start can outlive a gate\nmeasured from the containment time. The operator blocks new invocations and runs\n`contain` again, which moves the tag forward, before relying on the gate.\n\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\nimport boto3\n\n# Must match record_containment.py, which writes the tag this step reads.\nTIMESTAMP_FORMAT = \"%Y-%m-%dT%H:%M:%SZ\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    if _is_true(events.get(\"Force\")):\n        return {\"GateStatus\": \"forced\"}\n\n    role = boto3.client(\"iam\").get_role(RoleName=events[\"RoleName\"])[\"Role\"]\n    gate_opens_at = gate_opening_time(role, events[\"TagKey\"], int(events[\"MaxLifetimeSeconds\"]))\n    if datetime.now(timezone.utc) < gate_opens_at:\n        raise RuntimeError(\n            f\"The release gate has not passed. It opens at {gate_opens_at.strftime(TIMESTAMP_FORMAT)}. \"\n            \"Run release again after that time, or pass Force=true only after stopping the live sessions \"\n            \"by ID and revoking the role's active sessions.\"\n        )\n    return {\"GateStatus\": \"passed\", \"GateOpenedAt\": gate_opens_at.strftime(TIMESTAMP_FORMAT)}\n\n\ndef gate_opening_time(role: dict, tag_key: str, max_lifetime_seconds: int) -> datetime:\n    \"\"\"Returns the containment time from the role's tag plus maxLifetime plus MaxSessionDuration.\"\"\"\n    contained_at = next((t[\"Value\"] for t in role.get(\"Tags\", []) if t[\"Key\"] == tag_key), None)\n    if contained_at is None:\n        raise RuntimeError(\n            f\"Role {role['RoleName']} has no {tag_key} tag, so the release gate cannot be computed. \"\n            \"Pass Force=true only after stopping the live sessions by ID and revoking the role's active sessions.\"\n        )\n    try:\n        start = datetime.strptime(contained_at, TIMESTAMP_FORMAT).replace(tzinfo=timezone.utc)\n    except ValueError as err:\n        raise RuntimeError(\n            f\"The {tag_key} tag value {contained_at!r} is not a {TIMESTAMP_FORMAT} UTC timestamp, \"\n            \"so the release gate cannot be computed.\"\n        ) from err\n    return start + timedelta(seconds=max_lifetime_seconds + int(role[\"MaxSessionDuration\"]))\n\n\ndef _is_true(value: object) -> bool:\n    return value is True or str(value).lower() == \"true\"\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "TagKey": "mdaa:agentcore:contained-at",
+                  "MaxLifetimeSeconds": 28800,
+                  "Force": "{{ Force }}"
+                }
+              }
+            },
+            {
+              "name": "CheckApprovers",
+              "outputs": [
+                {
+                  "Name": "HasApprovers",
+                  "Selector": "$.Payload.HasApprovers",
+                  "Type": "Boolean"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: reports whether the execution named any approvers.\n\naws:branch compares only strings, numbers and booleans, so it cannot test the\n`Approvers` StringList for emptiness itself. This step turns it into a boolean\nthe branch can evaluate.\n\"\"\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    approvers = [a for a in events.get(\"Approvers\") or [] if isinstance(a, str) and a.strip()]\n    return {\"HasApprovers\": bool(approvers)}\n",
+                "InputPayload": {
+                  "Approvers": "{{ Approvers }}"
+                }
+              }
+            },
+            {
+              "name": "BranchOnApprovers",
+              "action": "aws:branch",
+              "inputs": {
+                "Choices": [
+                  {
+                    "NextStep": "WaitForApproval",
+                    "Variable": "{{ CheckApprovers.HasApprovers }}",
+                    "BooleanEquals": true
+                  }
+                ],
+                "Default": "DetachContainmentPolicy"
+              }
+            },
+            {
+              "name": "WaitForApproval",
+              "action": "aws:approve",
+              "onFailure": "Abort",
+              "inputs": {
+                "Approvers": "{{ Approvers }}",
+                "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
+                "Message": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "Approve release of Bedrock AgentCore runtime ",
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockagentcoreruntimeRuntime84537D71",
+                          "AgentRuntimeArn"
+                        ]
+                      },
+                      ". Its execution role's AWS calls will be allowed again."
+                    ]
+                  ]
+                }
+              }
+            },
+            {
+              "name": "RecheckReleaseGate",
               "onFailure": "Abort",
               "outputs": [
                 {

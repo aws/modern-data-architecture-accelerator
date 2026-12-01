@@ -1,0 +1,61 @@
+# Bedrock AgentCore Runtime that contains itself when its execution role is denied
+# a call to a service the agent has no business calling, after two people approve.
+# Demonstrates containment.autoContain with a custom event source list, two
+# required approvers, and an alarms topic that carries each match.
+#
+# Prerequisite: a CloudTrail trail in this account and Region logging read and
+# write management events. Without one, the rule deploys cleanly and never fires.
+
+# Unique name for the Bedrock AgentCore Runtime
+agentRuntimeName: testAgentRuntime
+# Container deployment configuration specifying Docker image source
+agentRuntimeArtifact:
+  # Container configuration for the agent runtime Docker image
+  containerConfiguration:
+    # Pre-built container image URI from ECR
+    containerUri: '{{account}}.dkr.ecr.{{region}}.amazonaws.com/test-runtime:latest'
+# VPC network configuration for secure runtime deployment
+networkConfiguration:
+  # Security group IDs controlling inbound/outbound traffic
+  # Often created by your VPC/networking stack.
+  # Example SSM: ssm:/path/to/security-group/id
+  securityGroups:
+    - sg-12345678
+  # Subnet IDs for runtime instance placement
+  # Often created by your VPC/networking stack.
+  # Example SSM: ssm:/path/to/subnet/id
+  subnets:
+    - subnet-12345678
+# (Optional) CloudWatch alarms; their topic also carries the auto-contain
+# notifications and the alarm on failed contain starts.
+alarms:
+  # Alarm when the throttle count exceeds 50 over the period.
+  throttleCountThreshold: 50
+  # Have MDAA create a CMK-encrypted SNS topic for notifications.
+  createNotificationTopic: true
+  # Subscribers to that topic. Approval requests send no notification of their
+  # own, so this is how approvers learn a containment is waiting for them.
+  notificationEmails:
+    - 'agentcore-security@example.com'
+# (Optional) Containment runbooks for the execution role, created by default.
+containment:
+  # (Optional) Start contain on a denied call by this runtime's execution role
+  # to a listed service. A match is an outage: the agent stays contained until
+  # someone runs release, which refuses for at least about 9 hours with defaults.
+  autoContain:
+    # (Optional) Replaces the default list (ec2, cloudtrail and guardduty), so the
+    # defaults are repeated here before the added cloudformation.amazonaws.com.
+    # Listing a service the execution role is granted fails synth.
+    eventSources:
+      - ec2.amazonaws.com
+      - cloudtrail.amazonaws.com
+      - guardduty.amazonaws.com
+      - cloudformation.amazonaws.com
+    # (Optional) 1 to 10 IAM role or user ARNs who may approve before the
+    # policy is attached. Omit to contain immediately.
+    approvers:
+      - 'arn:{{partition}}:iam::{{account}}:role/security-lead'
+      - 'arn:{{partition}}:iam::{{account}}:role/incident-commander'
+    # (Optional) How many different approvers must approve, up to the number
+    # listed above. Defaults to 1.
+    minRequiredApprovals: 2

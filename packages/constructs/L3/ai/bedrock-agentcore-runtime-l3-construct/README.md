@@ -13,7 +13,8 @@ This construct provides a high-level abstraction for creating Amazon Bedrock Age
 - **Lifecycle Management**: Configure session timeouts and maximum lifetimes
 - **Runtime Endpoints**: Create endpoints for runtime invocation
 - **SSM Parameter Storage**: Automatic storage of runtime ARNs and IDs
-- **Containment Runbooks**: `contain` and `release` Systems Manager Automation runbooks that attach and detach a deny-all policy on the execution role, on by default (see [Containment](#containment))
+- **Containment Runbooks**: `contain` and `release` Systems Manager Automation runbooks that attach and detach a deny-all policy on the execution role, on by default, each with optional approval (see [Containment](#containment))
+- **Automatic Containment**: Opt-in `containment.autoContain`, an EventBridge rule that starts `contain` when the execution role is denied a call to a listed service (see [Containment](#containment))
 - **Bedrock Guardrail**: Optional guardrail passed to the container, with its grants and, by default, a Deny on model calls that do not name it
 
 ## Usage
@@ -67,7 +68,7 @@ const runtime = new BedrockAgentcoreRuntimeL3Construct(this, 'MyRuntime', {
 - `requestHeaderConfiguration`: HTTP header forwarding configuration
 - `runtimeEndpoint`: Endpoint configuration for runtime invocation
 - `enableTransactionSearch`: Enable X-Ray Transaction Search Config (default: true, set to false for multiple runtimes in same region)
-- `containment`: Containment runbooks for the execution role (default: enabled; set `enabled: false` to create none)
+- `containment`: Containment runbooks for the execution role (default: enabled; set `enabled: false` to create none), and opt-in `autoContain` to start `contain` on the role's own denied calls
 - `guardrail`: Bedrock Guardrail for the agent's model calls. Sets `BEDROCK_GUARDRAIL_IDENTIFIER` and `BEDROCK_GUARDRAIL_VERSION`, grants `bedrock:ApplyGuardrail` (and the guardrail profile with `crossRegionProfileId`) and `kms:Decrypt`/`kms:DescribeKey` through Bedrock (with `kmsKeyArn`), and unless `enforce` is `false` adds `DenyModelCallsWithoutGuardrail`. `enforce` requires a created execution role. See the [module README](../../../../apps/ai/bedrock-agentcore-runtime-app/README.md#bedrock-guardrail)
 
 ### Container Configuration
@@ -157,6 +158,16 @@ Unless `containment.enabled` is `false`, the construct creates a `RuntimeContain
 
 For a created execution role, synth fails when the role has no managed-policy slot left for the containment policy, checked against IAM's default quota of 20 or the `@aws-mdaa/managedPoliciesPerRoleQuota` context value. A `roleArn` role is not checked, and synth warns that containment applies to every user of that role. Operator guidance is in the [module README](../../../../apps/ai/bedrock-agentcore-runtime-app/README.md#containment-runbooks).
 
+With `containment.autoContain`, the construct also creates a `RuntimeAutoContainment` (exposed as `autoContainment`): an EventBridge rule matching AWS-produced (`source` prefix `aws.`) CloudTrail events in which the execution role was denied a call to a listed event source, in the `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS` state so denied read-only calls match. It targets the `contain` runbook through a role holding the contain responder policy, passing `SkipIfContained` and any `Approvers`/`MinRequiredApprovals`. With an alarms topic it also notifies the topic through a delivery role trusted only for the rule, and alarms on the rule's `FailedInvocations`. Synth fails for:
+
+- `autoContain` with `containment.enabled: false`
+- an empty `eventSources`, or an entry that is not a `<service>.amazonaws.com` event source
+- a us-east-1-only event source (IAM, Organizations, CloudFront) in another resolved Region; an unresolved Region warns instead
+- an event source whose service the created execution role is granted, by the module or by `policies` statements (not checked for a `roleArn` role)
+- `approvers` with no entries or more than 10, or `minRequiredApprovals` that is not an integer from 1 to the number of approvers
+
+See [Automatic Containment](../../../../apps/ai/bedrock-agentcore-runtime-app/README.md#automatic-containment).
+
 ## SSM Parameters
 
 The construct stores the following information in SSM Parameter Store:
@@ -167,9 +178,12 @@ The construct stores the following information in SSM Parameter Store:
 - Endpoint ARN: `/mdaa/{env}/{runtime-name}-endpoint-arn` (if endpoint configured)
 - Endpoint ID: `/mdaa/{env}/{runtime-name}-endpoint-id` (if endpoint configured)
 - Containment (unless `containment.enabled` is `false`), under `agentruntime/{runtime-name}/`: `contain-runbook-name`, `release-runbook-name`, `contain-automation-role-arn`, `release-automation-role-arn`, `contain-responder-policy-arn`, `release-responder-policy-arn`
+- Auto-containment (with `containment.autoContain`), under `eventbridge-rule/autocontain-{runtime-name}/`: `name`, `arn`; plus the target and delivery roles' and the alarm's own parameters
 
 ## Dependencies
 
+- `@aws-mdaa/cloudwatch-constructs`
+- `@aws-mdaa/eventbridge-constructs`
 - `@aws-mdaa/iam-constructs`
 - `@aws-mdaa/iam-role-helper`
 - `@aws-mdaa/kms-constructs`

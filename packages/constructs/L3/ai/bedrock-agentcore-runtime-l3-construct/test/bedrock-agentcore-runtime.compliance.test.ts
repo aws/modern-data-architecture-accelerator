@@ -404,4 +404,64 @@ describe('BedrockAgentcoreRuntimeL3Construct Compliance Tests', () => {
 
     testApp.checkCdkNagCompliance(stack);
   });
+
+  // The created topic is CMK-encrypted, so the rule's SNS delivery role also gets the key grant.
+  describe('Runtime with auto-containment, approvers and a created notification topic', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    const constructProps: BedrockAgentcoreRuntimeL3ConstructProps = {
+      agentRuntimeName: 'autocontain-compliant-runtime',
+      agentRuntimeArtifact: {
+        containerConfiguration: {
+          containerUri: '123456789012.dkr.ecr.us-east-1.amazonaws.com/my-runtime:latest',
+        },
+      },
+      networkConfiguration: {
+        securityGroups: ['sg-12345678'],
+        subnets: ['subnet-12345678'],
+      },
+      alarms: {
+        throttleCountThreshold: 100,
+        createNotificationTopic: true,
+      },
+      containment: {
+        autoContain: { approvers: ['arn:aws:iam::test-account:role/security-lead'] },
+      },
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new BedrockAgentcoreRuntimeL3Construct(stack, 'autocontain-compliant-runtime-construct', constructProps);
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
+  // An existing topic still gets the rule's SNS delivery role, so its suppressions are checked on this path too.
+  describe('Runtime with auto-containment and an existing notification topic', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    const constructProps: BedrockAgentcoreRuntimeL3ConstructProps = {
+      agentRuntimeName: 'autocontain-topic-compliant-runtime',
+      agentRuntimeArtifact: {
+        containerConfiguration: {
+          containerUri: '123456789012.dkr.ecr.us-east-1.amazonaws.com/my-runtime:latest',
+        },
+      },
+      networkConfiguration: {
+        securityGroups: ['sg-12345678'],
+        subnets: ['subnet-12345678'],
+      },
+      alarms: {
+        throttleCountThreshold: 100,
+        notificationTopicArn: 'arn:aws:sns:test-region:test-account:agentcore-alerts',
+      },
+      containment: { autoContain: {} },
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new BedrockAgentcoreRuntimeL3Construct(stack, 'autocontain-topic-compliant-runtime-construct', constructProps);
+
+    testApp.checkCdkNagCompliance(stack);
+  });
 });
