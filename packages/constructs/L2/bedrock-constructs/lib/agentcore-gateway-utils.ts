@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Token } from 'aws-cdk-lib';
 import { CfnGateway } from 'aws-cdk-lib/aws-bedrockagentcore';
 
 /**
@@ -50,7 +51,7 @@ export interface McpProtocolConfigurationProperty {
 }
 
 /**
- * An interceptor that references its Lambda function by ARN — the form the L2 renders onto the
+ * An interceptor that references its Lambda function by ARN - the form the L2 renders onto the
  * gateway after the L3 deploys the inline function and passes this shape to {@link MdaaAgentcoreGateway}.
  *
  * Use cases: per-tool/operation/parameter authorization, request/response transformation
@@ -116,8 +117,8 @@ const VALID_SEARCH_TYPES = ['SEMANTIC'];
  * `AWS::BedrockAgentCore::Gateway ExceptionLevel` is `DEBUG`; omitting the field leaves the secure
  * service default (INFO), so no `INFO` member is declared (the service has no such settable value).
  *
- * `DEBUG` raises the verbosity of the exception detail the gateway exposes — possibly sensitive
- * internal error/stack and request context — so it is for troubleshooting only, never production.
+ * `DEBUG` raises the verbosity of the exception detail the gateway exposes - possibly sensitive
+ * internal error/stack and request context - so it is for troubleshooting only, never production.
  *
  * A named enum (rather than a bare `string`) gives schema-level validation for config authors and a
  * synth-time backstop via {@link validateExceptionLevel} for untyped/YAML callers.
@@ -130,8 +131,8 @@ export enum GatewayExceptionLevel {
 /**
  * Validates a gateway exception level and returns the value to render (or `undefined` to leave the
  * service default). A missing value (undefined/null from a TS or YAML/jsii caller) is accepted as
- * "unset". Any other value outside {@link GatewayExceptionLevel} is rejected at synth — naming the
- * value and the accepted set — rather than let the service roll the stack back at deploy.
+ * "unset". Any other value outside {@link GatewayExceptionLevel} is rejected at synth - naming the
+ * value and the accepted set - rather than let the service roll the stack back at deploy.
  *
  * @returns the validated exception level, or undefined when unset
  * @throws Error if a non-empty value is not a member of {@link GatewayExceptionLevel}
@@ -193,7 +194,7 @@ export function validateInterceptorConfigurations(interceptors?: InterceptionPoi
 
 /**
  * Maximum length of an AgentCore Gateway `Name`. The service enforces `{1,48}` at runtime even though
- * the CloudFormation docs list `{1,100}`. Gateway limit only — the *target* name has its own (also
+ * the CloudFormation docs list `{1,100}`. Gateway limit only - the *target* name has its own (also
  * shorter-than-documented) cap, so do not reuse this constant there.
  */
 export const MAX_GATEWAY_NAME_LENGTH = 48;
@@ -201,7 +202,7 @@ export const MAX_GATEWAY_NAME_LENGTH = 48;
 /**
  * Sanitizes a name to the AgentCore `Name` charset: alphanumerics with optional single hyphens (no
  * underscores, no leading/trailing/double hyphens). Follows the API contract, not the docs (which
- * disagree on underscores/length); inverse of the Runtime sanitizer. Charset only — the length cap
+ * disagree on underscores/length); inverse of the Runtime sanitizer. Charset only - the length cap
  * (gateway {1,48}, target {1,100}) is applied by the naming service before this call. `resourceKind`
  * labels the resource in the failure error.
  *
@@ -227,7 +228,7 @@ export function sanitizeGatewayName(name: string, resourceKind = 'Gateway'): str
 }
 
 /**
- * Min/max length of an AgentCore `Description` — both AWS::BedrockAgentCore::Gateway and
+ * Min/max length of an AgentCore `Description` - both AWS::BedrockAgentCore::Gateway and
  * ::GatewayTarget document Minimum 1, Maximum 200. No character-set restriction.
  */
 const MIN_DESCRIPTION_LENGTH = 1;
@@ -303,4 +304,105 @@ export function buildInterceptorConfigurations(
     interceptor: { lambda: { arn: interceptor.lambdaArn } },
     inputConfiguration: { passRequestHeaders: interceptor.passRequestHeaders ?? false },
   }));
+}
+
+/**
+ * Attaches a Cedar Policy Engine to the gateway, by ARN.
+ *
+ * Use cases: deterministic, out-of-band tool authorization (see `@aws-mdaa/bedrock-agentcore-policy`)
+ *
+ * AWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration
+ *
+ * Validation: Required; `mode` must be one of {@link ALLOWED_GATEWAY_POLICY_ENGINE_MODES}
+ */
+export interface GatewayPolicyEngineConfigurationProperty {
+  /**
+   * ARN of the policy engine to attach (not of a policy), typically the SSM-published
+   * `policy-engine/<name>/arn` from the `@aws-mdaa/bedrock-agentcore-policy` module (e.g.
+   * `ssm-domain:/agentcore-policy/policy-engine/<name>/arn`). A literal value must contain
+   * `:policy-engine/`.
+   *
+   * Use cases: referencing a policy engine provisioned by the Policy module
+   *
+   * AWS: GatewayPolicyEngineConfiguration Arn
+   *
+   * Validation: Required; String
+   **/
+  readonly policyEngineArn: string;
+  /**
+   * Enforcement mode. Required - no default. `LOG_ONLY` evaluates policies and emits decisions
+   * without enforcing them; `ENFORCE` allows a call only when an `ACTIVE` `permit` matches and no
+   * `ACTIVE` `forbid` does (default deny). Never start an attachment in `ENFORCE` - validate in
+   * `LOG_ONLY` against real traffic first.
+   *
+   * Use cases: safe rollout (LOG_ONLY -> ENFORCE)
+   *
+   * AWS: GatewayPolicyEngineConfiguration Mode
+   *
+   * Validation: Required; one of {@link GatewayPolicyEngineMode} (`LOG_ONLY` | `ENFORCE`)
+   **/
+  readonly mode: GatewayPolicyEngineMode;
+}
+
+/**
+ * Enforcement modes MDAA accepts for a gateway's policy-engine attachment. Both are documented
+ * AWS values; MDAA adds no restriction beyond requiring the field be set explicitly (no default).
+ */
+export enum GatewayPolicyEngineMode {
+  /** Policies are evaluated and emit decisions without being enforced. Validate here first. */
+  LOG_ONLY = 'LOG_ONLY',
+  /** Policies are enforced: default deny, so a call needs a matching `ACTIVE` `permit` and no matching `ACTIVE` `forbid`. */
+  ENFORCE = 'ENFORCE',
+}
+
+/** The policy-engine attachment modes MDAA accepts (see {@link GatewayPolicyEngineMode}). */
+export const ALLOWED_GATEWAY_POLICY_ENGINE_MODES = Object.values(GatewayPolicyEngineMode);
+
+/**
+ * Validates a gateway's policy-engine attachment: `policyEngineArn` is non-empty and `mode` is one of
+ * {@link ALLOWED_GATEWAY_POLICY_ENGINE_MODES}. A missing value (undefined) means "no policy engine
+ * attached" and skips the check.
+ *
+ * @throws Error if `policyEngineArn` is empty or `mode` is outside the allowed set
+ */
+export function validatePolicyEngineConfiguration(config?: GatewayPolicyEngineConfigurationProperty): void {
+  if (config == null) {
+    return;
+  }
+  if (!config.policyEngineArn) {
+    throw new Error('policyEngine.policyEngineArn is required when attaching a policy engine to a gateway.');
+  }
+  if (!Token.isUnresolved(config.policyEngineArn) && !config.policyEngineArn.includes(':policy-engine/')) {
+    throw new Error(
+      `policyEngine.policyEngineArn must be the ARN of a policy engine (containing ":policy-engine/"); received "${config.policyEngineArn}". ` +
+        "Reference the Policy module's policy-engine/<name>/arn output, not a policy ARN.",
+    );
+  }
+  if (!ALLOWED_GATEWAY_POLICY_ENGINE_MODES.includes(config.mode)) {
+    throw new Error(
+      `policyEngine.mode must be one of ${ALLOWED_GATEWAY_POLICY_ENGINE_MODES.join(', ')}; received "${config.mode}". ` +
+        'This field is required with no default - never start a policy-engine attachment in ENFORCE; ' +
+        'validate in LOG_ONLY against real traffic first.',
+    );
+  }
+}
+
+/**
+ * Builds the typed CFN policy-engine configuration from the gateway's `policyEngine` config.
+ * Re-runs {@link validatePolicyEngineConfiguration} as a backstop.
+ *
+ * @param config - Optional policy-engine attachment (ARN + enforcement mode)
+ * @returns Typed GatewayPolicyEngineConfigurationProperty, or undefined if no policy engine is attached
+ * @throws Error if `policyEngineArn` is empty or `mode` is outside the allowed set
+ */
+export function buildPolicyEngineConfiguration(
+  config?: GatewayPolicyEngineConfigurationProperty,
+): CfnGateway.GatewayPolicyEngineConfigurationProperty | undefined {
+  if (!config) {
+    return undefined;
+  }
+
+  validatePolicyEngineConfiguration(config);
+
+  return { arn: config.policyEngineArn, mode: config.mode };
 }

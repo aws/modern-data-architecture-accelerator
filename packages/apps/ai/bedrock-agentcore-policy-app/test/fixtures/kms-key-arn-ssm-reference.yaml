@@ -1,0 +1,9 @@
+# Test fixture (not a user-facing sample): proves kmsKeyArn accepts an ssm-domain: reference
+# end-to-end through the real config loader, which resolves it to a CDK token before this
+# module's kms.Key.fromKeyArn ever sees it - see the resolved "accepts an ssm-domain: kmsKeyArn
+# reference" diff test that uses this fixture.
+dataAdminRoles: []
+kmsKeyArn: 'ssm-domain:/existing-key/kms/arn'
+policyEngine:
+  name: ssm_kms_key_arn_test
+  description: 'Proves an ssm-domain: kmsKeyArn reference resolves through the config loader'

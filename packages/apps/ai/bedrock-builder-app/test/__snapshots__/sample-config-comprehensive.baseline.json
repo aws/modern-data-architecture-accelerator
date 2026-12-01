@@ -10,6 +10,14 @@
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/test-org/test-domain/generated-role/kb-execution-role/id"
     },
+    "SsmParameterValuetestorgtestdomainagentcorepolicypolicyenginetoolauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/agentcore-policy/policy-engine/tool-authz/arn"
+    },
+    "SsmParameterValuetestorgtestdomainagentcorepolicypolicyenginetoolauthzkmskeyarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/agentcore-policy/policy-engine/tool-authz/kms-key-arn"
+    },
     "SsmParameterValuetestorgtestdomaingeneratedrolecodingorchestratoridC96584B6F00A464EAD1953AFF4B05118Parameter": {
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/test-org/test-domain/generated-role/coding-orchestrator/id"
@@ -9659,6 +9667,128 @@
         }
       }
     },
+    "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-app--3740cce2",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "bedrock-agentcore:GetPolicyEngine",
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyenginetoolauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+              },
+              "Sid": "GatewayGetPolicyEngine"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:AuthorizeAction",
+                "bedrock-agentcore:PartiallyAuthorizeActions"
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyenginetoolauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                },
+                "arn:test-partition:bedrock-agentcore:test-region:test-account:gateway/test-org-test-env-test-domain-test-bedro-948e75-*"
+              ],
+              "Sid": "GatewayPolicyEngineAuthorization"
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "bedrock-agentcore.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyenginetoolauthzkmskeyarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+              },
+              "Sid": "GatewayPolicyEngineKmsDecrypt"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "bedrockbuilderbedrockgatewaysupportgatewayGatewayRole5178136D"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-gateway-l3-construct/lib/bedrock-agentcore-gateway-l3-construct.ts] gatewayArnPattern is a wildcard by necessity: the gateway resource (and its random ID suffix) does not exist yet when its own execution role policy is synthesized, so the gateway's own ARN cannot be known or referenced here. This mirrors the identical wildcard already accepted on the gateway trust policy condition in createGatewayRole. AuthorizeAction/PartiallyAuthorizeActions are themselves scoped to this gateway-ARN prefix, not a bare \"*\" - see AgentCore Gateway and Policy IAM Permissions (https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html); resource-level support for these actions is listed in the IAM service authorization reference (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrockagentcore.html).",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.+:bedrock-agentcore:.+:gateway\\/.+-\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewayarnssmDA7D8705": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-gateway-policy-engine-support-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewaynamessmE86027BC": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-app/managed-policy/bedrock-agentcore-gateway-policy-engine-support-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-app",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
     "bedrockbuilderbedrockgatewaysupportgatewayGateway2368CCBA": {
       "Type": "AWS::BedrockAgentCore::Gateway",
       "Properties": {
@@ -9691,6 +9821,12 @@
           ]
         },
         "Name": "test-org-test-env-test-domain-test-bedro-948e75",
+        "PolicyEngineConfiguration": {
+          "Arn": {
+            "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyenginetoolauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+          },
+          "Mode": "LOG_ONLY"
+        },
         "ProtocolConfiguration": {
           "Mcp": {
             "Instructions": "Use these tools to look up orders and search support documentation.",
@@ -9721,7 +9857,10 @@
         "bedrockbuilderbedrockgatewaycmkusagesupportgatewayBC12A0CB",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewayarnssmF0486AC9",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewaynamessmBB8062E6",
-        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214"
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewayarnssmDA7D8705",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewaynamessmE86027BC",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
       ]
     },
     "bedrockbuilderbedrockgatewaysupportgatewayGatewaygatewaysupportgatewayarnssmFCDCAD97": {
@@ -9749,7 +9888,10 @@
         "bedrockbuilderbedrockgatewaycmkusagesupportgatewayBC12A0CB",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewayarnssmF0486AC9",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewaynamessmBB8062E6",
-        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214"
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewayarnssmDA7D8705",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewaynamessmE86027BC",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
       ]
     },
     "bedrockbuilderbedrockgatewaysupportgatewayGatewaygatewaysupportgatewayidssm956FCB4E": {
@@ -9777,7 +9919,10 @@
         "bedrockbuilderbedrockgatewaycmkusagesupportgatewayBC12A0CB",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewayarnssmF0486AC9",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewaynamessmBB8062E6",
-        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214"
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewayarnssmDA7D8705",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewaynamessmE86027BC",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
       ]
     },
     "bedrockbuilderbedrockgatewaysupportgatewayGatewaygatewaysupportgatewayurlssm230226EC": {
@@ -9805,12 +9950,57 @@
         "bedrockbuilderbedrockgatewaycmkusagesupportgatewayBC12A0CB",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewayarnssmF0486AC9",
         "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorsupportgatewaynamessmBB8062E6",
-        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214"
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayInterceptorInvokePolicy63566214",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewayarnssmDA7D8705",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewaynamessmE86027BC",
+        "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
       ]
     },
     "bedrockbuilderbedrockgatewaysupportgatewaygatewayloggroupBB12FF94": {
       "Type": "AWS::Logs::LogGroup",
       "Properties": {
+        "DataProtectionPolicy": {
+          "Name": "bedrock-agentcore-gateway-data-protection",
+          "Version": "2021-06-01",
+          "Statement": [
+            {
+              "Sid": "audit-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress",
+                "arn:aws:dataprotection::aws:data-identifier/DriversLicense-US"
+              ],
+              "Operation": {
+                "Audit": {
+                  "FindingsDestination": {}
+                }
+              }
+            },
+            {
+              "Sid": "redact-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress",
+                "arn:aws:dataprotection::aws:data-identifier/DriversLicense-US"
+              ],
+              "Operation": {
+                "Deidentify": {
+                  "MaskConfig": {}
+                }
+              }
+            }
+          ]
+        },
         "KmsKeyId": {
           "Fn::GetAtt": [
             "bedrockcmk710EFABC",
@@ -17065,6 +17255,42 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcoregatewayinterceptorsupportgateway:name"
+      }
+    },
+    "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewayarnout0BB500D8": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcoregatewaypolicyenginesupportgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyenginesupportgatewaynameoutA0186D2B": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockgatewaysupportgatewayGatewayPolicyEngineAccessPolicy35F65B50"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-app:managed-policy:bedrockagentcoregatewaypolicyenginesupportgateway:name"
       }
     },
     "bedrockbuilderbedrockgatewaysupportgatewayGatewaygatewaysupportgatewayarnoutAEE56C9B": {

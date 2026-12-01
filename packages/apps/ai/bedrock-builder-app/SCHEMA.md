@@ -1052,16 +1052,17 @@ AWS: Amazon Bedrock AgentCore Gateway (+ GatewayTargets)
 
 Validation: each `targets` entry must name a key in the top-level `gatewayTargets` map
 
-| Property                                                                             | Pattern | Type            | Deprecated | Definition                                             | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------ | ------- | --------------- | ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [authorizerConfiguration](#gateways_additionalProperties_authorizerConfiguration ) | No      | object          | No         | In #/definitions/AgentcoreAuthorizerConfigProperty     | Inbound authorization configuration (shared with the AgentCore Runtime module). Provide<br />\`customJwt\` for JWT/OIDC inbound auth, or omit it to use AWS IAM (SigV4). MDAA does not support<br />\`NONE\` or \`AUTHENTICATE_ONLY\`.<br /><br />Use cases: inbound access control<br /><br />AWS: AWS::BedrockAgentCore::Gateway AuthorizerType + AuthorizerConfiguration<br /><br />Validation: Optional; valid customJwt when present (see {@link AgentcoreAuthorizerConfigProperty})                                                                                                                                                                                                                     |
-| - [description](#gateways_additionalProperties_description )                         | No      | string          | No         | -                                                      | Description of the gateway.<br /><br />Use cases: documentation, operational clarity<br /><br />AWS: AWS::BedrockAgentCore::Gateway Description<br /><br />Validation: Optional; String; 1-200 characters (AWS documents no character-set restriction)                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| - [exceptionLevel](#gateways_additionalProperties_exceptionLevel )                   | No      | const           | No         | -                                                      | Exception level. Only \`DEBUG\` is settable; omit to leave the secure service default (INFO).<br />\`DEBUG\` surfaces more exception detail in responses/logs (possibly sensitive internal error and<br />request context), so use it only for troubleshooting, not in production.<br /><br />Use cases: troubleshooting<br /><br />AWS: AWS::BedrockAgentCore::Gateway ExceptionLevel<br /><br />Validation: Optional; 'DEBUG'                                                                                                                                                                                                                                                                               |
-| - [interceptors](#gateways_additionalProperties_interceptors )                       | No      | array           | No         | -                                                      | Lambda interceptors (at most one REQUEST and one RESPONSE).<br /><br />Use cases: per-tool authorization, request/response transformation<br /><br />AWS: AWS::BedrockAgentCore::Gateway InterceptorConfigurations<br /><br />Validation: Optional; GatewayInterceptorConfigurationsProperty[]; max 2 (one per interception point)                                                                                                                                                                                                                                                                                                                                                                            |
-| - [logDelivery](#gateways_additionalProperties_logDelivery )                         | No      | object          | No         | In #/definitions/GatewayLogDeliveryProperty            | Gateway audit log delivery. Omit for the compliant default (a CMK-encrypted CloudWatch Logs<br />destination log group plus a vended delivery pipeline on the gateway ARN, indefinite retention).<br /><br />Use cases: audit logging, retention tuning, opt-out<br /><br />AWS: CloudWatch Logs vended delivery (DeliverySource / DeliveryDestination / Delivery)<br /><br />Validation: Optional; {@link GatewayLogDeliveryProperty}                                                                                                                                                                                                                                                                        |
-| - [protocolConfiguration](#gateways_additionalProperties_protocolConfiguration )     | No      | object          | No         | In #/definitions/McpProtocolConfigurationProperty      | MCP protocol configuration (instructions, search type, supported versions). MCP is the only<br />protocol the service supports, so \`protocolType\` is always \`MCP\` (set by the construct). When<br />omitted, the gateway applies the service default (semantic search off). Semantic search is<br />immutable after creation, so enable it here at creation time if needed.<br /><br />Use cases: tool discovery semantics, semantic search<br /><br />AWS: AWS::BedrockAgentCore::Gateway ProtocolConfiguration.Mcp<br /><br />Validation: Optional; McpProtocolConfigurationProperty                                                                                                                    |
-| - [role](#gateways_additionalProperties_role )                                       | No      | object          | No         | Same as [dataAdminRoles_items](#dataAdminRoles_items ) | Reference to an existing IAM role for the gateway execution role (by \`name\`, \`arn\`, or \`id\`).<br />If omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Either way MDAA attaches<br />the gateway's required execution permissions (interceptor \`lambda:InvokeFunction\` when<br />configured; no CloudWatch Logs permissions, as gateways log via vended delivery) — there is no<br />separate "extra policies" field. To grant more, add it to the referenced role's own definition.<br /><br />Use cases: role reuse via a single fully-defined role, or auto-created in place<br /><br />AWS: AWS::BedrockAgentCore::Gateway RoleArn<br /><br />Validation: Optional; MdaaRoleRef |
-| - [targets](#gateways_additionalProperties_targets )                                 | No      | array of string | No         | -                                                      | Names of gateway targets (keys in the top-level \`gatewayTargets\` map) to register against this<br />gateway. Each becomes one \`AWS::BedrockAgentCore::GatewayTarget\`.<br /><br />Use cases: attaching MCP tool sources to a gateway by reference, keeping the config flat<br /><br />AWS: AWS::BedrockAgentCore::GatewayTarget (one per referenced entry)<br /><br />Validation: Optional; each entry must be a key in \`gatewayTargets\`; a target may be referenced by at most one gateway                                                                                                                                                                                                              |
+| Property                                                                             | Pattern | Type            | Deprecated | Definition                                             | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------ | ------- | --------------- | ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| - [authorizerConfiguration](#gateways_additionalProperties_authorizerConfiguration ) | No      | object          | No         | In #/definitions/AgentcoreAuthorizerConfigProperty     | Inbound authorization configuration (shared with the AgentCore Runtime module). Provide<br />\`customJwt\` for JWT/OIDC inbound auth, or omit it to use AWS IAM (SigV4). MDAA does not support<br />\`NONE\` or \`AUTHENTICATE_ONLY\`.<br /><br />Use cases: inbound access control<br /><br />AWS: AWS::BedrockAgentCore::Gateway AuthorizerType + AuthorizerConfiguration<br /><br />Validation: Optional; valid customJwt when present (see {@link AgentcoreAuthorizerConfigProperty})                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| - [description](#gateways_additionalProperties_description )                         | No      | string          | No         | -                                                      | Description of the gateway.<br /><br />Use cases: documentation, operational clarity<br /><br />AWS: AWS::BedrockAgentCore::Gateway Description<br /><br />Validation: Optional; String; 1-200 characters (AWS documents no character-set restriction)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| - [exceptionLevel](#gateways_additionalProperties_exceptionLevel )                   | No      | const           | No         | -                                                      | Exception level. Only \`DEBUG\` is settable; omit to leave the secure service default (INFO).<br />\`DEBUG\` surfaces more exception detail in responses/logs (possibly sensitive internal error and<br />request context), so use it only for troubleshooting, not in production.<br /><br />Use cases: troubleshooting<br /><br />AWS: AWS::BedrockAgentCore::Gateway ExceptionLevel<br /><br />Validation: Optional; 'DEBUG'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| - [interceptors](#gateways_additionalProperties_interceptors )                       | No      | array           | No         | -                                                      | Lambda interceptors (at most one REQUEST and one RESPONSE).<br /><br />Use cases: per-tool authorization, request/response transformation<br /><br />AWS: AWS::BedrockAgentCore::Gateway InterceptorConfigurations<br /><br />Validation: Optional; GatewayInterceptorConfigurationsProperty[]; max 2 (one per interception point)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| - [logDelivery](#gateways_additionalProperties_logDelivery )                         | No      | object          | No         | In #/definitions/GatewayLogDeliveryProperty            | Gateway audit log delivery. Omit for the compliant default (a CMK-encrypted CloudWatch Logs<br />destination log group plus a vended delivery pipeline on the gateway ARN, indefinite retention).<br /><br />Use cases: audit logging, retention tuning, opt-out<br /><br />AWS: CloudWatch Logs vended delivery (DeliverySource / DeliveryDestination / Delivery)<br /><br />Validation: Optional; {@link GatewayLogDeliveryProperty}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| - [policyEngine](#gateways_additionalProperties_policyEngine )                       | No      | object          | No         | In #/definitions/GatewayPolicyEngineProperty           | Cedar Policy Engine attachment (typically provisioned by the separate<br />\`@aws-mdaa/bedrock-agentcore-policy\` module). Omit for no attachment. Cannot be combined with<br />\`role\`: MDAA attaches the policy-engine grants to a dedicated execution role it creates. When<br />set, \`mode\` is required with no default - never start an attachment in \`ENFORCE\`; validate in<br />\`LOG_ONLY\` against real traffic first.<br /><br />Attaching a policy engine also grants the gateway execution role<br />\`bedrock-agentcore:AuthorizeAction\`, \`PartiallyAuthorizeActions\`, and \`GetPolicyEngine\`, scoped<br />to the policy engine and this gateway's ARNs - without these, AgentCore denies every tool call<br />by default once a policy engine is attached, not merely loses observability. See<br />[AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).<br /><br />Use cases: deterministic, out-of-band tool authorization<br /><br />AWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration<br /><br />Validation: Optional; {@link GatewayPolicyEngineProperty} |
+| - [protocolConfiguration](#gateways_additionalProperties_protocolConfiguration )     | No      | object          | No         | In #/definitions/McpProtocolConfigurationProperty      | MCP protocol configuration (instructions, search type, supported versions). MCP is the only<br />protocol the service supports, so \`protocolType\` is always \`MCP\` (set by the construct). When<br />omitted, the gateway applies the service default (semantic search off). Semantic search is<br />immutable after creation, so enable it here at creation time if needed.<br /><br />Use cases: tool discovery semantics, semantic search<br /><br />AWS: AWS::BedrockAgentCore::Gateway ProtocolConfiguration.Mcp<br /><br />Validation: Optional; McpProtocolConfigurationProperty                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| - [role](#gateways_additionalProperties_role )                                       | No      | object          | No         | Same as [dataAdminRoles_items](#dataAdminRoles_items ) | Reference to an existing IAM role for the gateway execution role (by \`name\`, \`arn\`, or \`id\`).<br />If omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Must be omitted when<br />\`policyEngine\` is set - the policy-engine grants go only on a dedicated MDAA-created role. Either way MDAA attaches<br />the gateway's required execution permissions (interceptor \`lambda:InvokeFunction\` when<br />configured; no CloudWatch Logs permissions, as gateways log via vended delivery) - there is no<br />separate "extra policies" field. To grant more, add it to the referenced role's own definition.<br /><br />Use cases: role reuse via a single fully-defined role, or auto-created in place<br /><br />AWS: AWS::BedrockAgentCore::Gateway RoleArn<br /><br />Validation: Optional; MdaaRoleRef                                                                                                                                                                                                                                                                                                                                                       |
+| - [targets](#gateways_additionalProperties_targets )                                 | No      | array of string | No         | -                                                      | Names of gateway targets (keys in the top-level \`gatewayTargets\` map) to register against this<br />gateway. Each becomes one \`AWS::BedrockAgentCore::GatewayTarget\`.<br /><br />Use cases: attaching MCP tool sources to a gateway by reference, keeping the config flat<br /><br />AWS: AWS::BedrockAgentCore::GatewayTarget (one per referenced entry)<br /><br />Validation: Optional; each entry must be a key in \`gatewayTargets\`; a target may be referenced by at most one gateway                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 #### <a name="gateways_additionalProperties_authorizerConfiguration"></a>3.1.1. Property `root > gateways > additionalProperties > authorizerConfiguration`
 
@@ -1268,7 +1269,7 @@ Validation: Optional; GatewayInterceptorConfigurationsProperty[]; max 2 (one per
 | **Defined in**            | #/definitions/GatewayInterceptorConfigurationsProperty |
 
 **Description:** Lambda interceptor configuration. Interceptors run custom code during gateway invocations
-(REQUEST before the target call, RESPONSE after) — the in-scope per-tool authorization mechanism.
+(REQUEST before the target call, RESPONSE after) - the in-scope per-tool authorization mechanism.
 
 Use cases: per-tool/operation/parameter authorization, request/response transformation
 
@@ -3648,12 +3649,79 @@ AWS: CloudWatch Logs vended delivery (DeliverySource / DeliveryDestination / Del
 
 Validation: Optional; {@link GatewayLogDeliveryProperty}
 
-| Property                                                                           | Pattern | Type    | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------------------- | ------- | ------- | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [enabled](#gateways_additionalProperties_logDelivery_enabled )                   | No      | boolean | No         | -          | Whether to provision the vended log-delivery pipeline. Defaults to \`true\` (audit-by-default).<br />Set \`false\` to opt out — not recommended, as gateway audit logs are then not captured.<br /><br />Use cases: opting out of audit log capture<br /><br />AWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + destination log group<br /><br />Validation: Optional; Boolean                                                                                                                                                                                                                                                                                                                                                                                    |
-| - [logRetentionDays](#gateways_additionalProperties_logDelivery_logRetentionDays ) | No      | number  | No         | -          | Retention (in days) for the destination log group. Accepts any CloudWatch Logs \`RetentionDays\`<br />value (e.g. 7, 30, 90, 365); \`9999\` (\`RetentionDays.INFINITE\`) means never-expire and can be set<br />explicitly to lock indefinite retention into config. Omitting the field is equivalent to \`9999\`<br />(the MDAA audit-log default) so logs are never silently dropped; set a finite value for cost or a<br />compliance window.<br /><br />Use cases: cost control, compliance retention windows<br /><br />AWS: AWS::Logs::LogGroup RetentionInDays<br /><br />Validation: Optional; must be a valid CloudWatch Logs RetentionDays value (9999 for never-expire)<br />- validated at synth (an unsupported value throws from the constructor rather than failing at deploy) |
+| Property                                                                           | Pattern | Type    | Deprecated | Definition                              | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------- | ------- | ------- | ---------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [dataProtection](#gateways_additionalProperties_logDelivery_dataProtection )     | No      | object  | No         | In #/definitions/DataProtectionProperty | Additional AWS-managed data identifiers to mask in the destination log group's events, on top<br />of the always-on built-in set (email addresses, SSNs, credit card numbers, names, addresses,<br />phone numbers, IP addresses). The gateway's audit log can carry tool call arguments, which may<br />contain sensitive data, so this log group is masked the same way the Runtime module masks its<br />own logs. This field only adds identifiers; it cannot reduce or disable the built-in floor.<br /><br />Use cases: stricter PII masking on gateway audit logs, organization-specific identifier requirements<br /><br />AWS: CloudWatch Logs managed data identifiers<br /><br />Validation: Optional; {@link DataProtectionProperty}; additionalIdentifiers must be valid AWS<br />data identifier names |
+| - [enabled](#gateways_additionalProperties_logDelivery_enabled )                   | No      | boolean | No         | -                                       | Whether to provision the vended log-delivery pipeline. Defaults to \`true\` (audit-by-default).<br />Set \`false\` to opt out - not recommended, as gateway audit logs are then not captured.<br /><br />Use cases: opting out of audit log capture<br /><br />AWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + destination log group<br /><br />Validation: Optional; Boolean                                                                                                                                                                                                                                                                                                                                                                                                           |
+| - [logRetentionDays](#gateways_additionalProperties_logDelivery_logRetentionDays ) | No      | number  | No         | -                                       | Retention (in days) for the destination log group. Accepts any CloudWatch Logs \`RetentionDays\`<br />value (e.g. 7, 30, 90, 365); \`9999\` (\`RetentionDays.INFINITE\`) means never-expire and can be set<br />explicitly to lock indefinite retention into config. Omitting the field is equivalent to \`9999\`<br />(the MDAA audit-log default) so logs are never silently dropped; set a finite value for cost or a<br />compliance window.<br /><br />Use cases: cost control, compliance retention windows<br /><br />AWS: AWS::Logs::LogGroup RetentionInDays<br /><br />Validation: Optional; must be a valid CloudWatch Logs RetentionDays value (9999 for never-expire)<br />- validated at synth (an unsupported value throws from the constructor rather than failing at deploy)                        |
 
-##### <a name="gateways_additionalProperties_logDelivery_enabled"></a>3.1.5.1. Property `root > gateways > additionalProperties > logDelivery > enabled`
+##### <a name="gateways_additionalProperties_logDelivery_dataProtection"></a>3.1.5.1. Property `root > gateways > additionalProperties > logDelivery > dataProtection`
+
+|                           |                                      |
+| ------------------------- | ------------------------------------ |
+| **Type**                  | `object`                             |
+| **Required**              | No                                   |
+| **Additional properties** | Not allowed                          |
+| **Defined in**            | #/definitions/DataProtectionProperty |
+
+**Description:** Additional AWS-managed data identifiers to mask in the destination log group's events, on top
+of the always-on built-in set (email addresses, SSNs, credit card numbers, names, addresses,
+phone numbers, IP addresses). The gateway's audit log can carry tool call arguments, which may
+contain sensitive data, so this log group is masked the same way the Runtime module masks its
+own logs. This field only adds identifiers; it cannot reduce or disable the built-in floor.
+
+Use cases: stricter PII masking on gateway audit logs, organization-specific identifier requirements
+
+AWS: CloudWatch Logs managed data identifiers
+
+Validation: Optional; {@link DataProtectionProperty}; additionalIdentifiers must be valid AWS
+data identifier names
+
+| Property                                                                                                    | Pattern | Type            | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [additionalIdentifiers](#gateways_additionalProperties_logDelivery_dataProtection_additionalIdentifiers ) | No      | array of string | No         | -          | Additional AWS-managed data identifiers to mask, on top of the built-in<br />comprehensive set (EmailAddress, CreditCardNumber, Ssn-US, Name, Address,<br />PhoneNumber-US, IpAddress). Each entry is a name matching an AWS-managed data<br />identifier (e.g., "DriversLicense-US", "PassportNumber-US").<br /><br />This field is additive only - it cannot remove or override the built-in<br />identifiers, so it can never reduce the masking baseline.<br /><br />Use cases: stricter PII masking, organization-specific identifier requirements<br /><br />AWS: CloudWatch Logs managed data identifiers<br /><br />Validation: Optional; String[]; must be valid AWS data identifier names |
+
+###### <a name="gateways_additionalProperties_logDelivery_dataProtection_additionalIdentifiers"></a>3.1.5.1.1. Property `root > gateways > additionalProperties > logDelivery > dataProtection > additionalIdentifiers`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | No                |
+
+**Description:** Additional AWS-managed data identifiers to mask, on top of the built-in
+comprehensive set (EmailAddress, CreditCardNumber, Ssn-US, Name, Address,
+PhoneNumber-US, IpAddress). Each entry is a name matching an AWS-managed data
+identifier (e.g., "DriversLicense-US", "PassportNumber-US").
+
+This field is additive only - it cannot remove or override the built-in
+identifiers, so it can never reduce the masking baseline.
+
+Use cases: stricter PII masking, organization-specific identifier requirements
+
+AWS: CloudWatch Logs managed data identifiers
+
+Validation: Optional; String[]; must be valid AWS data identifier names
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                                                      | Description |
+| -------------------------------------------------------------------------------------------------------------------- | ----------- |
+| [additionalIdentifiers items](#gateways_additionalProperties_logDelivery_dataProtection_additionalIdentifiers_items) | -           |
+
+###### <a name="gateways_additionalProperties_logDelivery_dataProtection_additionalIdentifiers_items"></a>3.1.5.1.1.1. root > gateways > additionalProperties > logDelivery > dataProtection > additionalIdentifiers > additionalIdentifiers items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+##### <a name="gateways_additionalProperties_logDelivery_enabled"></a>3.1.5.2. Property `root > gateways > additionalProperties > logDelivery > enabled`
 
 |              |           |
 | ------------ | --------- |
@@ -3662,7 +3730,7 @@ Validation: Optional; {@link GatewayLogDeliveryProperty}
 | **Default**  | `true`    |
 
 **Description:** Whether to provision the vended log-delivery pipeline. Defaults to `true` (audit-by-default).
-Set `false` to opt out — not recommended, as gateway audit logs are then not captured.
+Set `false` to opt out - not recommended, as gateway audit logs are then not captured.
 
 Use cases: opting out of audit log capture
 
@@ -3670,7 +3738,7 @@ AWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + des
 
 Validation: Optional; Boolean
 
-##### <a name="gateways_additionalProperties_logDelivery_logRetentionDays"></a>3.1.5.2. Property `root > gateways > additionalProperties > logDelivery > logRetentionDays`
+##### <a name="gateways_additionalProperties_logDelivery_logRetentionDays"></a>3.1.5.3. Property `root > gateways > additionalProperties > logDelivery > logRetentionDays`
 
 |              |          |
 | ------------ | -------- |
@@ -3691,7 +3759,98 @@ AWS: AWS::Logs::LogGroup RetentionInDays
 Validation: Optional; must be a valid CloudWatch Logs RetentionDays value (9999 for never-expire)
 - validated at synth (an unsupported value throws from the constructor rather than failing at deploy)
 
-#### <a name="gateways_additionalProperties_protocolConfiguration"></a>3.1.6. Property `root > gateways > additionalProperties > protocolConfiguration`
+#### <a name="gateways_additionalProperties_policyEngine"></a>3.1.6. Property `root > gateways > additionalProperties > policyEngine`
+
+|                           |                                           |
+| ------------------------- | ----------------------------------------- |
+| **Type**                  | `object`                                  |
+| **Required**              | No                                        |
+| **Additional properties** | Not allowed                               |
+| **Defined in**            | #/definitions/GatewayPolicyEngineProperty |
+
+**Description:** Cedar Policy Engine attachment (typically provisioned by the separate
+`@aws-mdaa/bedrock-agentcore-policy` module). Omit for no attachment. Cannot be combined with
+`role`: MDAA attaches the policy-engine grants to a dedicated execution role it creates. When
+set, `mode` is required with no default - never start an attachment in `ENFORCE`; validate in
+`LOG_ONLY` against real traffic first.
+
+Attaching a policy engine also grants the gateway execution role
+`bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped
+to the policy engine and this gateway's ARNs - without these, AgentCore denies every tool call
+by default once a policy engine is attached, not merely loses observability. See
+[AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).
+
+Use cases: deterministic, out-of-band tool authorization
+
+AWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration
+
+Validation: Optional; {@link GatewayPolicyEngineProperty}
+
+| Property                                                                          | Pattern | Type             | Deprecated | Definition                               | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| + [kmsKeyArn](#gateways_additionalProperties_policyEngine_kmsKeyArn )             | No      | string           | No         | -                                        | ARN of the KMS key encrypting the attached policy engine. The gateway execution role needs<br />\`kms:Decrypt\` on it for \`GetPolicyEngine\`/\`AuthorizeAction\` in any \`mode\`.<br /><br />Use cases: letting the gateway's execution role decrypt the attached policy engine's data<br /><br />AWS: n/a (an IAM grant on the gateway execution role, not a \`GatewayPolicyEngineConfiguration\`<br />property)<br /><br />Validation: Required; String; literal ARN or \`ssm:\`/\`ssm-domain:\`/\`ssm-env:\` reference                                                      |
+| + [mode](#gateways_additionalProperties_policyEngine_mode )                       | No      | enum (of string) | No         | In #/definitions/GatewayPolicyEngineMode | Enforcement mode. Required - no default. \`LOG_ONLY\` evaluates policies and emits decisions<br />without enforcing them; \`ENFORCE\` allows a call only when an \`ACTIVE\` \`permit\` matches and no<br />\`ACTIVE\` \`forbid\` does (default deny). Never start an attachment in \`ENFORCE\` - validate in<br />\`LOG_ONLY\` against real traffic first.<br /><br />Use cases: safe rollout (LOG_ONLY -> ENFORCE)<br /><br />AWS: GatewayPolicyEngineConfiguration Mode<br /><br />Validation: Required; one of {@link GatewayPolicyEngineMode} (\`LOG_ONLY\` \| \`ENFORCE\`) |
+| + [policyEngineArn](#gateways_additionalProperties_policyEngine_policyEngineArn ) | No      | string           | No         | -                                        | ARN of the policy engine to attach (not of a policy), typically the SSM-published<br />\`policy-engine/<name>/arn\` from the \`@aws-mdaa/bedrock-agentcore-policy\` module (e.g.<br />\`ssm-domain:/agentcore-policy/policy-engine/<name>/arn\`). A literal value must contain<br />\`:policy-engine/\`.<br /><br />Use cases: referencing a policy engine provisioned by the Policy module<br /><br />AWS: GatewayPolicyEngineConfiguration Arn<br /><br />Validation: Required; String                                                                                        |
+
+##### <a name="gateways_additionalProperties_policyEngine_kmsKeyArn"></a>3.1.6.1. Property `root > gateways > additionalProperties > policyEngine > kmsKeyArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** ARN of the KMS key encrypting the attached policy engine. The gateway execution role needs
+`kms:Decrypt` on it for `GetPolicyEngine`/`AuthorizeAction` in any `mode`.
+
+Use cases: letting the gateway's execution role decrypt the attached policy engine's data
+
+AWS: n/a (an IAM grant on the gateway execution role, not a `GatewayPolicyEngineConfiguration`
+property)
+
+Validation: Required; String; literal ARN or `ssm:`/`ssm-domain:`/`ssm-env:` reference
+
+##### <a name="gateways_additionalProperties_policyEngine_mode"></a>3.1.6.2. Property `root > gateways > additionalProperties > policyEngine > mode`
+
+|                |                                       |
+| -------------- | ------------------------------------- |
+| **Type**       | `enum (of string)`                    |
+| **Required**   | Yes                                   |
+| **Defined in** | #/definitions/GatewayPolicyEngineMode |
+
+**Description:** Enforcement mode. Required - no default. `LOG_ONLY` evaluates policies and emits decisions
+without enforcing them; `ENFORCE` allows a call only when an `ACTIVE` `permit` matches and no
+`ACTIVE` `forbid` does (default deny). Never start an attachment in `ENFORCE` - validate in
+`LOG_ONLY` against real traffic first.
+
+Use cases: safe rollout (LOG_ONLY -> ENFORCE)
+
+AWS: GatewayPolicyEngineConfiguration Mode
+
+Validation: Required; one of {@link GatewayPolicyEngineMode} (`LOG_ONLY` | `ENFORCE`)
+
+Must be one of:
+* "LOG_ONLY"
+* "ENFORCE"
+
+##### <a name="gateways_additionalProperties_policyEngine_policyEngineArn"></a>3.1.6.3. Property `root > gateways > additionalProperties > policyEngine > policyEngineArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** ARN of the policy engine to attach (not of a policy), typically the SSM-published
+`policy-engine/<name>/arn` from the `@aws-mdaa/bedrock-agentcore-policy` module (e.g.
+`ssm-domain:/agentcore-policy/policy-engine/<name>/arn`). A literal value must contain
+`:policy-engine/`.
+
+Use cases: referencing a policy engine provisioned by the Policy module
+
+AWS: GatewayPolicyEngineConfiguration Arn
+
+Validation: Required; String
+
+#### <a name="gateways_additionalProperties_protocolConfiguration"></a>3.1.7. Property `root > gateways > additionalProperties > protocolConfiguration`
 
 |                           |                                                |
 | ------------------------- | ---------------------------------------------- |
@@ -3717,7 +3876,7 @@ Validation: Optional; McpProtocolConfigurationProperty
 | - [searchType](#gateways_additionalProperties_protocolConfiguration_searchType )               | No      | const           | No         | -          | Tool search strategy. \`SEMANTIC\` (natural-language tool discovery) is the only accepted value<br />and is immutable after creation; OMIT the field to run without it (there is no \`NONE\`).<br /><br />Use cases: semantic tool discovery<br /><br />AWS: MCPGatewayConfiguration SearchType<br /><br />Validation: Optional; must be 'SEMANTIC' when set (omit for non-semantic) |
 | - [supportedVersions](#gateways_additionalProperties_protocolConfiguration_supportedVersions ) | No      | array of string | No         | -          | Supported MCP protocol versions.<br /><br />Use cases: MCP version negotiation<br /><br />AWS: MCPGatewayConfiguration SupportedVersions<br /><br />Validation: Optional; String[]                                                                                                                                                                                                   |
 
-##### <a name="gateways_additionalProperties_protocolConfiguration_instructions"></a>3.1.6.1. Property `root > gateways > additionalProperties > protocolConfiguration > instructions`
+##### <a name="gateways_additionalProperties_protocolConfiguration_instructions"></a>3.1.7.1. Property `root > gateways > additionalProperties > protocolConfiguration > instructions`
 
 |              |          |
 | ------------ | -------- |
@@ -3732,7 +3891,7 @@ AWS: MCPGatewayConfiguration Instructions
 
 Validation: Optional; String
 
-##### <a name="gateways_additionalProperties_protocolConfiguration_searchType"></a>3.1.6.2. Property `root > gateways > additionalProperties > protocolConfiguration > searchType`
+##### <a name="gateways_additionalProperties_protocolConfiguration_searchType"></a>3.1.7.2. Property `root > gateways > additionalProperties > protocolConfiguration > searchType`
 
 |              |         |
 | ------------ | ------- |
@@ -3750,7 +3909,7 @@ Validation: Optional; must be 'SEMANTIC' when set (omit for non-semantic)
 
 Specific value: `"SEMANTIC"`
 
-##### <a name="gateways_additionalProperties_protocolConfiguration_supportedVersions"></a>3.1.6.3. Property `root > gateways > additionalProperties > protocolConfiguration > supportedVersions`
+##### <a name="gateways_additionalProperties_protocolConfiguration_supportedVersions"></a>3.1.7.3. Property `root > gateways > additionalProperties > protocolConfiguration > supportedVersions`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -3777,14 +3936,14 @@ Validation: Optional; String[]
 | ------------------------------------------------------------------------------------------------------- | ----------- |
 | [supportedVersions items](#gateways_additionalProperties_protocolConfiguration_supportedVersions_items) | -           |
 
-###### <a name="gateways_additionalProperties_protocolConfiguration_supportedVersions_items"></a>3.1.6.3.1. root > gateways > additionalProperties > protocolConfiguration > supportedVersions > supportedVersions items
+###### <a name="gateways_additionalProperties_protocolConfiguration_supportedVersions_items"></a>3.1.7.3.1. root > gateways > additionalProperties > protocolConfiguration > supportedVersions > supportedVersions items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="gateways_additionalProperties_role"></a>3.1.7. Property `root > gateways > additionalProperties > role`
+#### <a name="gateways_additionalProperties_role"></a>3.1.8. Property `root > gateways > additionalProperties > role`
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -3794,9 +3953,10 @@ Validation: Optional; String[]
 | **Same definition as**    | [dataAdminRoles_items](#dataAdminRoles_items) |
 
 **Description:** Reference to an existing IAM role for the gateway execution role (by `name`, `arn`, or `id`).
-If omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Either way MDAA attaches
+If omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Must be omitted when
+`policyEngine` is set - the policy-engine grants go only on a dedicated MDAA-created role. Either way MDAA attaches
 the gateway's required execution permissions (interceptor `lambda:InvokeFunction` when
-configured; no CloudWatch Logs permissions, as gateways log via vended delivery) — there is no
+configured; no CloudWatch Logs permissions, as gateways log via vended delivery) - there is no
 separate "extra policies" field. To grant more, add it to the referenced role's own definition.
 
 Use cases: role reuse via a single fully-defined role, or auto-created in place
@@ -3805,7 +3965,7 @@ AWS: AWS::BedrockAgentCore::Gateway RoleArn
 
 Validation: Optional; MdaaRoleRef
 
-#### <a name="gateways_additionalProperties_targets"></a>3.1.8. Property `root > gateways > additionalProperties > targets`
+#### <a name="gateways_additionalProperties_targets"></a>3.1.9. Property `root > gateways > additionalProperties > targets`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -3833,7 +3993,7 @@ Validation: Optional; each entry must be a key in `gatewayTargets`; a target may
 | ------------------------------------------------------------- | ----------- |
 | [targets items](#gateways_additionalProperties_targets_items) | -           |
 
-##### <a name="gateways_additionalProperties_targets_items"></a>3.1.8.1. root > gateways > additionalProperties > targets > targets items
+##### <a name="gateways_additionalProperties_targets_items"></a>3.1.9.1. root > gateways > additionalProperties > targets > targets items
 
 |              |          |
 | ------------ | -------- |
@@ -5543,7 +5703,7 @@ Validation: modelId, systemPrompt and networkConfiguration are required
 | - [allowedTools](#harnesses_additionalProperties_allowedTools )                       | No      | array of string | No         | -                                                                                          | Tool allowlist controlling which tools (including the built-in \`shell\` / \`file_operations\`) the<br />agent may select during invocation. Supports the AgentCore \`allowedTools\` patterns (\`*\`, plain<br />names, \`@builtin\`, \`@server/tool\`, globs). Omit to allow all tools.<br /><br />Note: \`allowedTools\` scopes LLM tool selection during \`InvokeHarness\` only - it does not gate<br />the separate \`InvokeAgentRuntimeCommand\` API (which executes commands directly, without the<br />LLM). To prevent direct command execution, do not grant \`bedrock-agentcore:InvokeAgentRuntimeCommand\`.<br /><br />Use cases: restricting the default \`shell\`/\`file_operations\` tools, reducing tool-definition<br />token overhead<br /><br />AWS: \`AllowedTools\`<br /><br />Validation: Optional; String[]; 1-64 entries |
 | - [authorizerConfiguration](#harnesses_additionalProperties_authorizerConfiguration ) | No      | object          | No         | Same as [authorizerConfiguration](#gateways_additionalProperties_authorizerConfiguration ) | Inbound authorization configuration. Provide \`customJwt\` for JWT/OIDC inbound auth, or omit it<br />to use AWS IAM (SigV4) - the Harness's no-configuration fallback.<br /><br />Use cases: inbound access control<br /><br />AWS: \`AuthorizerConfiguration\`<br /><br />Validation: Optional; valid customJwt when present                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | - [container](#harnesses_additionalProperties_container )                             | No      | object          | No         | In #/definitions/HarnessContainerProperty                                                  | Bring-your-own container image for the harness's underlying runtime environment (pre-built ECR<br />image URI). Omit to use the AWS-managed harness container.<br /><br />Use cases: custom runtime image<br /><br />AWS: \`EnvironmentArtifact.ContainerConfiguration\`<br /><br />Validation: Optional; HarnessContainerProperty                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| - [dataProtection](#harnesses_additionalProperties_dataProtection )                   | No      | object          | No         | In #/definitions/DataProtectionProperty                                                    | CloudWatch Data Protection configuration for the Harness's service-created log groups. PII<br />masking and CMK encryption are always-on and cannot be disabled; this only tightens the posture<br />by adding identifiers on top of the built-in floor.<br /><br />Use cases: extending PII masking with additional identifiers<br /><br />AWS: CloudWatch Logs Data Protection Policy<br /><br />Validation: Optional; DataProtectionProperty; additive only                                                                                                                                                                                                                                                                                                                                                                                  |
+| - [dataProtection](#harnesses_additionalProperties_dataProtection )                   | No      | object          | No         | Same as [dataProtection](#gateways_additionalProperties_logDelivery_dataProtection )       | CloudWatch Data Protection configuration for the Harness's service-created log groups. PII<br />masking and CMK encryption are always-on and cannot be disabled; this only tightens the posture<br />by adding identifiers on top of the built-in floor.<br /><br />Use cases: extending PII masking with additional identifiers<br /><br />AWS: CloudWatch Logs Data Protection Policy<br /><br />Validation: Optional; DataProtectionProperty; additive only                                                                                                                                                                                                                                                                                                                                                                                  |
 | - [endpoint](#harnesses_additionalProperties_endpoint )                               | No      | object          | No         | In #/definitions/HarnessEndpointProperty                                                   | Named, versioned invocation endpoint for the harness. Omit to invoke the harness's default<br />(latest) version directly.<br /><br />Use cases: pinning callers to a specific harness version, blue/green endpoint management<br /><br />AWS: \`AWS::BedrockAgentCore::HarnessEndpoint\`<br /><br />Validation: Optional; HarnessEndpointProperty                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | - [environmentVariables](#harnesses_additionalProperties_environmentVariables )       | No      | object          | No         | -                                                                                          | Key-value environment variables passed to the harness runtime environment.<br /><br />Use cases: runtime configuration, environment customization<br /><br />AWS: \`EnvironmentVariables\`<br /><br />Validation: Optional; Record<string, string>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | - [guardrail](#harnesses_additionalProperties_guardrail )                             | No      | object          | No         | In #/definitions/HarnessGuardrailAssociation                                               | Guardrail association for content filtering on the Harness's model calls. Rendered via a CDK<br />property-override escape hatch (the pinned CDK L1 lags the CloudFormation spec for this field);<br />see the class-level documentation.<br /><br />Use cases: responsible-AI content filtering, safety controls<br /><br />AWS: \`Model.BedrockModelConfig.AdditionalParams.guardrailConfig\` (escape hatch)<br /><br />Validation: Optional; HarnessGuardrailAssociation                                                                                                                                                                                                                                                                                                                                                                     |
@@ -5662,12 +5822,12 @@ Validation: Required; String; valid ECR image URI
 
 #### <a name="harnesses_additionalProperties_dataProtection"></a>6.1.4. Property `root > harnesses > additionalProperties > dataProtection`
 
-|                           |                                      |
-| ------------------------- | ------------------------------------ |
-| **Type**                  | `object`                             |
-| **Required**              | No                                   |
-| **Additional properties** | Not allowed                          |
-| **Defined in**            | #/definitions/DataProtectionProperty |
+|                           |                                                                             |
+| ------------------------- | --------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                    |
+| **Required**              | No                                                                          |
+| **Additional properties** | Not allowed                                                                 |
+| **Same definition as**    | [dataProtection](#gateways_additionalProperties_logDelivery_dataProtection) |
 
 **Description:** CloudWatch Data Protection configuration for the Harness's service-created log groups. PII
 masking and CMK encryption are always-on and cannot be disabled; this only tightens the posture
@@ -5678,50 +5838,6 @@ Use cases: extending PII masking with additional identifiers
 AWS: CloudWatch Logs Data Protection Policy
 
 Validation: Optional; DataProtectionProperty; additive only
-
-| Property                                                                                         | Pattern | Type            | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------ | ------- | --------------- | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [additionalIdentifiers](#harnesses_additionalProperties_dataProtection_additionalIdentifiers ) | No      | array of string | No         | -          | Additional AWS-managed data identifiers to mask, on top of the built-in<br />comprehensive set (EmailAddress, CreditCardNumber, Ssn-US, Name, Address,<br />PhoneNumber-US, IpAddress). Each entry is a name matching an AWS-managed data<br />identifier (e.g., "DriversLicense-US", "PassportNumber-US").<br /><br />This field is additive only - it cannot remove or override the built-in<br />identifiers, so it can never reduce the masking baseline.<br /><br />Use cases: stricter PII masking, organization-specific identifier requirements<br /><br />AWS: CloudWatch Logs managed data identifiers<br /><br />Validation: Optional; String[]; must be valid AWS data identifier names |
-
-##### <a name="harnesses_additionalProperties_dataProtection_additionalIdentifiers"></a>6.1.4.1. Property `root > harnesses > additionalProperties > dataProtection > additionalIdentifiers`
-
-|              |                   |
-| ------------ | ----------------- |
-| **Type**     | `array of string` |
-| **Required** | No                |
-
-**Description:** Additional AWS-managed data identifiers to mask, on top of the built-in
-comprehensive set (EmailAddress, CreditCardNumber, Ssn-US, Name, Address,
-PhoneNumber-US, IpAddress). Each entry is a name matching an AWS-managed data
-identifier (e.g., "DriversLicense-US", "PassportNumber-US").
-
-This field is additive only - it cannot remove or override the built-in
-identifiers, so it can never reduce the masking baseline.
-
-Use cases: stricter PII masking, organization-specific identifier requirements
-
-AWS: CloudWatch Logs managed data identifiers
-
-Validation: Optional; String[]; must be valid AWS data identifier names
-
-|                      | Array restrictions |
-| -------------------- | ------------------ |
-| **Min items**        | N/A                |
-| **Max items**        | N/A                |
-| **Items unicity**    | False              |
-| **Additional items** | False              |
-| **Tuple validation** | See below          |
-
-| Each item of this array must be                                                                           | Description |
-| --------------------------------------------------------------------------------------------------------- | ----------- |
-| [additionalIdentifiers items](#harnesses_additionalProperties_dataProtection_additionalIdentifiers_items) | -           |
-
-###### <a name="harnesses_additionalProperties_dataProtection_additionalIdentifiers_items"></a>6.1.4.1.1. root > harnesses > additionalProperties > dataProtection > additionalIdentifiers > additionalIdentifiers items
-
-|              |          |
-| ------------ | -------- |
-| **Type**     | `string` |
-| **Required** | No       |
 
 #### <a name="harnesses_additionalProperties_endpoint"></a>6.1.5. Property `root > harnesses > additionalProperties > endpoint`
 
@@ -7882,20 +7998,20 @@ AWS: CloudWatch Logs vended delivery (DeliverySource / DeliveryDestination / Del
 
 Validation: Optional; MemoryLogDeliveryProperty
 
-| Property                                                                           | Pattern | Type    | Deprecated | Definition                                                                | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------------------------------------------------------------------------------- | ------- | ------- | ---------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [dataProtection](#memories_additionalProperties_logDelivery_dataProtection )     | No      | object  | No         | Same as [dataProtection](#harnesses_additionalProperties_dataProtection ) | Additional data identifiers to mask in the memory's logs. A built-in set of PII identifiers is<br />always masked; this can only add to it.<br /><br />Use cases: extending PII masking with organization-specific identifiers<br /><br />AWS: CloudWatch Logs Data Protection Policy<br /><br />Validation: Optional; DataProtectionProperty; additive only                                                                                                                                                                                                                                                                                                                                                                                       |
-| - [enabled](#memories_additionalProperties_logDelivery_enabled )                   | No      | boolean | No         | -                                                                         | Whether to provision the log delivery. Set \`false\` to opt out - not recommended: the memory's<br />extraction and consolidation activity, which shows what was derived from which actor and session,<br />is then not recorded anywhere. Opt out only where another control captures that activity, or for<br />a memory that holds no personal data.<br /><br />Use cases: opting out of memory log capture where another control records extraction activity<br /><br />AWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + destination log group<br /><br />Validation: Optional; Boolean                                                                                                                            |
-| - [logRetentionDays](#memories_additionalProperties_logDelivery_logRetentionDays ) | No      | number  | No         | -                                                                         | Retention (in days) for the destination log group. Accepts any CloudWatch Logs \`RetentionDays\`<br />value; \`9999\` means never-expire, which is also the result of omitting the field. Indefinite by<br />default, like the module's Runtime and Gateway log groups, because these logs record what was<br />extracted from which actor and session, which an audit or erasure request may need after the events<br />themselves have expired. Set a finite window where data-minimization rules require one.<br /><br />Use cases: cost control, compliance retention windows<br /><br />AWS: AWS::Logs::LogGroup RetentionInDays<br /><br />Validation: Optional; must be a valid CloudWatch Logs RetentionDays value (9999 for never-expire) |
+| Property                                                                           | Pattern | Type    | Deprecated | Definition                                                                           | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------- | ------- | ------- | ---------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [dataProtection](#memories_additionalProperties_logDelivery_dataProtection )     | No      | object  | No         | Same as [dataProtection](#gateways_additionalProperties_logDelivery_dataProtection ) | Additional data identifiers to mask in the memory's logs. A built-in set of PII identifiers is<br />always masked; this can only add to it.<br /><br />Use cases: extending PII masking with organization-specific identifiers<br /><br />AWS: CloudWatch Logs Data Protection Policy<br /><br />Validation: Optional; DataProtectionProperty; additive only                                                                                                                                                                                                                                                                                                                                                                                       |
+| - [enabled](#memories_additionalProperties_logDelivery_enabled )                   | No      | boolean | No         | -                                                                                    | Whether to provision the log delivery. Set \`false\` to opt out - not recommended: the memory's<br />extraction and consolidation activity, which shows what was derived from which actor and session,<br />is then not recorded anywhere. Opt out only where another control captures that activity, or for<br />a memory that holds no personal data.<br /><br />Use cases: opting out of memory log capture where another control records extraction activity<br /><br />AWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + destination log group<br /><br />Validation: Optional; Boolean                                                                                                                            |
+| - [logRetentionDays](#memories_additionalProperties_logDelivery_logRetentionDays ) | No      | number  | No         | -                                                                                    | Retention (in days) for the destination log group. Accepts any CloudWatch Logs \`RetentionDays\`<br />value; \`9999\` means never-expire, which is also the result of omitting the field. Indefinite by<br />default, like the module's Runtime and Gateway log groups, because these logs record what was<br />extracted from which actor and session, which an audit or erasure request may need after the events<br />themselves have expired. Set a finite window where data-minimization rules require one.<br /><br />Use cases: cost control, compliance retention windows<br /><br />AWS: AWS::Logs::LogGroup RetentionInDays<br /><br />Validation: Optional; must be a valid CloudWatch Logs RetentionDays value (9999 for never-expire) |
 
 ##### <a name="memories_additionalProperties_logDelivery_dataProtection"></a>10.1.5.1. Property `root > memories > additionalProperties > logDelivery > dataProtection`
 
-|                           |                                                                  |
-| ------------------------- | ---------------------------------------------------------------- |
-| **Type**                  | `object`                                                         |
-| **Required**              | No                                                               |
-| **Additional properties** | Not allowed                                                      |
-| **Same definition as**    | [dataProtection](#harnesses_additionalProperties_dataProtection) |
+|                           |                                                                             |
+| ------------------------- | --------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                    |
+| **Required**              | No                                                                          |
+| **Additional properties** | Not allowed                                                                 |
+| **Same definition as**    | [dataProtection](#gateways_additionalProperties_logDelivery_dataProtection) |
 
 **Description:** Additional data identifiers to mask in the memory's logs. A built-in set of PII identifiers is
 always masked; this can only add to it.

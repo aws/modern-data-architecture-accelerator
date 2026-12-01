@@ -939,6 +939,15 @@ gateways:
     # finite retention instead of the indefinite default.
     logDelivery:
       logRetentionDays: 365
+      # (Optional) Identifiers masked on top of the built-in set
+      dataProtection:
+        additionalIdentifiers:
+          - 'DriversLicense-US'
+    # (Optional) Attach a Cedar Policy Engine (mode enum: LOG_ONLY, ENFORCE)
+    policyEngine:
+      policyEngineArn: 'ssm-domain:/agentcore-policy/policy-engine/tool-authz/arn'
+      mode: LOG_ONLY
+      kmsKeyArn: 'ssm-domain:/agentcore-policy/policy-engine/tool-authz/kms-key-arn'
 
 # (Optional) VPC endpoint sets, keyed by set name, one per VPC. Both
 # the harness and the support-kb connector reference this set and

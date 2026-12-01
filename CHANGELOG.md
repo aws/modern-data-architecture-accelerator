@@ -4,6 +4,16 @@
 
 ### New Features
 
+#### Bedrock AgentCore Policy Module
+
+- Added the `@aws-mdaa/bedrock-agentcore-policy` module, deploying an `AWS::BedrockAgentCore::PolicyEngine` and its Cedar `AWS::BedrockAgentCore::Policy` resources — a deterministic, out-of-band authorization layer for Gateway-fronted agent tool calls. The engine is always encrypted with a customer-managed KMS key; `enforcementMode` is required on every policy with no default (AWS defaults to `ACTIVE`), and `enforcementMode: ACTIVE` additionally requires `validationMode: FAIL_ON_ANY_FINDINGS` explicitly. See [Deployed Resources](packages/apps/ai/bedrock-agentcore-policy-app/README.md#deployed-resources).
+- Added optional `gatewayReference` to substitute `{{gateway_arn}}` and `{{target:<key>}}` tokens in every policy's `cedarFile`, so the same Cedar file works across environments without hardcoding a deploy-time gateway ARN or a target's MDAA-sanitized tool-name prefix. See [Cedar Token Substitution](packages/apps/ai/bedrock-agentcore-policy-app/README.md#cedar-token-substitution).
+
+#### Bedrock Builder Module
+
+- Added optional `gateways.<name>.policyEngine` to attach an AgentCore Policy Engine to a gateway, including the required `kmsKeyArn` and a `kms:Decrypt` grant on it for the gateway's execution role. A gateway with `policyEngine` cannot also set `role`: the grants go on a dedicated MDAA-created role. Existing gateways without `policyEngine` are unchanged. See [Deployed Resources](packages/apps/ai/bedrock-builder-app/README.md#deployed-resources).
+- Every gateway's vended audit log group now always masks PII with a CloudWatch data protection policy, extendable via `logDelivery.dataProtection.additionalIdentifiers`. `Upgrade impact:` the policy is added in place on the existing log group, no resource is replaced; readers see masked values unless they hold `logs:Unmask`, and events logged before the deploy stay unmasked. See [Deployed Resources](packages/apps/ai/bedrock-builder-app/README.md#deployed-resources).
+
 #### DataOps Project and SageMaker Project Modules
 
 - Each project's user role is now published to SSM, so other modules can reference it with `arn: ssm:...` and keep the same config when the project is recreated. This includes the DataOps Project module's `sagemaker` path. `Upgrade impact:` delete any parameter already at the new paths before upgrading. See [Deployed Resources](packages/apps/governance/sagemaker-project-app/README.md#deployed-resources).

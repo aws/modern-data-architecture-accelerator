@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { GatewayPolicyEngineMode } from '@aws-mdaa/bedrock-constructs';
 import { MdaaRoleHelper, MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Match, Template } from 'aws-cdk-lib/assertions';
@@ -457,5 +458,42 @@ describe('BedrockBuilderL3Construct AgentCore gateway wiring', () => {
     const t = template({});
     t.resourceCountIs('AWS::BedrockAgentCore::Gateway', 0);
     t.resourceCountIs('AWS::BedrockAgentCore::GatewayTarget', 0);
+  });
+
+  test('a gateway-level policyEngine block flows through to the gateway resource and grants the execution role', () => {
+    // GatewayConfigProps (policyEngine included) is spread straight into the gateway L3's props via
+    // `...gatewayRest` - no bedrock-builder-specific wiring was needed for this field. This test is
+    // what actually proves that, rather than just trusting the TypeScript extension compiles.
+    const policyEngineArn =
+      'arn:test-partition:bedrock-agentcore:test-region:test-account:policy-engine/tool_authz-a1b2c3d4e5';
+    const policyEngineKmsKeyArn =
+      'arn:test-partition:kms:test-region:test-account:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef';
+    const t = template({
+      gateways: {
+        'gw-a': {
+          authorizerConfiguration: customJwt,
+          policyEngine: {
+            policyEngineArn: policyEngineArn,
+            mode: GatewayPolicyEngineMode.LOG_ONLY,
+            kmsKeyArn: policyEngineKmsKeyArn,
+          },
+        },
+      },
+    });
+
+    t.hasResourceProperties('AWS::BedrockAgentCore::Gateway', {
+      PolicyEngineConfiguration: { Arn: policyEngineArn, Mode: 'LOG_ONLY' },
+    });
+    t.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Action: 'bedrock-agentcore:GetPolicyEngine', Resource: policyEngineArn }),
+          Match.objectLike({
+            Action: 'kms:Decrypt',
+            Resource: policyEngineKmsKeyArn,
+          }),
+        ]),
+      },
+    });
   });
 });

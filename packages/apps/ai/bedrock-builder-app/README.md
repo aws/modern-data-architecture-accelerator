@@ -19,7 +19,7 @@ This module deploys and integrates the following resources:
 - **Guardrail Intervention Alarms** (Optional) — CloudWatch alarms on the interventions of each guardrail that sets `interventionAlarm`, notifying an existing SNS topic or a module-created one, with SSM parameters for each alarm's name and ARN. See [Guardrail intervention alarms](#guardrail-intervention-alarms).
 - **Guardrail Alarm SNS Topic** (Optional) — With `guardrailAlarms.createNotificationTopic`, the SNS topic the guardrail alarms notify, with optional email subscriptions, its topic policy, and SSM parameters for its name and ARN.
 - **AgentCore Harness(es)** (Optional) — Declarative agent loops (model + system prompt + tools) on AgentCore.
-- **AgentCore Gateway(s)** (Optional) — MCP servers exposing Lambda functions and knowledge bases to harnesses and other gateway clients as tools.
+- **AgentCore Gateway(s)** (Optional) — MCP servers exposing Lambda functions and knowledge bases to harnesses and other gateway clients as tools. A gateway's `policyEngine` attaches a Cedar Policy Engine (provisioned by the separate [Bedrock AgentCore Policy](../bedrock-agentcore-policy-app/README.md) module) for deterministic, out-of-band tool authorization.
 - **AgentCore Memories** (Optional) — Short-term events and long-term strategies an agent remembers across sessions, retained on stack deletion. See [AgentCore memories](#agentcore-memories).
 - **Knowledge Base Gateway Connector(s)** (Optional) — A Lambda connector per `knowledgeBase` gateway target, exposing a knowledge base to gateway clients as a `Retrieve` tool. See [Knowledge bases through a gateway](#knowledge-bases-through-a-gateway).
 
@@ -31,6 +31,7 @@ This module deploys and integrates the following resources:
 
 - [Bedrock Settings](../bedrock-settings-app/README.md) — Configure Bedrock model invocation audit logging before deploying agents
 - [Bedrock AgentCore Runtime](../bedrock-agentcore-runtime-app/README.md) — Deploy custom agent runtimes as an alternative to declarative AgentCore Harnesses; a runtime's `guardrail` can reference a guardrail this module creates
+- [Bedrock AgentCore Policy](../bedrock-agentcore-policy-app/README.md) — Provision a Cedar Policy Engine for deterministic, out-of-band tool authorization; attach it to a gateway here via `gateways.<name>.policyEngine`
 - [DataOps Lambda](../../dataops/dataops-lambda-app/README.md) — Deploy Lambda functions independently that can be referenced as gateway targets via ARN
 - [Roles](../../governance/roles-app/README.md) — Create IAM roles for harness, knowledge base, or Lambda function execution
 
@@ -58,6 +59,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - Each knowledge base gateway connector has its own role, allowed only `bedrock:Retrieve` on one knowledge base and log writes to its own log group
   - `lambda:InvokeFunction` on a knowledge base gateway connector is granted to the gateway role only
   - A VPC-bound knowledge base gateway connector's role also gets the EC2 network interface actions Lambda needs to attach it, denied to the function's own code
+  - A gateway's `policyEngine` attachment grants its execution role `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped to the attached policy engine and this gateway only, plus `kms:Decrypt` on the policy engine's own CMK (`policyEngine.kmsKeyArn`, required) scoped via `kms:ViaService`; the dedicated role is MDAA-created, so `role` cannot be combined with `policyEngine`; omitted entirely when no `policyEngine` is set
   - CloudWatch's publish grant on a module-created guardrail alarm topic, and its use of the module KMS key, are limited to this module's guardrail alarms
   - A memory's access roles get event and record-read actions on that memory only, with no delete or control-plane action; deletion is granted separately to its erasure roles
 - **Data Isolation and Retention**:
@@ -79,6 +81,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - PII entity detection and regex-based sensitive information filtering, with separate block or mask actions for prompts and responses. Each PII entry still needs `action` when `inputAction` and `outputAction` are set. `ANONYMIZE` on input forwards the prompt to the model with the PII masked rather than rejecting it. Entity types use the Bedrock names, for example `NAME`, `EMAIL` and `US_SOCIAL_SECURITY_NUMBER`
   - Content filters, denied topics and word filters support a detect-only `NONE` action for tuning before enforcement. See the [Bedrock Guardrail construct README](../../../constructs/L3/ai/bedrock-guardrail-l3-construct/README.md)
   - AgentCore Harness log groups apply an always-on PII masking floor, extensible via config
+  - AgentCore Gateway audit log groups apply the same always-on PII masking floor, extensible via `logDelivery.dataProtection.additionalIdentifiers` - the gateway's log can carry tool call arguments (Cedar policy decisions do not appear in this log group - they reach the shared `aws/spans` log group when Gateway tracing is enabled)
   - Optional intervention count and rate alarms on each guardrail notify one SNS topic, such as a security team's
   - A harness guardrail is mandatory by default: the harness execution role is denied any model call that does not name the guardrail (see [Mandatory harness guardrail](#mandatory-harness-guardrail))
 - **Data Residency**:
@@ -414,7 +417,7 @@ Deploys a single AgentCore Harness - a declarative agent loop (foundation model 
 
 #### Comprehensive Configuration
 
-Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base, shared VPC endpoints, an AgentCore Harness with production settings - JWT auth, an enforced guardrail, a tool allowlist, private networking, PII masking, log retention, and a named endpoint - and two AgentCore memories covering all four strategy types, access and erasure roles, per-user scoping by principal tag, a resource-based policy, and log delivery. Use this as a reference for a production deployment and for the full harness, knowledge base, guardrail, and memory option surface.
+Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base with a Cedar Policy Engine attachment (`policyEngine`) in `LOG_ONLY` and extra audit-log PII masking (`logDelivery.dataProtection`), shared VPC endpoints, an AgentCore Harness with production settings - JWT auth, an enforced guardrail, a tool allowlist, private networking, PII masking, log retention, and a named endpoint - and two AgentCore memories covering all four strategy types, access and erasure roles, per-user scoping by principal tag, a resource-based policy, and log delivery. Use this as a reference for a production deployment and for the full harness, knowledge base, guardrail, and memory option surface.
 
 [sample-config-comprehensive.yaml](sample_configs/sample-config-comprehensive.yaml)
 
@@ -447,7 +450,7 @@ Deploys a knowledge base, an AgentCore Gateway with three `knowledgeBase` target
 
 #### AgentCore Gateway Options (AWS IAM)
 
-Deploys an AWS IAM gateway with the options the comprehensive configuration does not use: `DEBUG` exception detail, non-semantic tool search, a Lambda target by plain ARN with an S3 tool schema, an inline REQUEST interceptor with header pass-through, a RESPONSE interceptor by ARN, and an existing execution role.
+Deploys an AWS IAM gateway with the options the comprehensive configuration does not use: `DEBUG` exception detail, non-semantic tool search, a Lambda target by plain ARN with an S3 tool schema, an inline REQUEST interceptor with header pass-through, a RESPONSE interceptor by ARN, and a Cedar Policy Engine attachment (`policyEngine`) in `LOG_ONLY`.
 
 [sample-config-gateway-iam.yaml](sample_configs/sample-config-gateway-iam.yaml)
 

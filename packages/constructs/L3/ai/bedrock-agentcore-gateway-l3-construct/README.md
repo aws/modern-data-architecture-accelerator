@@ -226,7 +226,39 @@ The service also accepts two authorizer types that MDAA does not expose:
 - `NONE` — leaves the gateway unauthenticated and open. Never compliant.
 - `AUTHENTICATE_ONLY` — verifies only that the caller is an authenticated AWS principal (valid credentials) and performs no authorization check, so **any** authenticated AWS principal can invoke the gateway. This is a weaker security posture than `AWS_IAM` (which authorizes the specific caller) and does not meet MDAA's requirement for explicit per-caller authorization, so it is rejected.
 
-Per-tool, per-operation, and per-parameter authorization is handled by Lambda interceptors. Cedar / AgentCore Policy (`policyEngineConfiguration`) is out of scope for this module and is never set.
+Per-tool, per-operation, and per-parameter authorization is handled by Lambda interceptors, or by attaching a Cedar Policy Engine — see **Policy Engine Attachment** below.
+
+## Policy Engine Attachment
+
+Attach a Cedar Policy Engine — typically one provisioned by the separate `@aws-mdaa/bedrock-agentcore-policy` module — via the optional `policyEngine` property:
+
+```yaml
+policyEngine:
+  policyEngineArn: 'ssm-domain:/agentcore-policy/policy-engine/tool-authz/arn'
+  # Required — no default. Never start an attachment in ENFORCE; validate in LOG_ONLY
+  # against real traffic first.
+  mode: LOG_ONLY
+  # Required. The Policy module's engine is always CMK-encrypted; the gateway execution role is
+  # granted kms:Decrypt on this key.
+  kmsKeyArn: 'ssm-domain:/agentcore-policy/policy-engine/tool-authz/kms-key-arn'
+```
+
+- `policyEngineArn`: ARN of the policy engine (required).
+- `mode`: `LOG_ONLY` (evaluates policies and emits decisions without enforcing them) or `ENFORCE` (default deny: a call is allowed only when an `ACTIVE` `permit` matches and no `ACTIVE` `forbid` does; `LOG_ONLY` policies never count). Required with no default — the same "no silent enforcement" posture the Policy module itself applies to `enforcementMode`.
+- `kmsKeyArn`: ARN of the customer-managed KMS key encrypting the policy engine (required) — the Policy module's own `kmsKeyArn`, or its module-created key's ARN, both published to SSM alongside `policyEngineArn`.
+
+**Attaching a policy engine also grants the gateway execution role the permissions** AgentCore requires to evaluate Cedar policies through it:
+
+- `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped to the policy engine and this gateway's ARNs. Without these, AgentCore denies every tool call by default once a policy engine is attached — not merely loses observability. See [AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).
+- `kms:Decrypt` on `kmsKeyArn`, scoped via `kms:ViaService: bedrock-agentcore.{region}.amazonaws.com`. AWS documents that when Policy cannot access the key, authorization decisions on resources it encrypts are denied — see [Policy encryption](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-encryption.html). This is a *separate* grant from the one the Policy module's own deploying principal needs at `CreatePolicyEngine` time.
+
+These grants are attached to the MDAA-created dedicated execution role. A caller-provided `role`
+cannot be used together with `policyEngine`: MDAA will not add policy-engine authorization and KMS
+permissions to a role it does not own. Omit `role` on any gateway that sets `policyEngine`.
+
+**Where decisions show up.** Cedar decisions do not appear in the gateway's audit log group. Decision visibility comes from the Policy module's CloudWatch metrics (`AllowDecisions`/`DenyDecisions` for enforced decisions, `LogOnlyMatches`/`LogOnlyDecisionFlips` for `LOG_ONLY` policies, in the `AWS/Bedrock-AgentCore` namespace) and, when tracing is enabled on this gateway, the per-call decision in the shared `aws/spans` log group. See the [Policy L3 construct README's Decision Visibility section](../bedrock-agentcore-policy-l3-construct/README.md#decision-visibility-no-log-pipeline).
+
+**Deploy-time note.** Creating or updating a Cedar policy against this engine (`CreatePolicy`/`UpdatePolicy`, in the Policy module) validates the statement's actions against this gateway, authorized as `bedrock-agentcore:InvokeGateway` on the gateway ARN — a permission on the **deploying principal** creating the policy, not the gateway's execution role, and not granted by this construct. With the default `AdministratorAccess` CloudFormation execution policy it is already covered.
 
 ## Semantic Search
 
@@ -248,11 +280,13 @@ By default the construct creates:
 
 - A CloudWatch Logs **destination log group** named `/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/<mdaa-named-segment>`, encrypted with the gateway CMK, with **indefinite retention** so audit logs are never silently dropped if an operator forgets to set a window (matching the audit-log retention default used across MDAA, e.g. the Bedrock Knowledge Base and Bedrock Settings modules).
 - A **vended delivery pipeline**: a delivery **source** on the gateway ARN (log type `APPLICATION_LOGS`) → a delivery **destination** on the log group → a **delivery** linking them.
+- A **CloudWatch Logs data protection policy** on the destination log group, masking a built-in set of PII identifiers (email addresses, SSNs, credit card numbers, names, addresses, phone numbers, IP addresses) on ingestion — the same floor the AgentCore Runtime module applies to its own logs. This log can carry tool call arguments, which may contain sensitive data. Always on; cannot be disabled. (Cedar policy decisions do not appear in this log group — see [Policy Engine Attachment](#policy-engine-attachment) for where they do.)
 
 Configure it via the optional `logDelivery` property:
 
 - `logDelivery.logRetentionDays`: retention (in days) for the destination log group. Must be a valid CloudWatch Logs `RetentionDays` value (e.g. `7`, `30`, `90`, `365`), or `9999` (`RetentionDays.INFINITE`) for explicit never-expire. Omit it for indefinite retention (the default). Set a finite value for cost control or a bounded compliance window.
 - `logDelivery.enabled`: set to `false` to opt out of the pipeline entirely (not recommended — gateway audit logs are then not captured). Defaults to `true`.
+- `logDelivery.dataProtection.additionalIdentifiers`: AWS-managed data identifiers to mask on top of the built-in floor above. Additive only — it cannot reduce or disable the built-in masking.
 
 ```yaml
 # Compliant default — omit logDelivery entirely (CMK-encrypted CWL destination, indefinite retention)
@@ -278,9 +312,11 @@ Without both grants, the CMK-encrypted log group / delivery fails at deploy with
 MDAA attaches to the gateway execution role only the permissions the gateway's runtime identity actually needs:
 
 - `lambda:InvokeFunction` scoped to each configured interceptor Lambda ARN (only when interceptors are configured)
+- `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, `GetPolicyEngine` scoped to the policy engine and this gateway's ARNs (only when `policyEngine` is configured — see **Policy Engine Attachment**)
+- `kms:Decrypt` on `policyEngine.kmsKeyArn`, scoped by `kms:ViaService` (only when `policyEngine` is configured)
 - KMS use on the caller-provided CMK (see KMS Encryption)
 
-With no interceptors, the execution role carries no MDAA-attached identity policy at all (only its trust policy plus the KMS key-policy grant). These are the only permissions MDAA attaches; the module owns them so the gateway works out of the box.
+With neither interceptors nor a policy engine configured, the execution role carries no MDAA-attached identity policy at all (only its trust policy plus the KMS key-policy grant). These are the only permissions MDAA attaches; the module owns them so the gateway works out of the box.
 
 Deliberately **not** granted (least privilege):
 
@@ -302,7 +338,12 @@ The execution role follows two patterns (mirroring `bedrock-builder`):
 1. **Reference a fully-defined role** via `role` (an `MdaaRoleRef` by `name`, `arn`, or `id` — e.g. a role shared across gateways, resolved from SSM by id). The role is defined completely in a roles module; this construct only adds the gateway-required permissions above. If the gateway needs more than those, add it to the role's definition in the roles module — not to the gateway config.
 2. **Auto-create in place** by omitting `role`. MDAA creates an `MdaaRole` whose trust policy allows `bedrock-agentcore.amazonaws.com` to assume it, constrained by `aws:SourceAccount` and an `aws:SourceArn` scoped to this gateway's ARN prefix (`gateway/<gateway-name>-*`).
 
-In both cases the `lambda:InvokeFunction` interceptor permission is attached via `roles: [role]`, so a referenced role does not need to be mutable. (The role's KMS use of the CMK is granted on the key's resource policy by the key's provisioner, not here.) The one exception is a referenced role that resolves as immutable (for example a cross-account role): CDK cannot attach managed policies to it, so the operator must pre-provision the gateway permissions on that role.
+When `policyEngine` is configured, omit `role` so MDAA creates a dedicated execution role for the
+gateway. A caller-provided role remains supported for gateways without a policy engine; interceptor
+`lambda:InvokeFunction` permissions can still be attached to it. (The role's use of the gateway's
+own CMK is granted on that key's resource policy by the key's provisioner, not here.) A referenced
+role that resolves as immutable (for example a cross-account role) still cannot receive CDK-managed
+policies and must be pre-provisioned by the operator.
 
 ## SSM Parameters
 

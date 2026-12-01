@@ -1,0 +1,501 @@
+{
+  "Description": "(SO0320-bedrock-agentcore-policy) Modern Data Architecture Accelerator. Version VERSION",
+  "Parameters": {
+    "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/caef-bootstrap/role-helper-service-token"
+    },
+    "SsmParameterValuetestorgtestdomainbedrockbuildergatewaysupportgatewayarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/bedrock-builder/gateway/support-gateway/arn"
+    },
+    "BootstrapVersion": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+    }
+  },
+  "Resources": {
+    "StackDescriptionParameterF77302F8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Description": "Stack description parameter to update on version changes",
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/aws-solution",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "(SO0320-bedrock-agentcore-policy) Modern Data Architecture Accelerator. Version VERSION"
+      }
+    },
+    "constructPolicyEngine0CE0AFD7": {
+      "Type": "AWS::BedrockAgentCore::PolicyEngine",
+      "Properties": {
+        "Description": "Cedar authorization for the customer support gateway",
+        "EncryptionKeyArn": "arn:test-partition:kms:test-region:test-account:key/test-key-id",
+        "Name": "test_org_test_env_test_domain_test_agen_46e6e192",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-policy"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-agentcore-policy-comprehensive"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy-engine/tool-authz/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructPolicyEngine0CE0AFD7",
+            "PolicyEngineArn"
+          ]
+        }
+      }
+    },
+    "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy-engine/tool-authz/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructPolicyEngine0CE0AFD7",
+            "PolicyEngineId"
+          ]
+        }
+      }
+    },
+    "constructpolicydenycontractoraccessE1ED9E1F": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "Properties": {
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Join": [
+                "",
+                [
+                  "// Illustrative only - see allow-read-only-tools.cedar for why the entities\n// here are placeholders, not MDAA-defined names.\n//\n// Forbid always wins: no permit elsewhere in the engine can override this,\n// regardless of which policy is evaluated first.\n//\n// AgentCore generates the Cedar schema from the gateway's tool manifest and it\n// cannot be extended, so a rule can only use what that schema provides: the\n// gateway's targets as action groups, the tool arguments under `context.input`,\n// and the caller's identity on `principal`. This rule blocks one role from every\n// tool the support-tools target serves. To condition on a tool argument instead,\n// use `context.input.<argument>`.\n//\n// The gateway-ARN and target tokens below resolve at synth from gatewayReference\n// in the module config.\nforbid (\n    principal == AgentCore::IamEntity::\"arn:aws:sts::111122223333:assumed-role/ContractorRole\",\n    action in AgentCore::Action::\"test-org-test-env-test-domain-bedrock-buil-89a1fdf\",\n    resource == AgentCore::Gateway::\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgtestdomainbedrockbuildergatewaysupportgatewayarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\"\n);\n"
+                ]
+              ]
+            }
+          }
+        },
+        "Description": "Denies the contractor role every support-tools call, forbid always wins",
+        "EnforcementMode": "ACTIVE",
+        "Name": "test_org_test_env_test_domain_test_agent_3b288f0",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "constructPolicyEngine0CE0AFD7",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "FAIL_ON_ANY_FINDINGS"
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicydenycontractoraccesspolicydenycontractoraccessarnssmFF1431A2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy/deny-contractor-access/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructpolicydenycontractoraccessE1ED9E1F",
+            "PolicyArn"
+          ]
+        }
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicydenycontractoraccesspolicydenycontractoraccessidssm665DDFDC": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy/deny-contractor-access/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructpolicydenycontractoraccessE1ED9E1F",
+            "PolicyId"
+          ]
+        }
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicyallowreadtoolsCFAC878F": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "Properties": {
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Join": [
+                "",
+                [
+                  "// Illustrative only - the action and principal entities come from the AgentCore\n// Policy Cedar schema generated for your gateway's tools, not from MDAA. Writing\n// the Cedar statements themselves is site-specific and out of scope for this\n// module; it provides the mechanism (Policy Engine, Policy resource, rollout\n// discipline) that runs them.\n//\n// A gateway target is itself an action group, so one rule can cover every tool\n// the target serves. The target-substitution token below resolves to the\n// target's MDAA-sanitized name at synth.\n//\n// `resource` must name a specific AgentCore::Gateway: CreatePolicy rejects a\n// bare/wildcard resource, and once `action` is constrained it also rejects the\n// type-only `resource is AgentCore::Gateway` form. The gateway-ARN token\n// resolves this at synth.\n//\n// `principal` is constrained to one caller: the default analyzer mode rejects a\n// permit with an unconstrained principal as overly permissive.\n//\n// Default deny means nothing beyond this permit is allowed.\npermit (\n    principal == AgentCore::IamEntity::\"arn:aws:sts::111122223333:assumed-role/SupportAgentRole\",\n    action in AgentCore::Action::\"test-org-test-env-test-domain-bedrock-bui-d27ea2d\",\n    resource == AgentCore::Gateway::\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgtestdomainbedrockbuildergatewaysupportgatewayarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\"\n);\n"
+                ]
+              ]
+            }
+          }
+        },
+        "Description": "Permits the support agent role to call the knowledge base tool",
+        "EnforcementMode": "LOG_ONLY",
+        "Name": "test_org_test_env_test_domain_test_agen_40c8225d",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "constructPolicyEngine0CE0AFD7",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "IGNORE_ALL_FINDINGS"
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicyallowreadtoolspolicyallowreadtoolsarnssm2510D867": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy/allow-read-tools/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructpolicyallowreadtoolsCFAC878F",
+            "PolicyArn"
+          ]
+        }
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicyallowreadtoolspolicyallowreadtoolsidssmAD52A062": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy/allow-read-tools/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructpolicyallowreadtoolsCFAC878F",
+            "PolicyId"
+          ]
+        }
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicyallowscopedtoolaccess1A420EAD": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "Properties": {
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Join": [
+                "",
+                [
+                  "// Illustrative only - see allow-read-only-tools.cedar for why the entities\n// here are placeholders, not MDAA-defined names.\n//\n// The target-substitution syntax below (a target key wrapped in double braces,\n// prefixed \"target:\") resolves to the exact MDAA-sanitized name of the gateway\n// target with that key (set via gatewayReference in the module config). The\n// Gateway prefixes every tool name with its target's name, so a rule written\n// against a hardcoded prefix breaks the moment that name changes (truncation, a\n// renamed module, a different environment). Written once here, it tracks the\n// real deployed name automatically.\n//\n// This permit names a single tool rather than the whole target group.\npermit (\n    principal == AgentCore::IamEntity::\"arn:aws:sts::111122223333:assumed-role/SupportAgentRole\",\n    action == AgentCore::Action::\"test-org-test-env-test-domain-bedrock-buil-89a1fdf___getOrderStatus\",\n    resource == AgentCore::Gateway::\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgtestdomainbedrockbuildergatewaysupportgatewayarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\"\n);\n"
+                ]
+              ]
+            }
+          }
+        },
+        "Description": "Permits the support agent role one specific tool - demonstrates {{target:<key>}} substitution",
+        "EnforcementMode": "LOG_ONLY",
+        "Name": "test_org_test_env_test_domain_test_agen_5f4bebf5",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "constructPolicyEngine0CE0AFD7",
+            "PolicyEngineId"
+          ]
+        }
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicyallowscopedtoolaccesspolicyallowscopedtoolaccessarnssmA5035E12": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy/allow-scoped-tool-access/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructpolicyallowscopedtoolaccess1A420EAD",
+            "PolicyArn"
+          ]
+        }
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicyallowscopedtoolaccesspolicyallowscopedtoolaccessidssm72C7A9AF": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy/allow-scoped-tool-access/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructpolicyallowscopedtoolaccess1A420EAD",
+            "PolicyId"
+          ]
+        }
+      },
+      "DependsOn": [
+        "constructPolicyEngine0CE0AFD7",
+        "constructPolicyEnginepolicyenginetoolauthzarnssm4D13CC2A",
+        "constructPolicyEnginepolicyenginetoolauthzidssmA85096C2"
+      ]
+    },
+    "constructpolicyenginetoolauthzkmskeyarnssmA680AD92": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-comprehensive/policy-engine/tool-authz/kms-key-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-comprehensive",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "arn:test-partition:kms:test-region:test-account:key/test-key-id"
+      }
+    }
+  },
+  "Outputs": {
+    "constructPolicyEnginepolicyenginetoolauthzarnoutC198813D": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructPolicyEngine0CE0AFD7",
+          "PolicyEngineArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy-engine:toolauthz:arn"
+      }
+    },
+    "constructPolicyEnginepolicyenginetoolauthzidout6CA65A34": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructPolicyEngine0CE0AFD7",
+          "PolicyEngineId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy-engine:toolauthz:id"
+      }
+    },
+    "constructpolicydenycontractoraccesspolicydenycontractoraccessarnoutEF4C2CED": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructpolicydenycontractoraccessE1ED9E1F",
+          "PolicyArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy:denycontractoraccess:arn"
+      }
+    },
+    "constructpolicydenycontractoraccesspolicydenycontractoraccessidoutA3030AF1": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructpolicydenycontractoraccessE1ED9E1F",
+          "PolicyId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy:denycontractoraccess:id"
+      }
+    },
+    "constructpolicyallowreadtoolspolicyallowreadtoolsarnoutC6CD249E": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructpolicyallowreadtoolsCFAC878F",
+          "PolicyArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy:allowreadtools:arn"
+      }
+    },
+    "constructpolicyallowreadtoolspolicyallowreadtoolsidout8331FFF8": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructpolicyallowreadtoolsCFAC878F",
+          "PolicyId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy:allowreadtools:id"
+      }
+    },
+    "constructpolicyallowscopedtoolaccesspolicyallowscopedtoolaccessarnoutE28688E3": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructpolicyallowscopedtoolaccess1A420EAD",
+          "PolicyArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy:allowscopedtoolaccess:arn"
+      }
+    },
+    "constructpolicyallowscopedtoolaccesspolicyallowscopedtoolaccessidout4B851B36": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructpolicyallowscopedtoolaccess1A420EAD",
+          "PolicyId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy:allowscopedtoolaccess:id"
+      }
+    },
+    "constructpolicyenginetoolauthzkmskeyarnout763C9833": {
+      "Value": "arn:test-partition:kms:test-region:test-account:key/test-key-id",
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-comprehensive:policy-engine:toolauthz:kms-key-arn"
+      }
+    }
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5"
+                  ],
+                  {
+                    "Ref": "BootstrapVersion"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+        }
+      ]
+    }
+  }
+}

@@ -13,6 +13,7 @@ import {
   BedrockAgentcoreGatewayL3Construct,
   BedrockAgentcoreGatewayL3ConstructProps,
   GatewayExceptionLevel,
+  GatewayPolicyEngineMode,
 } from '../lib';
 
 // Interceptor functions are deployed inline via the shared LambdaFunctionL3Construct, which builds
@@ -22,7 +23,7 @@ import {
 const originalFromAsset = lambda.Code.fromAsset.bind(lambda.Code);
 jest.spyOn(lambda.Code, 'fromAsset').mockImplementation(() => originalFromAsset(__dirname));
 
-// The gateway no longer provisions or imports a key — the caller resolves and injects a mutable CMK
+// The gateway no longer provisions or imports a key - the caller resolves and injects a mutable CMK
 // (mirrors the Bedrock Knowledge Base construct). Create one rotation-enabled key per test stack;
 // the gateway adds its role grants and the log-delivery grants to this key's policy.
 function baseProps(testApp: MdaaTestApp, roleHelper: MdaaRoleHelper): BedrockAgentcoreGatewayL3ConstructProps {
@@ -39,6 +40,11 @@ function baseProps(testApp: MdaaTestApp, roleHelper: MdaaRoleHelper): BedrockAge
     roleHelper,
   };
 }
+
+const POLICY_ENGINE_ARN =
+  'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/tool_authz-a1b2c3d4e5';
+const POLICY_ENGINE_KMS_KEY_ARN =
+  'arn:test-partition:kms:test-region:111111111111:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef';
 
 // An interceptor with an inline Lambda function definition (MDAA deploys it). srcDir is redirected
 // to this test dir by the fromAsset mock above, so no on-disk fixture is needed.
@@ -146,7 +152,7 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
     // Least-privilege: the gateway execution role gets no CloudWatch Logs permissions (gateways log
     // via vended delivery), and with no interceptors there is no managed policy on the role at all.
     // Vended log delivery is now ON by default, but it adds no managed policy and no logs:* to the
-    // role — it uses the key resource policy plus Cfn delivery resources — so these negatives hold.
+    // role - it uses the key resource policy plus Cfn delivery resources - so these negatives hold.
     new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
       ...baseProps(testApp, roleHelper),
       role: { arn: 'arn:aws:iam::123456789012:role/existing-gateway-role' },
@@ -159,7 +165,7 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
     expect(allJson).not.toContain('logs:DescribeLogGroups');
   });
 
-  test('adds no grants to the injected key — the gateway is a pure key consumer', () => {
+  test('adds no grants to the injected key - the gateway is a pure key consumer', () => {
     // The gateway no longer mutates the key policy: the gateway-role encryption grants and the
     // CloudWatch Logs / vended-delivery grants are added by whoever provisions the key (the
     // orchestrating module/app). Guard that the gateway itself emits none of them onto the key.
@@ -204,7 +210,7 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
 
   test('never grants SynchronizeGatewayTargets to the execution role, even with semantic search', () => {
     // SynchronizeGatewayTargets is a control-plane action for the deploying principal (the CDK
-    // CloudFormation execution role), not the gateway execution role — so the construct must not
+    // CloudFormation execution role), not the gateway execution role - so the construct must not
     // attach it to the role under any searchType.
     new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
       ...baseProps(testApp, roleHelper),
@@ -350,7 +356,7 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
     });
     const template = Template.fromStack(testApp.testStack);
 
-    // Exactly one function is deployed — for the inline interceptor only (the by-ref one adds none).
+    // Exactly one function is deployed - for the inline interceptor only (the by-ref one adds none).
     template.resourceCountIs('AWS::Lambda::Function', 1);
 
     // Each interceptor is wired to its own source: the inline one to a GetAtt token (the deployed
@@ -531,7 +537,7 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
 
   test('grants target invoke to a referenced role', () => {
     // Regression: the consolidated target invoke policy must attach (via Roles:[role]) to a
-    // referenced execution role, not only an auto-created one — mirrors the interceptor equivalent.
+    // referenced execution role, not only an auto-created one - mirrors the interceptor equivalent.
     new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
       ...baseProps(testApp, roleHelper),
       role: { arn: 'arn:test-partition:iam::111111111111:role/existing-gateway-role' },
@@ -620,7 +626,7 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
 
   test('grants the gateway role no s3:GetObject for an S3 tool schema', () => {
     // Least-privilege: the gateway reads an S3 tool schema with the deploying (control-plane)
-    // principal at CreateGatewayTarget, not the execution role — so no s3:GetObject grant is added
+    // principal at CreateGatewayTarget, not the execution role - so no s3:GetObject grant is added
     // to the role. Mirrors the logs:CreateLogGroup negative assertion above; catches an accidental
     // future grant.
     new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
@@ -686,6 +692,26 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
       template.resourceCountIs('AWS::Logs::Delivery', 1);
     });
 
+    test('masks PII on the destination log group by default (tool arguments and decision spans can carry sensitive data)', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', baseProps(testApp, roleHelper));
+      const template = Template.fromStack(testApp.testStack);
+      const logGroup = Object.values(template.findResources('AWS::Logs::LogGroup'))[0];
+      expect(logGroup.Properties.DataProtectionPolicy).toBeDefined();
+      expect(JSON.stringify(logGroup.Properties.DataProtectionPolicy)).toContain('EmailAddress');
+    });
+
+    test('adds additionalIdentifiers from logDelivery.dataProtection on top of the built-in floor', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+        ...baseProps(testApp, roleHelper),
+        logDelivery: { dataProtection: { additionalIdentifiers: ['DriversLicense-US'] } },
+      });
+      const template = Template.fromStack(testApp.testStack);
+      const logGroup = Object.values(template.findResources('AWS::Logs::LogGroup'))[0];
+      const policy = JSON.stringify(logGroup.Properties.DataProtectionPolicy);
+      expect(policy).toContain('EmailAddress');
+      expect(policy).toContain('DriversLicense-US');
+    });
+
     test('adds no CloudWatch Logs / vended-delivery grants to the key (granting is the provisioner’s job)', () => {
       // The gateway is a pure key consumer: it builds the pipeline but adds no grants to the CMK.
       // The at-rest (logs.{region}) and vended-delivery (delivery.logs) grants are added by whoever
@@ -749,7 +775,7 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
 
     test('delivery is ordered after the delivery source via an explicit DependsOn', () => {
       // CfnDelivery references the source by NAME (a string), not by resource, so CDK adds no implicit
-      // ordering — the construct wires delivery.addResourceDependency(deliverySource) explicitly. Pin that so
+      // ordering - the construct wires delivery.addResourceDependency(deliverySource) explicitly. Pin that so
       // a regression dropping it (letting CloudFormation create the delivery before its source) is caught.
       new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', baseProps(testApp, roleHelper));
       const template = Template.fromStack(testApp.testStack);
@@ -786,6 +812,153 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
       template.resourceCountIs('AWS::Logs::Delivery', 1);
       const logGroup = Object.values(template.findResources('AWS::Logs::LogGroup'))[0];
       expect(logGroup.Properties.KmsKeyId).toBe(importedKeyArn);
+    });
+  });
+
+  describe('policy engine attachment', () => {
+    test('renders the policy-engine configuration onto the gateway', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+        ...baseProps(testApp, roleHelper),
+        policyEngine: {
+          policyEngineArn: POLICY_ENGINE_ARN,
+          mode: GatewayPolicyEngineMode.LOG_ONLY,
+          kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+        },
+      });
+      const template = Template.fromStack(testApp.testStack);
+      template.hasResourceProperties('AWS::BedrockAgentCore::Gateway', {
+        PolicyEngineConfiguration: { Arn: POLICY_ENGINE_ARN, Mode: 'LOG_ONLY' },
+      });
+    });
+
+    test('gateway DependsOn the policy-engine-access managed policy', () => {
+      // AgentCore denies every tool call by default once a policy engine is attached, so the grant
+      // must exist before the gateway does - same reasoning, and same pattern, as the
+      // interceptor-invoke DependsOn test above.
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+        ...baseProps(testApp, roleHelper),
+        policyEngine: {
+          policyEngineArn: POLICY_ENGINE_ARN,
+          mode: GatewayPolicyEngineMode.LOG_ONLY,
+          kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+        },
+      });
+      const resources = Template.fromStack(testApp.testStack).toJSON().Resources as Record<
+        string,
+        { Type: string; DependsOn?: string[] | string }
+      >;
+      const typeOf = (id: string) => resources[id]?.Type;
+      const gateway = Object.values(resources).find(r => r.Type === 'AWS::BedrockAgentCore::Gateway')!;
+      const deps = gateway.DependsOn
+        ? Array.isArray(gateway.DependsOn)
+          ? gateway.DependsOn
+          : [gateway.DependsOn]
+        : [];
+      const dependedPolicyCount = deps.filter(d => typeOf(d) === 'AWS::IAM::ManagedPolicy').length;
+
+      // Only the policy-engine-access policy exists now (no interceptors), and the gateway depends on it.
+      expect(dependedPolicyCount).toBe(1);
+    });
+
+    test('grants the execution role AuthorizeAction/PartiallyAuthorizeActions/GetPolicyEngine, plus kms:Decrypt on the policy engine CMK', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+        ...baseProps(testApp, roleHelper),
+        policyEngine: {
+          policyEngineArn: POLICY_ENGINE_ARN,
+          mode: GatewayPolicyEngineMode.LOG_ONLY,
+          kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+        },
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Action: 'bedrock-agentcore:GetPolicyEngine',
+              Resource: POLICY_ENGINE_ARN,
+            }),
+            Match.objectLike({
+              Action: ['bedrock-agentcore:AuthorizeAction', 'bedrock-agentcore:PartiallyAuthorizeActions'],
+              // The gateway ARN pattern uses the MDAA-named (and, if truncated, hashed) resource
+              // name, not the literal gatewayName - same pattern as the auto-created role's trust
+              // policy SourceArn, which ends in the "-*" wildcard suffix regardless of truncation.
+              Resource: Match.arrayWith([
+                POLICY_ENGINE_ARN,
+                Match.stringLikeRegexp('arn:.*:bedrock-agentcore:.*:gateway/.*-\\*$'),
+              ]),
+            }),
+            Match.objectLike({
+              Action: 'kms:Decrypt',
+              Resource: POLICY_ENGINE_KMS_KEY_ARN,
+              Condition: { StringEquals: { 'kms:ViaService': 'bedrock-agentcore.test-region.amazonaws.com' } },
+            }),
+          ]),
+        },
+      });
+    });
+
+    test('rejects a policy engine when a caller-provided execution role is configured', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            gatewayName: 'test-gateway',
+            authorizerConfiguration: {
+              customJwt: {
+                discoveryUrl: 'https://example.com/.well-known/openid-configuration',
+                allowedAudience: ['my-audience'],
+              },
+            },
+            kmsKey: new Key(testApp.testStack, 'GwKey', { enableKeyRotation: true }),
+            naming: testApp.naming,
+            roleHelper,
+            role: { arn: 'arn:test-partition:iam::111111111111:role/shared-gateway-role' },
+            policyEngine: {
+              policyEngineArn: POLICY_ENGINE_ARN,
+              mode: GatewayPolicyEngineMode.LOG_ONLY,
+              kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+            },
+          }),
+      ).toThrow(/cannot be attached when a caller-provided gateway execution role is configured/);
+    });
+
+    test('creates no policy-engine grant when no policy engine is attached', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', baseProps(testApp, roleHelper));
+      const policies = Template.fromStack(testApp.testStack).findResources('AWS::IAM::ManagedPolicy');
+      const hasPolicyEngineGrant = Object.values(policies).some(p =>
+        JSON.stringify(p.Properties.PolicyDocument).includes('GetPolicyEngine'),
+      );
+      expect(hasPolicyEngineGrant).toBe(false);
+    });
+
+    test('throws on an invalid policy-engine mode (required, no default)', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...baseProps(testApp, roleHelper),
+            // mode is a schema-validated literal; cast to exercise the runtime backstop that guards
+            // untyped/YAML callers passing an out-of-range (or missing/undefined) value.
+            policyEngine: {
+              policyEngineArn: POLICY_ENGINE_ARN,
+              mode: undefined as unknown as GatewayPolicyEngineMode,
+              kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+            },
+          }),
+      ).toThrow(/policyEngine.mode must be one of/);
+    });
+
+    test('throws when a policy-engine attachment is missing kmsKeyArn', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...baseProps(testApp, roleHelper),
+            policyEngine: {
+              policyEngineArn: POLICY_ENGINE_ARN,
+              mode: GatewayPolicyEngineMode.LOG_ONLY,
+              kmsKeyArn: '',
+            },
+          }),
+      ).toThrow(/policyEngine.kmsKeyArn is required/);
     });
   });
 });

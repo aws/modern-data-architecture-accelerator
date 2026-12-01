@@ -181,6 +181,7 @@ Secure AI Foundations includes 40+ modules for governance, data lakes, pipelines
 - [**SageMaker Model Monitoring**](packages/apps/ai/sagemaker-model-monitoring-app/README.md) - Continuous monitoring of production inference endpoints for drift, degradation, and bias.
 - [**Bedrock AgentCore Runtime**](packages/apps/ai/bedrock-agentcore-runtime-app/README.md) - Deploy Amazon Bedrock AgentCore Runtimes with custom Docker containers.
 - [**Bedrock Builder**](packages/apps/ai/bedrock-builder-app/README.md) - Deploy secure AgentCore Harnesses and Gateways, Knowledge Bases, and associated resources.
+- [**Bedrock AgentCore Policy**](packages/apps/ai/bedrock-agentcore-policy-app/README.md) - Deploy a Cedar Policy Engine and policies for deterministic, out-of-band authorization of Gateway tool calls.
 - [**Bedrock Settings**](packages/apps/ai/bedrock-settings-app/README.md) - Configure Bedrock model invocation audit logging to S3 and CloudWatch, and optional alarms on model token use.
 
 </details>

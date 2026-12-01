@@ -72,7 +72,8 @@ export interface MdaaVendedLogDeliveryProps {
    */
   readonly idSuffix?: string;
   /**
-   * Masks PII in the delivered log events with a data protection policy on the destination log group.
+   * Masks PII in the destination log group's events on ingestion with a CloudWatch Logs data
+   * protection policy. Forwarded verbatim to the destination {@link MdaaLogGroup}.
    * @default - no data protection policy
    */
   readonly dataProtection?: MdaaLogGroupDataProtection;

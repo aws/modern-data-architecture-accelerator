@@ -432,13 +432,17 @@
                     "$ref": "#/definitions/GatewayLogDeliveryProperty",
                     "description": "Gateway audit log delivery. Omit for the compliant default (a CMK-encrypted CloudWatch Logs\ndestination log group plus a vended delivery pipeline on the gateway ARN, indefinite retention).\n\nUse cases: audit logging, retention tuning, opt-out\n\nAWS: CloudWatch Logs vended delivery (DeliverySource / DeliveryDestination / Delivery)\n\nValidation: Optional; {@link GatewayLogDeliveryProperty}"
                 },
+                "policyEngine": {
+                    "$ref": "#/definitions/GatewayPolicyEngineProperty",
+                    "description": "Cedar Policy Engine attachment (typically provisioned by the separate\n`@aws-mdaa/bedrock-agentcore-policy` module). Omit for no attachment. Cannot be combined with\n`role`: MDAA attaches the policy-engine grants to a dedicated execution role it creates. When\nset, `mode` is required with no default - never start an attachment in `ENFORCE`; validate in\n`LOG_ONLY` against real traffic first.\n\nAttaching a policy engine also grants the gateway execution role\n`bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped\nto the policy engine and this gateway's ARNs - without these, AgentCore denies every tool call\nby default once a policy engine is attached, not merely loses observability. See\n[AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).\n\nUse cases: deterministic, out-of-band tool authorization\n\nAWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration\n\nValidation: Optional; {@link GatewayPolicyEngineProperty}"
+                },
                 "protocolConfiguration": {
                     "$ref": "#/definitions/McpProtocolConfigurationProperty",
                     "description": "MCP protocol configuration (instructions, search type, supported versions). MCP is the only\nprotocol the service supports, so `protocolType` is always `MCP` (set by the construct). When\nomitted, the gateway applies the service default (semantic search off). Semantic search is\nimmutable after creation, so enable it here at creation time if needed.\n\nUse cases: tool discovery semantics, semantic search\n\nAWS: AWS::BedrockAgentCore::Gateway ProtocolConfiguration.Mcp\n\nValidation: Optional; McpProtocolConfigurationProperty"
                 },
                 "role": {
                     "$ref": "#/definitions/MdaaRoleRef",
-                    "description": "Reference to an existing IAM role for the gateway execution role (by `name`, `arn`, or `id`).\nIf omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Either way MDAA attaches\nthe gateway's required execution permissions (interceptor `lambda:InvokeFunction` when\nconfigured; no CloudWatch Logs permissions, as gateways log via vended delivery) — there is no\nseparate \"extra policies\" field. To grant more, add it to the referenced role's own definition.\n\nUse cases: role reuse via a single fully-defined role, or auto-created in place\n\nAWS: AWS::BedrockAgentCore::Gateway RoleArn\n\nValidation: Optional; MdaaRoleRef"
+                    "description": "Reference to an existing IAM role for the gateway execution role (by `name`, `arn`, or `id`).\nIf omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Must be omitted when\n`policyEngine` is set - the policy-engine grants go only on a dedicated MDAA-created role. Either way MDAA attaches\nthe gateway's required execution permissions (interceptor `lambda:InvokeFunction` when\nconfigured; no CloudWatch Logs permissions, as gateways log via vended delivery) - there is no\nseparate \"extra policies\" field. To grant more, add it to the referenced role's own definition.\n\nUse cases: role reuse via a single fully-defined role, or auto-created in place\n\nAWS: AWS::BedrockAgentCore::Gateway RoleArn\n\nValidation: Optional; MdaaRoleRef"
                 },
                 "targets": {
                     "description": "Names of gateway targets (keys in the top-level `gatewayTargets` map) to register against this\ngateway. Each becomes one `AWS::BedrockAgentCore::GatewayTarget`.\n\nUse cases: attaching MCP tool sources to a gateway by reference, keeping the config flat\n\nAWS: AWS::BedrockAgentCore::GatewayTarget (one per referenced entry)\n\nValidation: Optional; each entry must be a key in `gatewayTargets`; a target may be referenced by at most one gateway",
@@ -1905,7 +1909,7 @@
         },
         "GatewayInterceptorConfigurationsProperty": {
             "additionalProperties": false,
-            "description": "Lambda interceptor configuration. Interceptors run custom code during gateway invocations\n(REQUEST before the target call, RESPONSE after) — the in-scope per-tool authorization mechanism.\n\nUse cases: per-tool/operation/parameter authorization, request/response transformation\n\nAWS: AWS::BedrockAgentCore::Gateway GatewayInterceptorConfiguration\n\nValidation: at most one REQUEST and one RESPONSE interceptor (max 2 total)",
+            "description": "Lambda interceptor configuration. Interceptors run custom code during gateway invocations\n(REQUEST before the target call, RESPONSE after) - the in-scope per-tool authorization mechanism.\n\nUse cases: per-tool/operation/parameter authorization, request/response transformation\n\nAWS: AWS::BedrockAgentCore::Gateway GatewayInterceptorConfiguration\n\nValidation: at most one REQUEST and one RESPONSE interceptor (max 2 total)",
             "properties": {
                 "interceptionPoints": {
                     "description": "Interception points at which this interceptor runs.\n\nUse cases: request validation, response transformation\n\nAWS: GatewayInterceptorConfiguration InterceptionPoints\n\nValidation: Required; non-empty subset of ['REQUEST', 'RESPONSE']",
@@ -1971,9 +1975,13 @@
             "additionalProperties": false,
             "description": "Gateway audit log-delivery configuration. Controls the CMK-encrypted CloudWatch Logs vended\ndelivery pipeline this construct provisions (the service configures no log destination itself).\n\nUse cases: audit logging, retention tuning, opt-out\n\nAWS: AWS::Logs::DeliverySource / DeliveryDestination / Delivery + a CWL destination log group\n\nValidation: Optional; omit for the compliant default (enabled, indefinite retention)",
             "properties": {
+                "dataProtection": {
+                    "$ref": "#/definitions/DataProtectionProperty",
+                    "description": "Additional AWS-managed data identifiers to mask in the destination log group's events, on top\nof the always-on built-in set (email addresses, SSNs, credit card numbers, names, addresses,\nphone numbers, IP addresses). The gateway's audit log can carry tool call arguments, which may\ncontain sensitive data, so this log group is masked the same way the Runtime module masks its\nown logs. This field only adds identifiers; it cannot reduce or disable the built-in floor.\n\nUse cases: stricter PII masking on gateway audit logs, organization-specific identifier requirements\n\nAWS: CloudWatch Logs managed data identifiers\n\nValidation: Optional; {@link DataProtectionProperty}; additionalIdentifiers must be valid AWS\ndata identifier names"
+                },
                 "enabled": {
                     "default": true,
-                    "description": "Whether to provision the vended log-delivery pipeline. Defaults to `true` (audit-by-default).\nSet `false` to opt out — not recommended, as gateway audit logs are then not captured.\n\nUse cases: opting out of audit log capture\n\nAWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + destination log group\n\nValidation: Optional; Boolean",
+                    "description": "Whether to provision the vended log-delivery pipeline. Defaults to `true` (audit-by-default).\nSet `false` to opt out - not recommended, as gateway audit logs are then not captured.\n\nUse cases: opting out of audit log capture\n\nAWS: gates creation of the DeliverySource / DeliveryDestination / Delivery + destination log group\n\nValidation: Optional; Boolean",
                     "type": "boolean"
                 },
                 "logRetentionDays": {
@@ -1982,6 +1990,38 @@
                     "type": "number"
                 }
             },
+            "type": "object"
+        },
+        "GatewayPolicyEngineMode": {
+            "description": "Enforcement modes MDAA accepts for a gateway's policy-engine attachment. Both are documented\nAWS values; MDAA adds no restriction beyond requiring the field be set explicitly (no default).",
+            "enum": [
+                "LOG_ONLY",
+                "ENFORCE"
+            ],
+            "type": "string"
+        },
+        "GatewayPolicyEngineProperty": {
+            "additionalProperties": false,
+            "description": "A gateway's policy-engine attachment: the generic L2 {@link GatewayPolicyEngineConfigurationProperty}\n(`policyEngineArn`, `mode`) plus `kmsKeyArn`, which only this L3 needs - it is not part of the\n`AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration` CFN shape, so the L2 never\nreceives or uses it; this L3 validates it and uses it directly to grant the gateway execution\nrole decrypt access.\n\nUse cases: attaching a CMK-encrypted policy engine (every `@aws-mdaa/bedrock-agentcore-policy`\nengine is CMK-encrypted) and granting the gateway role the KMS access it needs for that engine\n\nValidation: Required; {@link GatewayPolicyEngineConfigurationProperty} plus `kmsKeyArn`",
+            "properties": {
+                "kmsKeyArn": {
+                    "description": "ARN of the KMS key encrypting the attached policy engine. The gateway execution role needs\n`kms:Decrypt` on it for `GetPolicyEngine`/`AuthorizeAction` in any `mode`.\n\nUse cases: letting the gateway's execution role decrypt the attached policy engine's data\n\nAWS: n/a (an IAM grant on the gateway execution role, not a `GatewayPolicyEngineConfiguration`\nproperty)\n\nValidation: Required; String; literal ARN or `ssm:`/`ssm-domain:`/`ssm-env:` reference",
+                    "type": "string"
+                },
+                "mode": {
+                    "$ref": "#/definitions/GatewayPolicyEngineMode",
+                    "description": "Enforcement mode. Required - no default. `LOG_ONLY` evaluates policies and emits decisions\nwithout enforcing them; `ENFORCE` allows a call only when an `ACTIVE` `permit` matches and no\n`ACTIVE` `forbid` does (default deny). Never start an attachment in `ENFORCE` - validate in\n`LOG_ONLY` against real traffic first.\n\nUse cases: safe rollout (LOG_ONLY -> ENFORCE)\n\nAWS: GatewayPolicyEngineConfiguration Mode\n\nValidation: Required; one of {@link GatewayPolicyEngineMode} (`LOG_ONLY` | `ENFORCE`)"
+                },
+                "policyEngineArn": {
+                    "description": "ARN of the policy engine to attach (not of a policy), typically the SSM-published\n`policy-engine/<name>/arn` from the `@aws-mdaa/bedrock-agentcore-policy` module (e.g.\n`ssm-domain:/agentcore-policy/policy-engine/<name>/arn`). A literal value must contain\n`:policy-engine/`.\n\nUse cases: referencing a policy engine provisioned by the Policy module\n\nAWS: GatewayPolicyEngineConfiguration Arn\n\nValidation: Required; String",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kmsKeyArn",
+                "mode",
+                "policyEngineArn"
+            ],
             "type": "object"
         },
         "GatewayTargetApiGatewayProperty": {

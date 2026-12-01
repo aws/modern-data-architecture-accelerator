@@ -5,7 +5,12 @@
 
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { GatewayExceptionLevel, MdaaAgentcoreGateway, MdaaAgentcoreGatewayProps } from '../lib';
+import {
+  GatewayExceptionLevel,
+  GatewayPolicyEngineMode,
+  MdaaAgentcoreGateway,
+  MdaaAgentcoreGatewayProps,
+} from '../lib';
 
 // Fixture ARNs use the mdaa-testing placeholder partition/region/account (test-partition /
 // test-region / 111111111111) rather than real values, per the testing standard for
@@ -13,6 +18,8 @@ import { GatewayExceptionLevel, MdaaAgentcoreGateway, MdaaAgentcoreGatewayProps 
 const ROLE_ARN = 'arn:test-partition:iam::111111111111:role/gateway-execution-role';
 const KMS_KEY_ARN = 'arn:test-partition:kms:test-region:111111111111:key/1234abcd-12ab-34cd-56ef-1234567890ab';
 const INTERCEPTOR_ARN = 'arn:test-partition:lambda:test-region:111111111111:function:req';
+const POLICY_ENGINE_ARN =
+  'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/tool_authz-a1b2c3d4e5';
 
 function baseProps(
   testApp: MdaaTestApp,
@@ -263,5 +270,64 @@ describe('MdaaAgentcoreGateway', () => {
     expect(paramValueFor('arn')).toContain('GatewayArn');
     expect(paramValueFor('id')).toContain('GatewayIdentifier');
     expect(paramValueFor('url')).toContain('GatewayUrl');
+  });
+
+  test('renders a policy-engine attachment onto the gateway', () => {
+    new MdaaAgentcoreGateway(
+      testApp.testStack,
+      'Gateway',
+      baseProps(testApp, {
+        policyEngineConfiguration: {
+          policyEngineArn: POLICY_ENGINE_ARN,
+          mode: GatewayPolicyEngineMode.LOG_ONLY,
+        },
+      }),
+    );
+    const template = Template.fromStack(testApp.testStack);
+    template.hasResourceProperties('AWS::BedrockAgentCore::Gateway', {
+      PolicyEngineConfiguration: { Arn: POLICY_ENGINE_ARN, Mode: 'LOG_ONLY' },
+    });
+  });
+
+  test('omits the policy-engine configuration when none is supplied', () => {
+    new MdaaAgentcoreGateway(testApp.testStack, 'Gateway', baseProps(testApp));
+    const props = Object.values(
+      Template.fromStack(testApp.testStack).findResources('AWS::BedrockAgentCore::Gateway'),
+    )[0].Properties;
+    expect(props.PolicyEngineConfiguration).toBeUndefined();
+  });
+
+  test('throws when a policy-engine attachment is missing policyEngineArn', () => {
+    expect(
+      () =>
+        new MdaaAgentcoreGateway(
+          testApp.testStack,
+          'Gateway',
+          baseProps(testApp, {
+            policyEngineConfiguration: {
+              policyEngineArn: '',
+              mode: GatewayPolicyEngineMode.LOG_ONLY,
+            },
+          }),
+        ),
+    ).toThrow(/policyEngine.policyEngineArn is required/);
+  });
+
+  test('throws on an invalid policy-engine mode (required, no default)', () => {
+    expect(
+      () =>
+        new MdaaAgentcoreGateway(
+          testApp.testStack,
+          'Gateway',
+          // mode is a schema-validated literal; cast to exercise the runtime backstop that guards
+          // untyped/YAML callers passing an out-of-range (or missing/undefined) value.
+          baseProps(testApp, {
+            policyEngineConfiguration: {
+              policyEngineArn: POLICY_ENGINE_ARN,
+              mode: undefined as unknown as GatewayPolicyEngineMode,
+            },
+          }),
+        ),
+    ).toThrow(/policyEngine.mode must be one of/);
   });
 });

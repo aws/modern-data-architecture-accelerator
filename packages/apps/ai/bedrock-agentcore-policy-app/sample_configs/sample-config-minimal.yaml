@@ -1,0 +1,34 @@
+# Minimal Bedrock AgentCore Policy module configuration.
+# One Policy Engine (MDAA-created CMK) with a single policy in LOG_ONLY -
+# the only enforcementMode MDAA recommends starting from. There is no
+# default; enforcementMode must always be set explicitly.
+
+# Admin roles for the module-created KMS CMK. Roles can be referenced by name, arn, or id.
+dataAdminRoles:
+  - name: 'Admin'
+  - arn: 'arn:{{partition}}:iam::{{account}}:role/ReadOnlyAdmin'
+
+# (Optional) Identifies the gateway this engine's policies are written against, for
+# {{gateway_arn}}/{{target:<key>}} Cedar token substitution. moduleName must match the
+# attached gateway's own bedrock-builder mdaa.yaml module key. See SCHEMA.md for details.
+gatewayReference:
+  arn: 'arn:{{partition}}:bedrock-agentcore:{{region}}:{{account}}:gateway/your-gateway-id'
+  moduleName: 'bedrock-builder'
+
+# The policy engine this module provisions.
+policyEngine:
+  # Logical policy engine name.
+  name: tool-authz
+  # (Optional) Description of the policy engine.
+  description: 'Cedar authorization for gateway tool calls'
+
+# (Optional) Cedar policies to register against the engine, keyed by a logical policy name.
+# Cedar statements are files, not inline YAML, so they're reviewable/diffable like code.
+policies:
+  allow-read-tools:
+    # (Optional) Description of the policy.
+    description: 'Permits the support agent role to call the knowledge base tool'
+    # Path to a file containing the Cedar policy statement.
+    cedarFile: ./policies/allow-read-only-tools.cedar
+    # Enforcement mode (enum: ACTIVE, LOG_ONLY). Required - no default.
+    enforcementMode: LOG_ONLY

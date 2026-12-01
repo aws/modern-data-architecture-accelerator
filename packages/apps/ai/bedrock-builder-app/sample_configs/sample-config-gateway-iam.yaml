@@ -15,7 +15,9 @@
 #   - an INLINE lambdaFunction interceptor       -> MDAA deploys the interceptor Lambda itself
 #   - passRequestHeaders: true                   -> forward inbound headers to the interceptor
 #   - a RESPONSE interceptor by PLAIN ARN        -> both REQUEST and RESPONSE interceptors present
-#   - gateway role referenced by arn             -> (vs an auto-created execution role)
+#   - policyEngine attachment                    -> Cedar tool authorization via a policy engine
+#                                                   provisioned by the separate @aws-mdaa/bedrock-
+#                                                   agentcore-policy module
 
 # Admin roles granted key-admin rights on the module's KMS key.
 dataAdminRoles:
@@ -57,10 +59,8 @@ gateways:
       instructions: 'Use the claims tools to service insurance claims.'
       # searchType omitted -> semantic tool discovery disabled. The AgentCore API accepts only
       # SEMANTIC (there is no NONE value); omitting the field is how you get a non-semantic gateway.
-    # Reference an existing IAM role for the gateway execution role (by arn; name or id also work).
-    # MDAA attaches the gateway's required permissions (KMS use, interceptor invoke) to this role.
-    role:
-      arn: 'arn:{{partition}}:iam::{{account}}:role/claims-gateway-execution-role'
+    # MDAA creates a dedicated gateway execution role. A caller-provided role cannot be used with
+    # the policy-engine attachment because it would receive the policy-engine and KMS permissions.
     targets:
       - claims
     # Both interception points, each supplied a different way:
@@ -85,3 +85,13 @@ gateways:
     # Finite audit-log retention (90 days) instead of the indefinite default.
     logDelivery:
       logRetentionDays: 90
+    # Cedar Policy Engine attachment (provisioned by the separate @aws-mdaa/bedrock-agentcore-policy
+    # module; its SSM-published policy-engine ARN is referenced here, not created by this module).
+    # mode is required with no default — start every attachment at LOG_ONLY and validate against
+    # real traffic before promoting to ENFORCE.
+    policyEngine:
+      policyEngineArn: 'ssm-domain:/agentcore-policy/policy-engine/claims-authz/arn'
+      mode: LOG_ONLY
+      # Required: the Policy module's engine key, which the gateway execution role is granted
+      # kms:Decrypt on. The Policy module publishes it alongside policyEngineArn.
+      kmsKeyArn: 'ssm-domain:/agentcore-policy/policy-engine/claims-authz/kms-key-arn'

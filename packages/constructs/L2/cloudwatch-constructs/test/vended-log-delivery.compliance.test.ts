@@ -226,6 +226,42 @@ describe('createMdaaVendedLogDelivery', () => {
     template.resourceCountIs('AWS::Logs::DeliveryDestination', 2);
     template.resourceCountIs('AWS::Logs::Delivery', 2);
   });
+
+  test('omits a data protection policy by default', () => {
+    const key = new Key(testApp.testStack, 'Key');
+    createMdaaVendedLogDelivery(testApp.testStack, {
+      encryptionKey: key,
+      logGroupNamePathPrefix: PATH_PREFIX,
+      resourceName: 'my-kb',
+      resourceArn: RESOURCE_ARN,
+      logType: 'APPLICATION_LOGS',
+      naming: testApp.naming,
+      idPrefix: 'kb-',
+    });
+    const template = Template.fromStack(testApp.testStack);
+    const logGroup = Object.values(template.findResources('AWS::Logs::LogGroup'))[0];
+    expect(logGroup.Properties.DataProtectionPolicy).toBeUndefined();
+  });
+
+  test('forwards dataProtection to the destination log group (PII masking)', () => {
+    const key = new Key(testApp.testStack, 'Key');
+    createMdaaVendedLogDelivery(testApp.testStack, {
+      encryptionKey: key,
+      logGroupNamePathPrefix: PATH_PREFIX,
+      resourceName: 'my-kb',
+      resourceArn: RESOURCE_ARN,
+      logType: 'APPLICATION_LOGS',
+      naming: testApp.naming,
+      idPrefix: 'kb-',
+      dataProtection: { policyName: 'test-data-protection', additionalIdentifiers: ['DriversLicense-US'] },
+    });
+    const template = Template.fromStack(testApp.testStack);
+    const logGroup = Object.values(template.findResources('AWS::Logs::LogGroup'))[0];
+    const policy = JSON.stringify(logGroup.Properties.DataProtectionPolicy);
+    expect(policy).toContain('test-data-protection');
+    expect(policy).toContain('EmailAddress');
+    expect(policy).toContain('DriversLicense-US');
+  });
 });
 
 describe('createMdaaVendedLogDelivery Compliance', () => {

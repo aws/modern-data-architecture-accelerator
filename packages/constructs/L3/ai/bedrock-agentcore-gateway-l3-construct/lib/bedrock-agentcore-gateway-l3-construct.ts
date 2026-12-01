@@ -6,6 +6,7 @@
 import {
   deriveGatewayTargetName,
   GatewayExceptionLevel,
+  GatewayPolicyEngineConfigurationProperty,
   GatewayTargetProps,
   MAX_GATEWAY_NAME_LENGTH,
   MdaaAgentcoreGateway,
@@ -14,10 +15,11 @@ import {
   InterceptorConfigurationsProperty,
   sanitizeGatewayName,
   validateInterceptorConfigurations,
+  validatePolicyEngineConfiguration,
   validateTargetConfiguration,
 } from '@aws-mdaa/bedrock-constructs';
-import { createMdaaVendedLogDelivery } from '@aws-mdaa/cloudwatch-constructs';
-import { MdaaParamAndOutput } from '@aws-mdaa/construct';
+import { createMdaaVendedLogDelivery, DataProtectionProperty } from '@aws-mdaa/cloudwatch-constructs';
+import { MdaaNagSuppressions, MdaaParamAndOutput } from '@aws-mdaa/construct';
 import {
   AgentcoreAuthorizerConfigProperty,
   buildCustomJwtAuthorizer,
@@ -46,8 +48,11 @@ export {
   MdaaAgentcoreGateway,
   MdaaAgentcoreGatewayTarget,
   McpProtocolConfigurationProperty,
+  GatewayPolicyEngineConfigurationProperty,
+  GatewayPolicyEngineMode,
   sanitizeGatewayName,
   validateInterceptorConfigurations,
+  validatePolicyEngineConfiguration,
   buildProtocolConfiguration,
   buildInterceptorConfigurations,
   GatewayExceptionLevel,
@@ -80,7 +85,7 @@ export type GatewayTargetsMap = { [targetName: string]: GatewayTargetProps };
 
 /**
  * Lambda interceptor configuration. Interceptors run custom code during gateway invocations
- * (REQUEST before the target call, RESPONSE after) — the in-scope per-tool authorization mechanism.
+ * (REQUEST before the target call, RESPONSE after) - the in-scope per-tool authorization mechanism.
  *
  * Use cases: per-tool/operation/parameter authorization, request/response transformation
  *
@@ -150,7 +155,7 @@ export interface GatewayInterceptorConfigurationsProperty {
 export interface GatewayLogDeliveryProperty {
   /**
    * Whether to provision the vended log-delivery pipeline. Defaults to `true` (audit-by-default).
-   * Set `false` to opt out — not recommended, as gateway audit logs are then not captured.
+   * Set `false` to opt out - not recommended, as gateway audit logs are then not captured.
    *
    * Use cases: opting out of audit log capture
    *
@@ -176,10 +181,25 @@ export interface GatewayLogDeliveryProperty {
    * @default 9999
    **/
   readonly logRetentionDays?: number;
+  /**
+   * Additional AWS-managed data identifiers to mask in the destination log group's events, on top
+   * of the always-on built-in set (email addresses, SSNs, credit card numbers, names, addresses,
+   * phone numbers, IP addresses). The gateway's audit log can carry tool call arguments, which may
+   * contain sensitive data, so this log group is masked the same way the Runtime module masks its
+   * own logs. This field only adds identifiers; it cannot reduce or disable the built-in floor.
+   *
+   * Use cases: stricter PII masking on gateway audit logs, organization-specific identifier requirements
+   *
+   * AWS: CloudWatch Logs managed data identifiers
+   *
+   * Validation: Optional; {@link DataProtectionProperty}; additionalIdentifiers must be valid AWS
+   * data identifier names
+   **/
+  readonly dataProtection?: DataProtectionProperty;
 }
 
 /**
- * Configuration for a Bedrock AgentCore Gateway — a managed MCP server fronting an agent's tools.
+ * Configuration for a Bedrock AgentCore Gateway - a managed MCP server fronting an agent's tools.
  * MDAA enforces compliance-by-default: an always-on customer-managed KMS CMK, the inbound authorizer
  * restricted to CUSTOM_JWT or AWS_IAM, and scoped customer-managed execution policies.
  *
@@ -244,9 +264,10 @@ export interface GatewayConfigProps {
   readonly exceptionLevel?: GatewayExceptionLevel;
   /**
    * Reference to an existing IAM role for the gateway execution role (by `name`, `arn`, or `id`).
-   * If omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Either way MDAA attaches
+   * If omitted, MDAA auto-creates an MdaaRole with a scoped trust policy. Must be omitted when
+   * `policyEngine` is set - the policy-engine grants go only on a dedicated MDAA-created role. Either way MDAA attaches
    * the gateway's required execution permissions (interceptor `lambda:InvokeFunction` when
-   * configured; no CloudWatch Logs permissions, as gateways log via vended delivery) — there is no
+   * configured; no CloudWatch Logs permissions, as gateways log via vended delivery) - there is no
    * separate "extra policies" field. To grant more, add it to the referenced role's own definition.
    *
    * Use cases: role reuse via a single fully-defined role, or auto-created in place
@@ -277,6 +298,53 @@ export interface GatewayConfigProps {
    * Validation: Optional; {@link GatewayLogDeliveryProperty}
    **/
   readonly logDelivery?: GatewayLogDeliveryProperty;
+  /**
+   * Cedar Policy Engine attachment (typically provisioned by the separate
+   * `@aws-mdaa/bedrock-agentcore-policy` module). Omit for no attachment. Cannot be combined with
+   * `role`: MDAA attaches the policy-engine grants to a dedicated execution role it creates. When
+   * set, `mode` is required with no default - never start an attachment in `ENFORCE`; validate in
+   * `LOG_ONLY` against real traffic first.
+   *
+   * Attaching a policy engine also grants the gateway execution role
+   * `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped
+   * to the policy engine and this gateway's ARNs - without these, AgentCore denies every tool call
+   * by default once a policy engine is attached, not merely loses observability. See
+   * [AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).
+   *
+   * Use cases: deterministic, out-of-band tool authorization
+   *
+   * AWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration
+   *
+   * Validation: Optional; {@link GatewayPolicyEngineProperty}
+   **/
+  readonly policyEngine?: GatewayPolicyEngineProperty;
+}
+
+/**
+ * A gateway's policy-engine attachment: the generic L2 {@link GatewayPolicyEngineConfigurationProperty}
+ * (`policyEngineArn`, `mode`) plus `kmsKeyArn`, which only this L3 needs - it is not part of the
+ * `AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration` CFN shape, so the L2 never
+ * receives or uses it; this L3 validates it and uses it directly to grant the gateway execution
+ * role decrypt access.
+ *
+ * Use cases: attaching a CMK-encrypted policy engine (every `@aws-mdaa/bedrock-agentcore-policy`
+ * engine is CMK-encrypted) and granting the gateway role the KMS access it needs for that engine
+ *
+ * Validation: Required; {@link GatewayPolicyEngineConfigurationProperty} plus `kmsKeyArn`
+ */
+export interface GatewayPolicyEngineProperty extends GatewayPolicyEngineConfigurationProperty {
+  /**
+   * ARN of the KMS key encrypting the attached policy engine. The gateway execution role needs
+   * `kms:Decrypt` on it for `GetPolicyEngine`/`AuthorizeAction` in any `mode`.
+   *
+   * Use cases: letting the gateway's execution role decrypt the attached policy engine's data
+   *
+   * AWS: n/a (an IAM grant on the gateway execution role, not a `GatewayPolicyEngineConfiguration`
+   * property)
+   *
+   * Validation: Required; String; literal ARN or `ssm:`/`ssm-domain:`/`ssm-env:` reference
+   **/
+  readonly kmsKeyArn: string;
 }
 
 /**
@@ -317,11 +385,13 @@ export interface BedrockAgentcoreGatewayProps extends GatewayConfigProps {
   readonly targets?: GatewayTargetsMap;
   /**
    * The customer-managed KMS key for gateway encryption, provided by the caller. The gateway is a
-   * pure key consumer — it never provisions, imports, or mutates the key — so it is never left on an
+   * pure key consumer - it never provisions, imports, or mutates the key - so it is never left on an
    * AWS-managed key. A live {@link IKey} construct input (not part of the serializable
    * {@link GatewayConfigProps}), hence on the standalone construct props.
    *
-   * The key's provisioner must already grant, on the key policy: the execution role's encryption use
+   * This is the gateway's own encryption key, unrelated to the policy engine's key (see
+   * `policyEngine.kmsKeyArn`, which the execution role is granted `kms:Decrypt` on only). The key's
+   * provisioner must already grant, on the key policy: the execution role's encryption use
    * (`kms:DescribeKey`/`kms:Decrypt`/`kms:GenerateDataKey` and a `kms:ViaService`-scoped
    * `kms:CreateGrant`), plus the CloudWatch Logs at-rest + `delivery.logs.amazonaws.com` use for the
    * audit-log pipeline.
@@ -340,8 +410,8 @@ export interface BedrockAgentcoreGatewayL3ConstructProps extends MdaaL3Construct
 
 /**
  * MDAA L3 construct that deploys a compliant Bedrock AgentCore Gateway (MCP server). It orchestrates
- * the gateway's dependencies — an always-on customer-managed KMS CMK, a scoped execution role, and
- * optional interceptor Lambda functions — wires them into the compliant `MdaaAgentcoreGateway` L2
+ * the gateway's dependencies - an always-on customer-managed KMS CMK, a scoped execution role, and
+ * optional interceptor Lambda functions - wires them into the compliant `MdaaAgentcoreGateway` L2
  * (which owns the gateway-resource compliance invariants), and publishes SSM outputs.
  */
 export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
@@ -366,21 +436,41 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
     // (RetentionDays.INFINITE) is accepted as an explicit never-expire choice - the CDK log group
     // renders it as no RetentionInDays, the same never-expire result as omitting the field.
     validateLogRetentionDays(props.logDelivery?.logRetentionDays, 'logDelivery.logRetentionDays');
+    // Fail fast on a missing/invalid policyEngine.mode before any resource is built (the L2
+    // re-validates as a backstop). kmsKeyArn is an L3-only field (see GatewayPolicyEngineProperty)
+    // the generic L2 config shape does not carry, so it is validated here instead.
+    validatePolicyEngineConfiguration(props.policyEngine);
+    if (props.policyEngine && !props.policyEngine.kmsKeyArn) {
+      throw new Error(
+        'policyEngine.kmsKeyArn is required when attaching a policy engine to a gateway - the Policy ' +
+          "module's engine is always CMK-encrypted, and without this the gateway's execution role " +
+          'cannot decrypt it.',
+      );
+    }
+    if (props.role && props.policyEngine) {
+      throw new Error(
+        'A policy engine cannot be attached when a caller-provided gateway execution role is configured. ' +
+          'Omit role so MDAA can create a dedicated execution role for policy-engine authorization.',
+      );
+    }
 
     // Resolve the MDAA-named, sanitized gateway name once, to scope the auto-created role's
     // trust-policy `aws:SourceArn` to this gateway's ARN prefix. MdaaAgentcoreGateway derives the
-    // same name for the resource — both MUST use MAX_GATEWAY_NAME_LENGTH so the truncated names (and
+    // same name for the resource - both MUST use MAX_GATEWAY_NAME_LENGTH so the truncated names (and
     // thus the SourceArn prefix) match, or the trust policy would not admit the gateway.
     const gatewayResourceName = sanitizeGatewayName(
       this.props.naming
         .withResourceType(MdaaResourceType.BEDROCK_AGENTCORE_GATEWAY)
         .resourceName(props.gatewayName, MAX_GATEWAY_NAME_LENGTH),
     );
+    // Shared by the auto-created role's trust policy and the policy-engine access grant below -
+    // both need an ARN pattern for a gateway that does not exist yet.
+    const gatewayArnPattern = this.gatewayArnPattern(gatewayResourceName);
 
-    // 1. Resolve the execution role — created by MDAA or referenced (`role` by name/arn/id) — and
+    // 1. Resolve the execution role - created by MDAA or referenced (`role` by name/arn/id) - and
     //    attach the scoped execution permissions (the bedrock-builder pattern). The interceptor
     //    lambda:InvokeFunction grant is added later (step 4), once the functions exist.
-    const { role, roleArn } = this.createOrReferenceGatewayRole(props, gatewayResourceName);
+    const { role, roleArn } = this.createOrReferenceGatewayRole(props, gatewayArnPattern);
     this.gatewayRole = role;
 
     // 2. Use the caller-provided KMS CMK as-is. The gateway is a pure key consumer; all key grants
@@ -391,18 +481,24 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
     //    interceptor to its deployed function ARN.
     const interceptorArnConfigs = this.buildInterceptorFunctions(props, this.gatewayKmsKey.keyArn);
 
-    // 4. Grant scoped lambda:InvokeFunction on the interceptor ARNs to the gateway role.
+    // 4. Grant scoped lambda:InvokeFunction on the interceptor ARNs to the gateway role, and - when
+    //    a policy engine is attached - the three permissions AgentCore requires to evaluate Cedar
+    //    policies through it.
     const interceptorInvokePolicy = this.grantInterceptorInvoke(role, interceptorArnConfigs);
+    const policyEnginePolicy = this.grantPolicyEngineAccess(role, props.policyEngine, gatewayArnPattern);
 
     // 5. Build the compliant gateway (L2), which enforces the gateway-resource compliance invariants
     //    (CMK always present, authorizer restricted, protocolType MCP, name sanitized).
     this.gateway = this.createGateway(props, authorizerType, roleArn, this.gatewayKmsKey.keyArn, interceptorArnConfigs);
 
-    // The gateway orders its role/KMS/interceptor ARNs implicitly but NOT the interceptor-invoke
-    // policy, so add an explicit edge so the role can invoke before the service validates the
-    // gateway. No cycle: the policy references the function ARNs, not the gateway.
+    // The gateway orders its role/KMS/interceptor ARNs implicitly but NOT the interceptor-invoke /
+    // policy-engine-access policies, so add explicit edges so the role can invoke/authorize before
+    // the service validates the gateway. No cycle: neither policy references the gateway.
     if (interceptorInvokePolicy) {
       this.gateway.node.addDependency(interceptorInvokePolicy);
+    }
+    if (policyEnginePolicy) {
+      this.gateway.node.addDependency(policyEnginePolicy);
     }
 
     // 5b. Provision the CMK-encrypted vended log-delivery pipeline (audit-by-default). Runs after
@@ -474,7 +570,7 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
 
   /**
    * Throws if two target keys resolve to the same `AWS::BedrockAgentCore::GatewayTarget` name (via
-   * the L2's {@link deriveGatewayTargetName}), naming the first colliding pair — turning a
+   * the L2's {@link deriveGatewayTargetName}), naming the first colliding pair - turning a
    * deploy-time `ConflictException` into a clear synth-time error.
    */
   private assertUniqueTargetNames(targetNames: string[]): void {
@@ -538,11 +634,16 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
       description: props.description,
       exceptionLevel: props.exceptionLevel,
       interceptors: interceptorArnConfigs,
+      // kmsKeyArn is an L3-only field (see GatewayPolicyEngineProperty) the L2's config shape
+      // does not carry - pass down only what AWS::BedrockAgentCore::Gateway actually accepts.
+      policyEngineConfiguration: props.policyEngine
+        ? { policyEngineArn: props.policyEngine.policyEngineArn, mode: props.policyEngine.mode }
+        : undefined,
     });
   }
 
   /**
-   * Validates that each interceptor supplies exactly one Lambda source — inline `lambdaFunction` or
+   * Validates that each interceptor supplies exactly one Lambda source - inline `lambdaFunction` or
    * by-ref `lambdaArn`, never both and never neither. Runs fail-fast in the constructor.
    *
    * @throws Error if an interceptor sets both or neither of `lambdaFunction` / `lambdaArn`
@@ -563,9 +664,9 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
   /**
    * Resolves each interceptor to a concrete Lambda ARN (source enforced by
    * {@link validateInterceptorLambdaSources}):
-   * - `lambdaFunction` (inline) — MDAA deploys it via the shared `LambdaFunctionL3Construct`,
+   * - `lambdaFunction` (inline) - MDAA deploys it via the shared `LambdaFunctionL3Construct`,
    *   encrypted with the gateway CMK, and takes the deployed ARN; or
-   * - `lambdaArn` (by-ref) — already deployed; MDAA wires the given ARN and deploys nothing.
+   * - `lambdaArn` (by-ref) - already deployed; MDAA wires the given ARN and deploys nothing.
    *
    * One shared `LambdaFunctionL3Construct` is created only if at least one inline interceptor exists.
    * Returns an empty list when there are no interceptors.
@@ -608,13 +709,13 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
       // Inline interceptor: resolve the just-deployed function's ARN by functionName.
       const lambdaFunction = interceptor.lambdaFunction;
       if (!lambdaFunction) {
-        // Should not happen — validateInterceptorLambdaSources guarantees a source, and lambdaArn is unset here.
+        // Should not happen - validateInterceptorLambdaSources guarantees a source, and lambdaArn is unset here.
         throw new Error(`Gateway interceptor at index ${index} has neither a lambdaFunction nor a lambdaArn.`);
       }
       const functionName = lambdaFunction.functionName;
       const fn = functions?.functionsMap[functionName];
       if (!fn) {
-        // Should not happen — built from the same config just above.
+        // Should not happen - built from the same config just above.
         throw new Error(`Interceptor function not found after build: ${functionName}`);
       }
       return {
@@ -689,9 +790,9 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
   /**
    * Resolves the gateway execution role to an {@link IRole}, then attaches its scoped
    * customer-managed execution permissions. The role is either:
-   * - **referenced** — via `props.role` (an {@link MdaaRoleRef} resolvable by name, ARN, or id), so
+   * - **referenced** - via `props.role` (an {@link MdaaRoleRef} resolvable by name, ARN, or id), so
    *   one role can be shared across resources (the bedrock-builder pattern); or
-   * - **created** — an `MdaaRole` trusting `bedrock-agentcore.amazonaws.com`, scoped by
+   * - **created** - an `MdaaRole` trusting `bedrock-agentcore.amazonaws.com`, scoped by
    *   aws:SourceAccount / aws:SourceArn to this gateway's ARN prefix.
    *
    * MDAA attaches only the scoped interceptor `lambda:InvokeFunction` (see
@@ -703,19 +804,30 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
    */
   private createOrReferenceGatewayRole(
     props: BedrockAgentcoreGatewayProps,
-    gatewayResourceName: string,
+    gatewayArnPattern: string,
   ): {
     role: IRole;
     roleArn: string;
   } {
-    // Resolve to an IRole — reference an existing role, or create a scoped one.
+    // Resolve to an IRole - reference an existing role, or create a scoped one.
     const role: IRole = props.role
       ? this.props.roleHelper
           .resolveRoleRefWithRefId(props.role, 'gateway-execution-role')
           .role('gateway-execution-role')
-      : this.createGatewayRole(props, gatewayResourceName);
+      : this.createGatewayRole(props, gatewayArnPattern);
 
     return { role, roleArn: role.roleArn };
+  }
+
+  /**
+   * Builds the ARN pattern for this gateway, for use before the gateway resource exists (the
+   * auto-created role's trust-policy `aws:SourceArn`, and the policy-engine access grant's
+   * `AuthorizeAction`/`PartiallyAuthorizeActions` resource scope - both need a gateway ARN
+   * matcher that does not depend on the not-yet-created `CfnGateway`).
+   */
+  private gatewayArnPattern(gatewayResourceName: string): string {
+    const stack = Stack.of(this);
+    return `arn:${stack.partition}:bedrock-agentcore:${stack.region}:${stack.account}:gateway/${gatewayResourceName}-*`;
   }
 
   /**
@@ -723,7 +835,7 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
    * `bedrock-agentcore.amazonaws.com`, scoped by `aws:SourceAccount` and an `aws:SourceArn` limited
    * to this gateway's ARN prefix (`gateway/<name>-*`).
    */
-  private createGatewayRole(props: BedrockAgentcoreGatewayProps, gatewayResourceName: string): MdaaRole {
+  private createGatewayRole(props: BedrockAgentcoreGatewayProps, gatewayArnPattern: string): MdaaRole {
     const stack = Stack.of(this);
     const trustPolicy = new ServicePrincipal('bedrock-agentcore.amazonaws.com', {
       conditions: {
@@ -731,7 +843,7 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
           'aws:SourceAccount': stack.account,
         },
         ArnLike: {
-          'aws:SourceArn': `arn:${stack.partition}:bedrock-agentcore:${stack.region}:${stack.account}:gateway/${gatewayResourceName}-*`,
+          'aws:SourceArn': gatewayArnPattern,
         },
       },
     });
@@ -745,11 +857,110 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
   }
 
   /**
+   * Builds the three statements the gateway execution role needs to evaluate Cedar policies
+   * through an attached policy engine: `GetPolicyEngine` (scoped to the policy engine),
+   * `AuthorizeAction`/`PartiallyAuthorizeActions` (scoped to the policy engine and this gateway),
+   * and `kms:Decrypt` on the policy engine's own CMK (scoped via `kms:ViaService`). Missing the
+   * first two does not merely lose observability - AgentCore denies every tool call by default once
+   * a policy engine is attached, per
+   * [AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).
+   * The KMS statement is a separate IAM-side grant from the permissions the Policy module's own
+   * deploying principal needs at `CreatePolicyEngine` time (see
+   * [Policy encryption](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-encryption.html)).
+   * AWS documents that an inaccessible key makes decisions on its resources fail closed; the
+   * grant is limited to `kms:Decrypt`.
+   */
+  private buildPolicyEngineAccessStatements(
+    policyEngine: GatewayPolicyEngineProperty,
+    gatewayArnPattern: string,
+  ): PolicyStatement[] {
+    const stack = Stack.of(this);
+    return [
+      new PolicyStatement({
+        sid: 'GatewayGetPolicyEngine',
+        effect: Effect.ALLOW,
+        actions: ['bedrock-agentcore:GetPolicyEngine'],
+        resources: [policyEngine.policyEngineArn],
+      }),
+      new PolicyStatement({
+        sid: 'GatewayPolicyEngineAuthorization',
+        effect: Effect.ALLOW,
+        // gatewayArnPattern is a name-prefix wildcard, not this gateway's own resolved ARN - the
+        // gateway resource does not exist yet when its own role's policy is built, so an exact
+        // ARN would be a circular dependency. The pattern also matches any other gateway whose
+        // name extends this one (e.g. `foo-*` also matches `foo-bar`), which is an accepted
+        // over-grant, not a bug.
+        actions: ['bedrock-agentcore:AuthorizeAction', 'bedrock-agentcore:PartiallyAuthorizeActions'],
+        resources: [policyEngine.policyEngineArn, gatewayArnPattern],
+      }),
+      new PolicyStatement({
+        sid: 'GatewayPolicyEngineKmsDecrypt',
+        effect: Effect.ALLOW,
+        actions: ['kms:Decrypt'],
+        resources: [policyEngine.kmsKeyArn],
+        conditions: {
+          StringEquals: {
+            'kms:ViaService': `bedrock-agentcore.${stack.region}.amazonaws.com`,
+          },
+        },
+      }),
+    ];
+  }
+
+  /**
+   * Grants the gateway execution role the policy-engine access statements built by
+   * {@link buildPolicyEngineAccessStatements}, attached via `roles: [role]`. Only the dedicated
+   * auto-created role reaches here: a referenced `role` is rejected alongside `policyEngine`. No-op when no policy engine is attached.
+   *
+   * @returns the grant policy (so the gateway can depend on it), or undefined when no policy
+   *   engine is attached.
+   */
+  private grantPolicyEngineAccess(
+    role: IRole,
+    policyEngine: GatewayPolicyEngineProperty | undefined,
+    gatewayArnPattern: string,
+  ): MdaaManagedPolicy | undefined {
+    if (!policyEngine) {
+      return undefined;
+    }
+
+    const policy = new MdaaManagedPolicy(this, 'GatewayPolicyEngineAccessPolicy', {
+      managedPolicyName: `bedrock-agentcore-gateway-policy-engine-${this.props.gatewayName}`,
+      naming: this.props.naming,
+      roles: [role],
+      document: new PolicyDocument({
+        statements: this.buildPolicyEngineAccessStatements(policyEngine, gatewayArnPattern),
+      }),
+    });
+    MdaaNagSuppressions.addCodeResourceSuppressions(policy, [
+      {
+        id: 'AwsSolutions-IAM5',
+        reason:
+          'gatewayArnPattern is a wildcard by necessity: the gateway resource (and its random ID ' +
+          'suffix) does not exist yet when its own execution role policy is synthesized, so the ' +
+          "gateway's own ARN cannot be known or referenced here. This mirrors the identical " +
+          'wildcard already accepted on the gateway trust policy condition in createGatewayRole. ' +
+          'AuthorizeAction/PartiallyAuthorizeActions are themselves scoped to this gateway-ARN ' +
+          'prefix, not a bare "*" - see AgentCore Gateway and Policy IAM Permissions ' +
+          '(https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html); ' +
+          'resource-level support for these actions is listed in the IAM service authorization reference ' +
+          '(https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrockagentcore.html).',
+        appliesTo: [{ regex: String.raw`/^Resource::arn:.+:bedrock-agentcore:.+:gateway\/.+-\*$/` }],
+      },
+    ]);
+    return policy;
+  }
+
+  /**
    * Provisions the CMK-encrypted CloudWatch Logs vended log-delivery pipeline that captures gateway
    * audit logs (audit-by-default). The AgentCore service configures no log destination for a gateway
    * on its own, so this construct actively provisions the pipeline (destination log group + delivery
-   * source on the gateway ARN → destination → delivery) via the shared
+   * source on the gateway ARN -> destination -> delivery) via the shared
    * {@link createMdaaVendedLogDelivery} helper.
+   *
+   * The destination log group always masks PII on ingestion (built-in identifier floor, same as the
+   * Runtime module's own logs) - this log can carry tool call arguments, which may contain sensitive
+   * data.
    *
    * Adds no KMS grants (the gateway is a pure key consumer; the key's provisioner owns the at-rest
    * and `delivery.logs.amazonaws.com` grants). No-op when `logDelivery.enabled` is `false`. Must run
@@ -773,6 +984,10 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
       // Already inside this per-gateway scope, so use `gateway-` to match the sibling
       // `gateway-target-*` / `gateway-interceptor-functions` ids.
       idPrefix: 'gateway-',
+      dataProtection: {
+        policyName: 'bedrock-agentcore-gateway-data-protection',
+        additionalIdentifiers: props.logDelivery?.dataProtection?.additionalIdentifiers,
+      },
     });
   }
 

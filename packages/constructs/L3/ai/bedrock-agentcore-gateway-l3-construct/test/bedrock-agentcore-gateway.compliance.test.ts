@@ -7,7 +7,7 @@ import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import { BedrockAgentcoreGatewayL3Construct, GatewayExceptionLevel } from '../lib';
+import { BedrockAgentcoreGatewayL3Construct, GatewayExceptionLevel, GatewayPolicyEngineMode } from '../lib';
 
 // Interceptor functions are deployed via the shared LambdaFunctionL3Construct (Code.fromAsset).
 // Redirect fromAsset to this test dir so no on-disk fixture is needed.
@@ -188,6 +188,27 @@ describe('BedrockAgentcoreGatewayL3Construct Compliance Tests', () => {
       gatewayName: 'compliant-logdelivery-gateway',
       authorizerConfiguration: {},
       logDelivery: { logRetentionDays: 90 },
+      kmsKey: new Key(stack, 'GwKey', { enableKeyRotation: true }),
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    });
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
+  describe('Gateway with a policy engine attached', () => {
+    // Exercises the GatewayPolicyEngineAccessPolicy managed policy (scoped AuthorizeAction,
+    // PartiallyAuthorizeActions, GetPolicyEngine grants) added when policyEngine is set.
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    new BedrockAgentcoreGatewayL3Construct(stack, 'compliant-policy-engine-gateway', {
+      gatewayName: 'compliant-policy-engine-gateway',
+      authorizerConfiguration: {},
+      policyEngine: {
+        policyEngineArn: 'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/tool-authz',
+        mode: GatewayPolicyEngineMode.LOG_ONLY,
+        kmsKeyArn: 'arn:test-partition:kms:test-region:111111111111:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef',
+      },
       kmsKey: new Key(stack, 'GwKey', { enableKeyRotation: true }),
       naming: testApp.naming,
       roleHelper: new MdaaRoleHelper(stack, testApp.naming),

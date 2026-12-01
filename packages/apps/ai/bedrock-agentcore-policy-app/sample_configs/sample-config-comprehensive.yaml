@@ -1,0 +1,72 @@
+# Comprehensive Bedrock AgentCore Policy module configuration.
+# Covers: an existing CMK (kmsKeyArn), three policies - one ACTIVE, two still
+# being validated in LOG_ONLY - validationMode on both FAIL_ON_ANY_FINDINGS
+# and IGNORE_ALL_FINDINGS, and gatewayReference, which substitutes the
+# gateway-ARN and target-name tokens used by all three Cedar files.
+#
+# Bootstrap order: this module's gatewayReference.arn reads the attached
+# gateway's SSM-published ARN, and that gateway's own policyEngine block (see
+# the commented snippet at the bottom of this file) reads this module's
+# engine ARN/KMS key ARN back - a fresh environment must deploy in three
+# steps, not two: (1) this module with neither gatewayReference nor policies
+# (the engine alone), (2) the gateway module, attached in LOG_ONLY, (3) this
+# module again, with gatewayReference and policies added.
+
+# Admin roles granted key-admin access to a module-created CMK. Required even when unused:
+# pass [] when kmsKeyArn (below) supplies an existing key.
+dataAdminRoles: []
+
+# (Optional) Existing customer-managed KMS key ARN for the policy engine. Omit to have MDAA
+# create one. A literal ARN, or an ssm:/ssm-domain:/ssm-env: reference.
+kmsKeyArn: 'arn:{{partition}}:kms:{{region}}:{{account}}:key/test-key-id'
+
+# (Optional) Identifies the gateway this engine's policies are written against, for
+# {{gateway_arn}}/{{target:<key>}} Cedar token substitution. moduleName must match the
+# attached gateway's own bedrock-builder mdaa.yaml module key.
+gatewayReference:
+  arn: 'ssm-domain:/bedrock-builder/gateway/support-gateway/arn'
+  moduleName: 'bedrock-builder'
+
+# The policy engine this module provisions.
+policyEngine:
+  # Logical policy engine name.
+  name: tool-authz
+  # (Optional) Description of the policy engine.
+  description: 'Cedar authorization for the customer support gateway'
+
+# (Optional) Cedar policies to register against the engine, keyed by a logical policy name.
+policies:
+  deny-contractor-access:
+    # (Optional) Description of the policy.
+    description: 'Denies the contractor role every support-tools call, forbid always wins'
+    # Path to a file containing the Cedar policy statement.
+    cedarFile: ./policies/deny-contractor-access.cedar
+    # Enforcement mode (enum: ACTIVE, LOG_ONLY). Required - no default.
+    enforcementMode: ACTIVE
+    # (Optional) Validation mode (enum: FAIL_ON_ANY_FINDINGS, IGNORE_ALL_FINDINGS). Required to
+    # be FAIL_ON_ANY_FINDINGS when enforcementMode is ACTIVE.
+    validationMode: FAIL_ON_ANY_FINDINGS
+
+  allow-read-tools:
+    description: 'Permits the support agent role to call the knowledge base tool'
+    cedarFile: ./policies/allow-read-only-tools.cedar
+    enforcementMode: LOG_ONLY
+    validationMode: IGNORE_ALL_FINDINGS
+
+  allow-scoped-tool-access:
+    description: 'Permits the support agent role one specific tool - demonstrates {{target:<key>}} substitution'
+    cedarFile: ./policies/allow-scoped-tool-access.cedar
+    enforcementMode: LOG_ONLY
+
+# The other side of this connection: attaching the engine to the gateway is
+# configured on the gateway itself (bedrock-builder's `gateways.<name>.policyEngine`
+# block), not here - gatewayReference above only lets this module's own Cedar
+# files refer back to that same gateway. See this file's own header comment
+# for the bootstrap order this creates.
+#
+#   gateways:
+#     support-gateway:
+#       policyEngine:
+#         policyEngineArn: 'ssm-domain:/agentcore-policy/policy-engine/tool-authz/arn'
+#         mode: LOG_ONLY
+#         kmsKeyArn: 'ssm-domain:/agentcore-policy/policy-engine/tool-authz/kms-key-arn'

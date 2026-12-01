@@ -1,0 +1,184 @@
+{
+  "Description": "(SO0320-bedrock-agentcore-policy) Modern Data Architecture Accelerator. Version VERSION",
+  "Parameters": {
+    "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/caef-bootstrap/role-helper-service-token"
+    },
+    "SsmParameterValuetestorgtestdomainexistingkeykmsarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/existing-key/kms/arn"
+    },
+    "BootstrapVersion": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+    }
+  },
+  "Resources": {
+    "StackDescriptionParameterF77302F8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Description": "Stack description parameter to update on version changes",
+        "Name": "/test-org/test-domain/test-agentcore-policy-ssm-kms/aws-solution",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-ssm-kms",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "(SO0320-bedrock-agentcore-policy) Modern Data Architecture Accelerator. Version VERSION"
+      }
+    },
+    "constructPolicyEngine0CE0AFD7": {
+      "Type": "AWS::BedrockAgentCore::PolicyEngine",
+      "Properties": {
+        "Description": "Proves an ssm-domain: kmsKeyArn reference resolves through the config loader",
+        "EncryptionKeyArn": {
+          "Ref": "SsmParameterValuetestorgtestdomainexistingkeykmsarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "Name": "test_org_test_env_test_domain_test_age__66b6f6f4",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-policy"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-agentcore-policy-ssm-kms"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "constructPolicyEnginepolicyenginessmkmskeyarntestarnssm048824DE": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-ssm-kms/policy-engine/ssm_kms_key_arn_test/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-ssm-kms",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructPolicyEngine0CE0AFD7",
+            "PolicyEngineArn"
+          ]
+        }
+      }
+    },
+    "constructPolicyEnginepolicyenginessmkmskeyarntestidssm2A8105EE": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-ssm-kms/policy-engine/ssm_kms_key_arn_test/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-ssm-kms",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "constructPolicyEngine0CE0AFD7",
+            "PolicyEngineId"
+          ]
+        }
+      }
+    },
+    "constructpolicyenginessmkmskeyarntestkmskeyarnssmBFAB8595": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-agentcore-policy-ssm-kms/policy-engine/ssm_kms_key_arn_test/kms-key-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-policy",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-agentcore-policy-ssm-kms",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "SsmParameterValuetestorgtestdomainexistingkeykmsarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "constructPolicyEnginepolicyenginessmkmskeyarntestarnout9EE5F9F2": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructPolicyEngine0CE0AFD7",
+          "PolicyEngineArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-ssm-kms:policy-engine:ssm-kms-key-arn-test:arn"
+      }
+    },
+    "constructPolicyEnginepolicyenginessmkmskeyarntestidoutDBF03C1E": {
+      "Value": {
+        "Fn::GetAtt": [
+          "constructPolicyEngine0CE0AFD7",
+          "PolicyEngineId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-ssm-kms:policy-engine:ssm-kms-key-arn-test:id"
+      }
+    },
+    "constructpolicyenginessmkmskeyarntestkmskeyarnoutBC25BBC1": {
+      "Value": {
+        "Ref": "SsmParameterValuetestorgtestdomainexistingkeykmsarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-agentcore-policy-ssm-kms:policy-engine:ssm-kms-key-arn-test:kms-key-arn"
+      }
+    }
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5"
+                  ],
+                  {
+                    "Ref": "BootstrapVersion"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+        }
+      ]
+    }
+  }
+}

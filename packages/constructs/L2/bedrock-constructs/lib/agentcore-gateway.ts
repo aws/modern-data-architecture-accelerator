@@ -9,28 +9,36 @@ import { CfnGateway, CfnGatewayProps } from 'aws-cdk-lib/aws-bedrockagentcore';
 import { Construct } from 'constructs';
 import {
   buildInterceptorConfigurations,
+  buildPolicyEngineConfiguration,
   buildProtocolConfiguration,
   GatewayExceptionLevel,
   McpProtocolConfigurationProperty,
+  GatewayPolicyEngineConfigurationProperty,
   InterceptorConfigurationsProperty,
   MAX_GATEWAY_NAME_LENGTH,
   sanitizeGatewayName,
   validateDescription,
   validateExceptionLevel,
   validateInterceptorConfigurations,
+  validatePolicyEngineConfiguration,
 } from './agentcore-gateway-utils';
 
 export {
   GatewayExceptionLevel,
+  GatewayPolicyEngineMode,
   McpProtocolConfigurationProperty,
+  GatewayPolicyEngineConfigurationProperty,
   InterceptorConfigurationsProperty,
   MAX_GATEWAY_NAME_LENGTH,
   sanitizeGatewayName,
   validateDescription,
   validateExceptionLevel,
   validateInterceptorConfigurations,
+  validatePolicyEngineConfiguration,
+  ALLOWED_GATEWAY_POLICY_ENGINE_MODES,
   buildProtocolConfiguration,
   buildInterceptorConfigurations,
+  buildPolicyEngineConfiguration,
 } from './agentcore-gateway-utils';
 
 /**
@@ -83,6 +91,12 @@ export interface MdaaAgentcoreGatewayProps extends MdaaConstructProps {
    * Interceptors referencing their deployed Lambdas by ARN. At most one REQUEST and one RESPONSE.
    */
   readonly interceptors?: InterceptorConfigurationsProperty[];
+  /**
+   * Cedar Policy Engine attachment (ARN + enforcement mode). Omit for no policy-engine attachment
+   * (the gateway's own execution role and target grants are still the only authorization in
+   * effect). When set, `mode` is required with no default.
+   */
+  readonly policyEngineConfiguration?: GatewayPolicyEngineConfigurationProperty;
 }
 
 /**
@@ -106,6 +120,7 @@ export class MdaaAgentcoreGateway extends CfnGateway {
     }
     validateDescription(props.description);
     validateInterceptorConfigurations(props.interceptors);
+    validatePolicyEngineConfiguration(props.policyEngineConfiguration);
 
     const exceptionLevel = validateExceptionLevel(props.exceptionLevel);
 
@@ -126,6 +141,7 @@ export class MdaaAgentcoreGateway extends CfnGateway {
       description: props.description,
       exceptionLevel,
       interceptorConfigurations: buildInterceptorConfigurations(props.interceptors),
+      policyEngineConfiguration: buildPolicyEngineConfiguration(props.policyEngineConfiguration),
     };
   }
 

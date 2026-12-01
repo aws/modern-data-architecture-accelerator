@@ -5,10 +5,15 @@
 
 import {
   buildInterceptorConfigurations,
+  buildPolicyEngineConfiguration,
   buildProtocolConfiguration,
+  GatewayPolicyEngineMode,
   sanitizeGatewayName,
   validateInterceptorConfigurations,
+  validatePolicyEngineConfiguration,
 } from '../lib';
+
+const POLICY_ENGINE_ARN = 'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/tool_authz';
 
 describe('sanitizeGatewayName', () => {
   test('converts underscores to hyphens', () => {
@@ -130,5 +135,74 @@ describe('validateInterceptorConfigurations', () => {
     expect(() => validateInterceptorConfigurations([{ interceptionPoints: [] }])).toThrow(
       /at least one interceptionPoint/,
     );
+  });
+});
+
+describe('validatePolicyEngineConfiguration', () => {
+  test('accepts undefined (no policy engine attached)', () => {
+    expect(() => validatePolicyEngineConfiguration(undefined)).not.toThrow();
+  });
+
+  test('accepts a valid LOG_ONLY or ENFORCE configuration', () => {
+    expect(() =>
+      validatePolicyEngineConfiguration({
+        policyEngineArn: POLICY_ENGINE_ARN,
+        mode: GatewayPolicyEngineMode.LOG_ONLY,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validatePolicyEngineConfiguration({
+        policyEngineArn: POLICY_ENGINE_ARN,
+        mode: GatewayPolicyEngineMode.ENFORCE,
+      }),
+    ).not.toThrow();
+  });
+
+  test('throws on an empty policyEngineArn', () => {
+    expect(() =>
+      validatePolicyEngineConfiguration({
+        policyEngineArn: '',
+        mode: GatewayPolicyEngineMode.LOG_ONLY,
+      }),
+    ).toThrow(/policyEngine.policyEngineArn is required/);
+  });
+
+  test('throws on a missing or invalid mode', () => {
+    expect(() =>
+      validatePolicyEngineConfiguration({
+        policyEngineArn: POLICY_ENGINE_ARN,
+        mode: undefined as unknown as GatewayPolicyEngineMode,
+      }),
+    ).toThrow(/policyEngine.mode must be one of/);
+    expect(() =>
+      validatePolicyEngineConfiguration({
+        policyEngineArn: POLICY_ENGINE_ARN,
+        mode: 'BOGUS' as unknown as GatewayPolicyEngineMode,
+      }),
+    ).toThrow(/policyEngine.mode must be one of/);
+  });
+});
+
+describe('buildPolicyEngineConfiguration', () => {
+  test('returns undefined when no policy engine is attached', () => {
+    expect(buildPolicyEngineConfiguration(undefined)).toBeUndefined();
+  });
+
+  test('maps policyEngineArn/mode onto the CFN arn/mode shape', () => {
+    expect(
+      buildPolicyEngineConfiguration({
+        policyEngineArn: POLICY_ENGINE_ARN,
+        mode: GatewayPolicyEngineMode.ENFORCE,
+      }),
+    ).toEqual({ arn: POLICY_ENGINE_ARN, mode: GatewayPolicyEngineMode.ENFORCE });
+  });
+
+  test('re-runs validation as a backstop', () => {
+    expect(() =>
+      buildPolicyEngineConfiguration({
+        policyEngineArn: '',
+        mode: GatewayPolicyEngineMode.LOG_ONLY,
+      }),
+    ).toThrow(/policyEngine.policyEngineArn is required/);
   });
 });

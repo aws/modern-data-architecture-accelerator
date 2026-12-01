@@ -5,6 +5,14 @@
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/test-org/test-domain/caef-bootstrap/role-helper-service-token"
     },
+    "SsmParameterValuetestorgtestdomainagentcorepolicypolicyengineclaimsauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/agentcore-policy/policy-engine/claims-authz/arn"
+    },
+    "SsmParameterValuetestorgtestdomainagentcorepolicypolicyengineclaimsauthzkmskeyarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/agentcore-policy/policy-engine/claims-authz/kms-key-arn"
+    },
     "BootstrapVersion": {
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/cdk-bootstrap/hnb659fds/version",
@@ -26,6 +34,112 @@
         },
         "Type": "String",
         "Value": "(SO0320-bedrock-builder) Modern Data Architecture Accelerator. Version VERSION"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                },
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:bedrock-agentcore:test-region:test-account:gateway/test-org-test-env-test-domain-test-bed-13a97142-*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock-agentcore.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "IAM role for Bedrock AgentCore Gateway: claims-gateway",
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-builder-gat--79bd9149",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-iam"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayarnssmB822311F": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-iam/role/bedrock-agentcore-gateway-claims-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-iam",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayidssm38147C10": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-iam/role/bedrock-agentcore-gateway-claims-gateway/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-iam",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "RoleId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewaynamessm8B7A62A0": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-iam/role/bedrock-agentcore-gateway-claims-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-iam",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+        }
       }
     },
     "bedrockbuilderbedrockgatewayclaimsgatewaygatewayinterceptorfunctionsdlqclaimsrequestinterceptor824BB697": {
@@ -472,7 +586,9 @@
           "Version": "2012-10-17"
         },
         "Roles": [
-          "claims-gateway-execution-role"
+          {
+            "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+          }
         ]
       }
     },
@@ -530,6 +646,128 @@
         }
       }
     },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-gat--1a6f6c79",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "bedrock-agentcore:GetPolicyEngine",
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyengineclaimsauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+              },
+              "Sid": "GatewayGetPolicyEngine"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:AuthorizeAction",
+                "bedrock-agentcore:PartiallyAuthorizeActions"
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyengineclaimsauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                },
+                "arn:test-partition:bedrock-agentcore:test-region:test-account:gateway/test-org-test-env-test-domain-test-bed-13a97142-*"
+              ],
+              "Sid": "GatewayPolicyEngineAuthorization"
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "bedrock-agentcore.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyengineclaimsauthzkmskeyarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+              },
+              "Sid": "GatewayPolicyEngineKmsDecrypt"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-gateway-l3-construct/lib/bedrock-agentcore-gateway-l3-construct.ts] gatewayArnPattern is a wildcard by necessity: the gateway resource (and its random ID suffix) does not exist yet when its own execution role policy is synthesized, so the gateway's own ARN cannot be known or referenced here. This mirrors the identical wildcard already accepted on the gateway trust policy condition in createGatewayRole. AuthorizeAction/PartiallyAuthorizeActions are themselves scoped to this gateway-ARN prefix, not a bare \"*\" - see AgentCore Gateway and Policy IAM Permissions (https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html); resource-level support for these actions is listed in the IAM service authorization reference (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrockagentcore.html).",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.+:bedrock-agentcore:.+:gateway\\/.+-\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-iam/managed-policy/bedrock-agentcore-gateway-policy-engine-claims-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-iam",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-iam/managed-policy/bedrock-agentcore-gateway-policy-engine-claims-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-iam",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
     "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019": {
       "Type": "AWS::BedrockAgentCore::Gateway",
       "Properties": {
@@ -576,13 +814,24 @@
           ]
         },
         "Name": "test-org-test-env-test-domain-test-bed-13a97142",
+        "PolicyEngineConfiguration": {
+          "Arn": {
+            "Ref": "SsmParameterValuetestorgtestdomainagentcorepolicypolicyengineclaimsauthzarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+          },
+          "Mode": "LOG_ONLY"
+        },
         "ProtocolConfiguration": {
           "Mcp": {
             "Instructions": "Use the claims tools to service insurance claims."
           }
         },
         "ProtocolType": "MCP",
-        "RoleArn": "arn:test-partition:iam::test-account:role/claims-gateway-execution-role",
+        "RoleArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "Arn"
+          ]
+        },
         "Tags": {
           "mdaa_cdk_app": "bedrock-builder",
           "mdaa_domain": "test-domain",
@@ -595,6 +844,9 @@
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewayarnssm63B99C7B",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewaynamessm86EFD04F",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicy6AD0F13C",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
@@ -623,6 +875,9 @@
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewayarnssm63B99C7B",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewaynamessm86EFD04F",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicy6AD0F13C",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
@@ -651,6 +906,9 @@
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewayarnssm63B99C7B",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewaynamessm86EFD04F",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicy6AD0F13C",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
@@ -679,6 +937,9 @@
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewayarnssm63B99C7B",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicymanagedpolicybedrockagentcoregatewayinterceptorclaimsgatewaynamessm86EFD04F",
         "bedrockbuilderbedrockgatewayclaimsgatewayGatewayInterceptorInvokePolicy6AD0F13C",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
         "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
@@ -687,6 +948,46 @@
     "bedrockbuilderbedrockgatewayclaimsgatewaygatewayloggroupA0336027": {
       "Type": "AWS::Logs::LogGroup",
       "Properties": {
+        "DataProtectionPolicy": {
+          "Name": "bedrock-agentcore-gateway-data-protection",
+          "Version": "2021-06-01",
+          "Statement": [
+            {
+              "Sid": "audit-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress"
+              ],
+              "Operation": {
+                "Audit": {
+                  "FindingsDestination": {}
+                }
+              }
+            },
+            {
+              "Sid": "redact-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress"
+              ],
+              "Operation": {
+                "Deidentify": {
+                  "MaskConfig": {}
+                }
+              }
+            }
+          ]
+        },
         "KmsKeyId": {
           "Fn::GetAtt": [
             "bedrockcmk710EFABC",
@@ -854,7 +1155,12 @@
           "mdaa_org": "test-org"
         },
         "Type": "String",
-        "Value": "arn:test-partition:iam::test-account:role/claims-gateway-execution-role"
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "Arn"
+          ]
+        }
       }
     },
     "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaykmskeyarnssmBF19871D": {
@@ -895,7 +1201,9 @@
           "Version": "2012-10-17"
         },
         "Roles": [
-          "claims-gateway-execution-role"
+          {
+            "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+          }
         ]
       }
     },
@@ -1100,7 +1408,9 @@
           "Version": "2012-10-17"
         },
         "Roles": [
-          "claims-gateway-execution-role"
+          {
+            "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+          }
         ]
       }
     },
@@ -1392,6 +1702,36 @@
     }
   },
   "Outputs": {
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayarnout1BC6BFED": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:role:bedrockagentcoregatewayclaimsgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayidout1F2FE709": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:role:bedrockagentcoregatewayclaimsgateway:id"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewaynameout58F79B81": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:role:bedrockagentcoregatewayclaimsgateway:name"
+      }
+    },
     "bedrockbuilderbedrockgatewayclaimsgatewaygatewayinterceptorfunctionsdlqclaimsrequestinterceptorqueueclaimsrequestinterceptordlqnameout42F74158": {
       "Value": {
         "Fn::GetAtt": [
@@ -1493,6 +1833,42 @@
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:managed-policy:bedrockagentcoregatewayinterceptorclaimsgateway:name"
       }
     },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnoutF0758361": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:managed-policy:bedrockagentcoregatewaypolicyengineclaimsgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynameoutD6375A14": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:managed-policy:bedrockagentcoregatewaypolicyengineclaimsgateway:name"
+      }
+    },
     "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnout04803D7A": {
       "Value": {
         "Fn::GetAtt": [
@@ -1533,7 +1909,12 @@
       }
     },
     "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewayrolearnoutFB9D0C32": {
-      "Value": "arn:test-partition:iam::test-account:role/claims-gateway-execution-role",
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+          "Arn"
+        ]
+      },
       "Export": {
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-iam:gateway:claimsgateway:role-arn"
       }
