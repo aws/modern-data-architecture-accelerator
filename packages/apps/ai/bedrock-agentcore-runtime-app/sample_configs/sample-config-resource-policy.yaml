@@ -4,6 +4,9 @@
 # Why: SCPs and VPC endpoint policies cannot restrict OAuth/JWT callers
 # because they are not IAM principals. MDAA auto-generates a resource-based
 # policy with an aws:SourceVpc condition to enforce this restriction.
+#
+# This sample does not set the resourcePolicy property. To restrict which IAM
+# roles may invoke a SigV4 runtime, see sample-config-invoke-principals.yaml.
 
 # Unique name for the Bedrock AgentCore Runtime
 agentRuntimeName: testAgentRuntime

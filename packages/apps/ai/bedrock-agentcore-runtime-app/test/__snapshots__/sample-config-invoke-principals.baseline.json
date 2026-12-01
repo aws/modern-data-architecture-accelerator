@@ -1,0 +1,3466 @@
+{
+  "Description": "(SO0320-bedrock-agentcore-runtime) Modern Data Architecture Accelerator. Version VERSION",
+  "Parameters": {
+    "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/caef-bootstrap/role-helper-service-token"
+    },
+    "SsmParameterValuetestorgtestdomaingeneratedroleagentinvokeridC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/generated-role/agent-invoker/id"
+    },
+    "BootstrapVersion": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+    }
+  },
+  "Resources": {
+    "StackDescriptionParameterF77302F8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Description": "Stack description parameter to update on version changes",
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/aws-solution",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "(SO0320-bedrock-agentcore-runtime) Modern Data Architecture Accelerator. Version VERSION"
+      }
+    },
+    "bedrockagentcoreruntimeRuntimeManagedPolicyC84DC486": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Managed policy for Bedrock AgentCore Runtime: testAgentRuntime",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-bedrock-agentcore-runtime-testagentruntime",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ecr:GetAuthorizationToken",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "ECRTokenAccess"
+            },
+            {
+              "Action": [
+                "logs:DescribeLogStreams",
+                "logs:CreateLogGroup"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/*"
+            },
+            {
+              "Action": "logs:DescribeLogGroups",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:*"
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/*:log-stream:*"
+            },
+            {
+              "Action": [
+                "xray:PutTraceSegments",
+                "xray:PutTelemetryRecords",
+                "xray:GetSamplingRules",
+                "xray:GetSamplingTargets"
+              ],
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "cloudwatch:PutMetricData",
+              "Condition": {
+                "StringEquals": {
+                  "cloudwatch:namespace": "bedrock-agentcore"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:GetWorkloadAccessToken",
+                "bedrock-agentcore:GetWorkloadAccessTokenForJWT",
+                "bedrock-agentcore:GetWorkloadAccessTokenForUserId"
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:test-partition:bedrock-agentcore:test-region:test-account:workload-identity-directory/default",
+                "arn:test-partition:bedrock-agentcore:test-region:test-account:workload-identity-directory/default/workload-identity/test_org_test_env_test_domain_test_bed__53e289ad-*"
+              ],
+              "Sid": "GetAgentAccessToken"
+            },
+            {
+              "Action": [
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                "arn:test-partition:bedrock:*::foundation-model/*",
+                "arn:test-partition:bedrock:test-region:test-account:*"
+              ],
+              "Sid": "BedrockModelInvocation"
+            },
+            {
+              "Action": "logs:PutResourcePolicy",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/test_org_test_env_test_domain_test_bed__53e289ad-*",
+              "Sid": "SpanDestinationResourcePolicy"
+            },
+            {
+              "Action": [
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:BatchGetImage"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ecr:test-region:test-account:repository/test-runtime",
+              "Sid": "ECRRepositoryAccess"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeRuntimeRole7820E6C7": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                },
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:bedrock-agentcore:test-region:test-account:*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock-agentcore.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "IAM role for Bedrock AgentCore Runtime: testAgentRuntime",
+        "ManagedPolicyArns": [
+          {
+            "Ref": "bedrockagentcoreruntimeRuntimeManagedPolicyC84DC486"
+          }
+        ],
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-agentcore-r--39e15488",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Using customer managed policies for Bedrock AgentCore Runtime as required for compliance",
+              "id": "AwsSolutions-IAM4"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeRuntimeRolerolebedrockagentcoreruntimetestAgentRuntimearnssm13190A0D": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/bedrock-agentcore-runtime-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+            "Arn"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Using customer managed policies for Bedrock AgentCore Runtime as required for compliance",
+              "id": "AwsSolutions-IAM4"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeRuntimeRolerolebedrockagentcoreruntimetestAgentRuntimeidssm3573B392": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/bedrock-agentcore-runtime-testagentruntime/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+            "RoleId"
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Using customer managed policies for Bedrock AgentCore Runtime as required for compliance",
+              "id": "AwsSolutions-IAM4"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeRuntimeRolerolebedrockagentcoreruntimetestAgentRuntimenamessmBF3B2D5B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/bedrock-agentcore-runtime-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeRuntimeRole7820E6C7"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Wildcard resources required for ECR GetAuthorizationToken (global service), X-Ray, CloudWatch Metrics (scoped by namespace condition), and Bedrock foundation models. logs:PutResourcePolicy uses a wildcard suffix because AgentCore appends the endpoint qualifier to the log group name at runtime; it is scoped to this runtime's own log-group prefix (/aws/bedrock-agentcore/runtimes/<runtimeName>-*), not to all runtimes. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/bedrock-agentcore-runtime-l3-construct.ts] Using customer managed policies for Bedrock AgentCore Runtime as required for compliance",
+              "id": "AwsSolutions-IAM4"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeRuntime84537D71": {
+      "Type": "AWS::BedrockAgentCore::Runtime",
+      "Properties": {
+        "AgentRuntimeArtifact": {
+          "ContainerConfiguration": {
+            "ContainerUri": "test-account.dkr.ecr.test-region.amazonaws.com/test-runtime:latest"
+          }
+        },
+        "AgentRuntimeName": "test_org_test_env_test_domain_test_bed__53e289ad",
+        "EnvironmentVariables": {
+          "UNIFIED_TRACES_DESTINATION_ENABLED": "true"
+        },
+        "NetworkConfiguration": {
+          "NetworkMode": "VPC",
+          "NetworkModeConfig": {
+            "SecurityGroups": [
+              "sg-12345678"
+            ],
+            "Subnets": [
+              "subnet-12345678",
+              "subnet-87654321"
+            ]
+          }
+        },
+        "RoleArn": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+            "Arn"
+          ]
+        },
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeXRayResourcePolicyADC714BD": {
+      "Type": "AWS::Logs::ResourcePolicy",
+      "Properties": {
+        "PolicyDocument": "{\"Statement\":[{\"Action\":\"logs:PutLogEvents\",\"Condition\":{\"ArnLike\":{\"aws:SourceArn\":\"arn:test-partition:xray:test-region:test-account:*\"},\"StringEquals\":{\"aws:SourceAccount\":\"test-account\"}},\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"xray.amazonaws.com\"},\"Resource\":[\"arn:test-partition:logs:test-region:test-account:log-group:aws/spans:*\",\"arn:test-partition:logs:test-region:test-account:log-group:/aws/application-signals/data:*\"],\"Sid\":\"TransactionSearchXRayAccess\"}],\"Version\":\"2012-10-17\"}",
+        "PolicyName": "testorgtestenvtestdomaintestbedrockagentcoreruntimeinvokeprincipalsbedrockagentcoreruntimeXRayResourcePolicyB5D7A7B5"
+      }
+    },
+    "bedrockagentcoreruntimeTransactionSearchConfig2B8A09A6": {
+      "Type": "AWS::XRay::TransactionSearchConfig",
+      "Properties": {
+        "IndexingPercentage": 1
+      },
+      "DependsOn": [
+        "bedrockagentcoreruntimeXRayResourcePolicyADC714BD"
+      ]
+    },
+    "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2": {
+      "Type": "AWS::KMS::Key",
+      "Properties": {
+        "Description": "KMS key for AgentCore Runtime log group encryption: testAgentRuntime",
+        "EnableKeyRotation": true,
+        "Enabled": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::test-account:root"
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "kms:Encrypt*",
+                "kms:Decrypt*",
+                "kms:ReEncrypt*",
+                "kms:GenerateDataKey*",
+                "kms:Describe*"
+              ],
+              "Condition": {
+                "ArnLike": {
+                  "kms:EncryptionContext:aws:logs:arn": "arn:test-partition:logs:test-region:test-account:*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logs.test-region.amazonaws.com"
+              },
+              "Resource": "*",
+              "Sid": "AllowCloudWatchLogsEncryption"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "bedrockagentcoreruntimeLogGroupKmsKeyAlias9789D351": {
+      "Type": "AWS::KMS::Alias",
+      "Properties": {
+        "AliasName": "alias/test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-runtime-logs-testagentruntime",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeLogGroupKmsKeykmsagentcoreruntimelogstestAgentRuntimearnssmC8940647": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/kms/agentcore-runtime-logs-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeLogGroupKmsKeykmsagentcoreruntimelogstestAgentRuntimeidssmD130847B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/kms/agentcore-runtime-logs-testagentruntime/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeLogProtectionD71F766E": {
+      "Type": "Custom::AgentCoreLogProtection",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "customAgentCoreLogProtectionproviderframeworkonEvent185E2063",
+            "Arn"
+          ]
+        },
+        "runtimeId": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeRuntime84537D71",
+            "AgentRuntimeId"
+          ]
+        },
+        "kmsKeyArn": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2",
+            "Arn"
+          ]
+        },
+        "dataProtectionPolicy": "{\"Name\":\"agentcore-runtime-data-protection\",\"Version\":\"2021-06-01\",\"Statement\":[{\"Sid\":\"audit-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Audit\":{\"FindingsDestination\":{}}}},{\"Sid\":\"redact-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Deidentify\":{\"MaskConfig\":{}}}}]}"
+      },
+      "DependsOn": [
+        "bedrockagentcoreruntimeRuntime84537D71"
+      ],
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
+    "bedrockagentcoreruntimeResourcePolicyA143687B": {
+      "Type": "AWS::BedrockAgentCore::ResourcePolicy",
+      "Properties": {
+        "ResourceArn": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeRuntime84537D71",
+            "AgentRuntimeArn"
+          ]
+        },
+        "Policy": {
+          "Fn::Join": [
+            "",
+            [
+              "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowVpcOnly\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"",
+              {
+                "Fn::GetAtt": [
+                  "RoleResInvokePrincipal0",
+                  "arn"
+                ]
+              },
+              "\",\"arn:test-partition:iam::test-account:role/agent-responder\"]},\"Action\":[\"bedrock-agentcore:InvokeAgentRuntime\",\"bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream\"],\"Resource\":\"",
+              {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntime84537D71",
+                  "AgentRuntimeArn"
+                ]
+              },
+              "\",\"Condition\":{\"StringEquals\":{\"aws:SourceVpc\":\"vpc-0123456789abcdef0\"}}},{\"Sid\":\"DenyWrongVpc\",\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":[\"bedrock-agentcore:InvokeAgentRuntime*\"],\"Resource\":\"",
+              {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntime84537D71",
+                  "AgentRuntimeArn"
+                ]
+              },
+              "\",\"Condition\":{\"StringNotEqualsIfExists\":{\"aws:SourceVpc\":\"vpc-0123456789abcdef0\"},\"Null\":{\"aws:SourceVpc\":\"false\"},\"BoolIfExists\":{\"aws:ViaAWSService\":\"false\"}}},{\"Sid\":\"DenyNoVpc\",\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":[\"bedrock-agentcore:InvokeAgentRuntime*\"],\"Resource\":\"",
+              {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntime84537D71",
+                  "AgentRuntimeArn"
+                ]
+              },
+              "\",\"Condition\":{\"Null\":{\"aws:SourceVpc\":\"true\"},\"BoolIfExists\":{\"aws:ViaAWSService\":\"false\"}}},{\"Sid\":\"DenyUnlistedPrincipals\",\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":[\"bedrock-agentcore:InvokeAgentRuntime*\"],\"Resource\":\"",
+              {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntime84537D71",
+                  "AgentRuntimeArn"
+                ]
+              },
+              "\",\"Condition\":{\"ArnNotEquals\":{\"aws:PrincipalArn\":[\"",
+              {
+                "Fn::GetAtt": [
+                  "RoleResInvokePrincipal0",
+                  "arn"
+                ]
+              },
+              "\",\"arn:test-partition:iam::test-account:role/agent-responder\"]},\"BoolIfExists\":{\"aws:ViaAWSService\":\"false\"}}}]}"
+            ]
+          ]
+        }
+      },
+      "DependsOn": [
+        "bedrockagentcoreruntimeRuntime84537D71"
+      ]
+    },
+    "bedrockagentcoreruntimeDefaultEndpointResourcePolicyAA291204": {
+      "Type": "AWS::BedrockAgentCore::ResourcePolicy",
+      "Properties": {
+        "ResourceArn": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntime84537D71",
+                  "AgentRuntimeArn"
+                ]
+              },
+              "/runtime-endpoint/DEFAULT"
+            ]
+          ]
+        },
+        "Policy": {
+          "Fn::Join": [
+            "",
+            [
+              "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowListedPrincipals\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"",
+              {
+                "Fn::GetAtt": [
+                  "RoleResInvokePrincipal0",
+                  "arn"
+                ]
+              },
+              "\",\"arn:test-partition:iam::test-account:role/agent-responder\"]},\"Action\":[\"bedrock-agentcore:InvokeAgentRuntime\",\"bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream\"],\"Resource\":\"",
+              {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntime84537D71",
+                  "AgentRuntimeArn"
+                ]
+              },
+              "/runtime-endpoint/DEFAULT\"}]}"
+            ]
+          ]
+        }
+      },
+      "DependsOn": [
+        "bedrockagentcoreruntimeRuntime84537D71"
+      ]
+    },
+    "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Containment for Bedrock AgentCore Runtime testAgentRuntime: attached by its contain runbook",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-agentcore-ru-25591d17",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "NotAction": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Effect": "Deny",
+              "Resource": "*",
+              "Sid": "DenyAllExceptLogWrites"
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Effect": "Deny",
+              "NotResource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/",
+                    {
+                      "Fn::GetAtt": [
+                        "bedrockagentcoreruntimeRuntime84537D71",
+                        "AgentRuntimeId"
+                      ]
+                    },
+                    "-*"
+                  ]
+                ]
+              },
+              "Sid": "DenyLogWritesOutsideOwnLogGroups"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainmentPolicymanagedpolicyagentcorecontainmenttestAgentRuntimearnssm9D004003": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-containment-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainmentPolicymanagedpolicyagentcorecontainmenttestAgentRuntimenamessmD70A9EBA": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-containment-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationPolicyF1A1F85B": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Permissions for the contain runbook of Bedrock AgentCore Runtime testAgentRuntime",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-agentcore-r--3bf3bab5",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "iam:AttachRolePolicy",
+              "Condition": {
+                "ArnEquals": {
+                  "iam:PolicyARN": {
+                    "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                  }
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "AttachContainmentPolicyOnly"
+            },
+            {
+              "Action": "iam:TagRole",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "aws:TagKeys": [
+                    "mdaa:agentcore:contained-at"
+                  ]
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "TagContainmentTimeOnly"
+            },
+            {
+              "Action": "bedrock-agentcore:StopRuntimeSession",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "bedrockagentcoreruntimeRuntime84537D71",
+                    "AgentRuntimeArn"
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockagentcoreruntimeRuntime84537D71",
+                          "AgentRuntimeArn"
+                        ]
+                      },
+                      "/runtime-endpoint/DEFAULT"
+                    ]
+                  ]
+                }
+              ],
+              "Sid": "StopRuntimeSessions"
+            },
+            {
+              "Action": "iam:ListAttachedRolePolicies",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "ReadAttachedPoliciesForSkip"
+            },
+            {
+              "Action": "ssm:DescribeAutomationExecutions",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "ListActiveRunsForSkip"
+            },
+            {
+              "Action": "ssm:GetAutomationExecution",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:automation-execution/*",
+              "Sid": "ReadActiveRunInputsForSkip"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/containment.ts] ssm:DescribeAutomationExecutions supports no resource-level permissions, so it is granted on *, and ssm:GetAutomationExecution requires the automation-execution resource, whose ID is generated when an execution starts, so it is granted on this account and Region's executions. Both are read-only: the contain runbook's deduplication step uses them to find earlier active runs of its own document and read the inputs they were started with. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                "Resource::*",
+                {
+                  "regex": "/^Resource::arn:.+:ssm:.+:automation-execution\\/\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationPolicymanagedpolicyagentcorecontainautomationtestAgentRuntimearnssmB19C5DB1": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-contain-automation-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentContainAutomationPolicyF1A1F85B"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationPolicymanagedpolicyagentcorecontainautomationtestAgentRuntimenamessm5CB76F46": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-contain-automation-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockagentcoreruntimeContainmentContainAutomationPolicyF1A1F85B"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                },
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:ssm:test-region:test-account:automation-execution/*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ssm.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "Runs the contain runbook of Bedrock AgentCore Runtime testAgentRuntime",
+        "ManagedPolicyArns": [
+          {
+            "Ref": "bedrockagentcoreruntimeContainmentContainAutomationPolicyF1A1F85B"
+          }
+        ],
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-agentcore-ru--f5e1bcb",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationRoleroleagentcorecontaintestAgentRuntimearnssm57DF9464": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/agentcore-contain-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationRoleroleagentcorecontaintestAgentRuntimeidssm6C3CFD9F": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/agentcore-contain-testagentruntime/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+            "RoleId"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationRoleroleagentcorecontaintestAgentRuntimenamessm348F201C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/agentcore-contain-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationPolicyD93E5AE9": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Permissions for the release runbook of Bedrock AgentCore Runtime testAgentRuntime",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-agentcore-run-3ee4dfe",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "iam:DetachRolePolicy",
+              "Condition": {
+                "ArnEquals": {
+                  "iam:PolicyARN": {
+                    "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                  }
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "DetachContainmentPolicyOnly"
+            },
+            {
+              "Action": "iam:UntagRole",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "aws:TagKeys": [
+                    "mdaa:agentcore:contained-at"
+                  ]
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "UntagContainmentTimeOnly"
+            },
+            {
+              "Action": "iam:GetRole",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "ReadRoleForReleaseGate"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationPolicymanagedpolicyagentcorereleaseautomationtestAgentRuntimearnssm229C3407": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-release-automation-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentReleaseAutomationPolicyD93E5AE9"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationPolicymanagedpolicyagentcorereleaseautomationtestAgentRuntimenamessmAE071965": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-release-automation-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockagentcoreruntimeContainmentReleaseAutomationPolicyD93E5AE9"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                },
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:ssm:test-region:test-account:automation-execution/*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ssm.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "Runs the release runbook of Bedrock AgentCore Runtime testAgentRuntime",
+        "ManagedPolicyArns": [
+          {
+            "Ref": "bedrockagentcoreruntimeContainmentReleaseAutomationPolicyD93E5AE9"
+          }
+        ],
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-agentcore-ru-244e4d62",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationRoleroleagentcorereleasetestAgentRuntimearnssm801A1D54": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/agentcore-release-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationRoleroleagentcorereleasetestAgentRuntimeidssm4B439C30": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/agentcore-release-testagentruntime/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+            "RoleId"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationRoleroleagentcorereleasetestAgentRuntimenamessm299E2D55": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/role/agentcore-release-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainRunbookC2142F2D": {
+      "Type": "AWS::SSM::Document",
+      "Properties": {
+        "Content": {
+          "schemaVersion": "0.3",
+          "description": {
+            "Fn::Join": [
+              "",
+              [
+                "# Contain a Bedrock AgentCore runtime\n\nAttaches the containment policy to the execution role. Every AWS call made with the role is then denied, except log writes to the runtime's own log groups. Running sessions fail at their next AWS call, as do new sessions, and credentials copied out of a session are denied too. It stops neither callers nor session billing. With SkipIfContained, a run on a role that is already contained only stops SessionIds.\n\n* Runtime: ",
+                {
+                  "Fn::GetAtt": [
+                    "bedrockagentcoreruntimeRuntime84537D71",
+                    "AgentRuntimeArn"
+                  ]
+                },
+                "\n* Execution role: ",
+                {
+                  "Fn::GetAtt": [
+                    "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                    "Arn"
+                  ]
+                },
+                "\n* Containment policy: ",
+                {
+                  "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                }
+              ]
+            ]
+          },
+          "assumeRole": "{{ AutomationAssumeRole }}",
+          "parameters": {
+            "AutomationAssumeRole": {
+              "type": "AWS::IAM::Role::Arn",
+              "description": "Role the automation runs as. Defaults to the module-created contain automation role.",
+              "default": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+                  "Arn"
+                ]
+              }
+            },
+            "SessionIds": {
+              "type": "StringList",
+              "description": "(Optional) IDs of running sessions to stop once the policy is attached.",
+              "default": []
+            },
+            "Qualifier": {
+              "type": "String",
+              "description": "Endpoint the SessionIds run under.",
+              "default": "DEFAULT",
+              "allowedValues": [
+                "DEFAULT"
+              ]
+            },
+            "Approvers": {
+              "type": "StringList",
+              "description": "(Optional) Principals who may approve before the policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, at most 10. Leave empty to contain immediately.",
+              "default": []
+            },
+            "MinRequiredApprovals": {
+              "type": "Integer",
+              "description": "Approvals required before the policy is attached, each from a different approver; at most the number of Approvers. Ignored when Approvers is empty.",
+              "default": 1
+            },
+            "SkipIfContained": {
+              "type": "Boolean",
+              "description": "When true and the containment policy is already attached, skips approval, the attach and the containment tag, so the release gate is not pushed out; SessionIds are still stopped. With Approvers, it also skips while an earlier run with SkipIfContained and the same Approvers and MinRequiredApprovals is still pending, in progress or waiting, so runs do not pile up waiting for approval. Set by the auto-contain rule. Leave false by hand, so the run moves the containment time forward.",
+              "default": false
+            }
+          },
+          "mainSteps": [
+            {
+              "name": "ResolveExecutionRole",
+              "onFailure": "Abort",
+              "outputs": [
+                {
+                  "Name": "RoleName",
+                  "Selector": "$.Payload.RoleName",
+                  "Type": "String"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` and `release` runbook step: resolves the execution role's name from its ARN.\n\nThe IAM calls the runbooks make take a role name, but a referenced role's ARN can be\na dynamic reference (`roleArn: ssm:/...`) that resolves only at deploy, so the name\ncannot be derived at synth. A role name is the last segment of the ARN's path.\n\"\"\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    role_arn = str(events.get(\"RoleArn\") or \"\")\n    parts = role_arn.split(\":\", 5)\n    resource = parts[5] if len(parts) == 6 and parts[2] == \"iam\" else \"\"\n    if not resource.startswith(\"role/\"):\n        raise ValueError(f\"{role_arn!r} is not an IAM role ARN, so the containment runbooks cannot act on it.\")\n    return {\"RoleName\": resource.rsplit(\"/\", 1)[-1]}\n",
+                "InputPayload": {
+                  "RoleArn": {
+                    "Fn::GetAtt": [
+                      "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                      "Arn"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "name": "CheckContained",
+              "onFailure": "step:CheckApprovers",
+              "outputs": [
+                {
+                  "Name": "Skip",
+                  "Selector": "$.Payload.Skip",
+                  "Type": "Boolean"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: reports whether this run should change nothing.\n\nWith SkipIfContained, a run on a role that already carries the containment\npolicy skips approval, the attach and the containment tag, so repeated\nautomatic triggers neither queue approvals nor move the release gate forward.\nWithout it, the step makes no AWS call and the run proceeds as before.\n\nWith SkipIfEarlierRunActive as well, a run that will wait for approval also\nskips while an earlier run on the same terms is still pending, in progress or\nwaiting: a run of the same document with SkipIfContained and the same\nApprovers and MinRequiredApprovals, as every run the auto-contain rule starts\nhas. Until the first run is approved the policy is not attached, so without\nthis every denied call would queue another run waiting for approval. Other\nruns never cause a skip: a run with no approvers attaches within seconds, so\nthere is no queue to protect, and a run started by hand on other terms may\nnever be approved. Only an earlier run counts, by start time and then\nexecution ID, so of several runs started together exactly one goes on. When\nthe run cannot find itself in the list, it does not skip: going on to contain\nis the safe direction.\n\"\"\"\n\nimport boto3\nfrom botocore.config import Config\n\nACTIVE_STATUSES = [\"Pending\", \"InProgress\", \"Waiting\"]\n\n# The runbook's MinRequiredApprovals default, for a run that did not supply it.\nDEFAULT_MIN_REQUIRED_APPROVALS = 1\n\n# DescribeAutomationExecutions allows 3 requests per second per account; retry throttling before failing.\n_RETRY_CONFIG = Config(retries={\"mode\": \"standard\", \"max_attempts\": 5})\n\n\ndef handler(events: dict, _context: object) -> dict:\n    if not _is_true(events.get(\"SkipIfContained\")):\n        return {\"Skip\": False}\n    if _is_contained(events[\"RoleName\"], events[\"PolicyArn\"]):\n        return {\"Skip\": True}\n    terms = _terms(events.get(\"Approvers\"), events.get(\"MinRequiredApprovals\"))\n    approvers, _min_required = terms\n    if _is_true(events.get(\"SkipIfEarlierRunActive\")) and approvers:\n        return {\"Skip\": _earlier_run_on_same_terms(events[\"DocumentName\"], events[\"ExecutionId\"], terms)}\n    return {\"Skip\": False}\n\n\ndef _is_contained(role_name: str, policy_arn: str) -> bool:\n    pages = boto3.client(\"iam\").get_paginator(\"list_attached_role_policies\").paginate(RoleName=role_name)\n    return any(policy[\"PolicyArn\"] == policy_arn for page in pages for policy in page.get(\"AttachedPolicies\", []))\n\n\ndef _earlier_run_on_same_terms(document_name: str, execution_id: str, terms: tuple) -> bool:\n    ssm = boto3.client(\"ssm\", config=_RETRY_CONFIG)\n    pages = ssm.get_paginator(\"describe_automation_executions\").paginate(\n        Filters=[\n            # A prefix filter, so other documents sharing the prefix are dropped below.\n            {\"Key\": \"DocumentNamePrefix\", \"Values\": [document_name]},\n            {\"Key\": \"ExecutionStatus\", \"Values\": ACTIVE_STATUSES},\n        ]\n    )\n    runs = [\n        run\n        for page in pages\n        for run in page.get(\"AutomationExecutionMetadataList\", [])\n        if run.get(\"DocumentName\") == document_name\n    ]\n    own = next((run for run in runs if run[\"AutomationExecutionId\"] == execution_id), None)\n    if own is None or \"ExecutionStartTime\" not in own:\n        return False\n    # A run with no start time has not reached this check yet. Once it starts, its start time is later than\n    # this run's, so this run is the earlier one for it too. Counting it as earlier here instead could leave\n    # both runs skipping because of each other.\n    earlier = (\n        run\n        for run in runs\n        if run[\"AutomationExecutionId\"] != execution_id and \"ExecutionStartTime\" in run and _order(run) < _order(own)\n    )\n    return any(_run_terms(ssm, run[\"AutomationExecutionId\"]) == terms for run in earlier)\n\n\ndef _order(run: dict) -> tuple:\n    return (run[\"ExecutionStartTime\"], run[\"AutomationExecutionId\"])\n\n\ndef _run_terms(ssm: object, execution_id: str) -> tuple | None:\n    \"\"\"The terms another run contains on, or None when it would not skip itself (started without SkipIfContained).\"\"\"\n    execution = ssm.get_automation_execution(AutomationExecutionId=execution_id)[\"AutomationExecution\"]\n    # Parameters holds only the values supplied at start; a missing one takes the runbook default.\n    parameters = execution.get(\"Parameters\", {})\n    if not _is_true(_first(parameters, \"SkipIfContained\")):\n        return None\n    return _terms(parameters.get(\"Approvers\"), _first(parameters, \"MinRequiredApprovals\"))\n\n\ndef _terms(approvers: object, min_required: object) -> tuple:\n    named = sorted(a.strip() for a in approvers or [] if isinstance(a, str) and a.strip())\n    required = DEFAULT_MIN_REQUIRED_APPROVALS if min_required in (None, \"\") else int(min_required)\n    return (tuple(named), required)\n\n\ndef _first(parameters: dict, name: str) -> object:\n    values = parameters.get(name)\n    return values[0] if values else None\n\n\ndef _is_true(value: object) -> bool:\n    return value is True or str(value).lower() == \"true\"\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "PolicyArn": {
+                    "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                  },
+                  "SkipIfContained": "{{ SkipIfContained }}",
+                  "SkipIfEarlierRunActive": true,
+                  "Approvers": "{{ Approvers }}",
+                  "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
+                  "DocumentName": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-contain-testagentruntime",
+                  "ExecutionId": "{{ automation:EXECUTION_ID }}"
+                }
+              }
+            },
+            {
+              "name": "BranchOnCheckContained",
+              "action": "aws:branch",
+              "inputs": {
+                "Choices": [
+                  {
+                    "NextStep": "StopSessions",
+                    "Variable": "{{ CheckContained.Skip }}",
+                    "BooleanEquals": true
+                  }
+                ],
+                "Default": "CheckApprovers"
+              }
+            },
+            {
+              "name": "CheckApprovers",
+              "outputs": [
+                {
+                  "Name": "HasApprovers",
+                  "Selector": "$.Payload.HasApprovers",
+                  "Type": "Boolean"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: reports whether the execution named any approvers.\n\naws:branch compares only strings, numbers and booleans, so it cannot test the\n`Approvers` StringList for emptiness itself. This step turns it into a boolean\nthe branch can evaluate.\n\"\"\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    approvers = [a for a in events.get(\"Approvers\") or [] if isinstance(a, str) and a.strip()]\n    return {\"HasApprovers\": bool(approvers)}\n",
+                "InputPayload": {
+                  "Approvers": "{{ Approvers }}"
+                }
+              }
+            },
+            {
+              "name": "BranchOnApprovers",
+              "action": "aws:branch",
+              "inputs": {
+                "Choices": [
+                  {
+                    "NextStep": "WaitForApproval",
+                    "Variable": "{{ CheckApprovers.HasApprovers }}",
+                    "BooleanEquals": true
+                  }
+                ],
+                "Default": "AttachContainmentPolicy"
+              }
+            },
+            {
+              "name": "WaitForApproval",
+              "action": "aws:approve",
+              "onFailure": "Abort",
+              "inputs": {
+                "Approvers": "{{ Approvers }}",
+                "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
+                "Message": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "Approve containment of Bedrock AgentCore runtime ",
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockagentcoreruntimeRuntime84537D71",
+                          "AgentRuntimeArn"
+                        ]
+                      },
+                      ". Every AWS call made with its execution role will be denied until release."
+                    ]
+                  ]
+                }
+              }
+            },
+            {
+              "name": "RecheckContained",
+              "onFailure": "step:AttachContainmentPolicy",
+              "outputs": [
+                {
+                  "Name": "Skip",
+                  "Selector": "$.Payload.Skip",
+                  "Type": "Boolean"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: reports whether this run should change nothing.\n\nWith SkipIfContained, a run on a role that already carries the containment\npolicy skips approval, the attach and the containment tag, so repeated\nautomatic triggers neither queue approvals nor move the release gate forward.\nWithout it, the step makes no AWS call and the run proceeds as before.\n\nWith SkipIfEarlierRunActive as well, a run that will wait for approval also\nskips while an earlier run on the same terms is still pending, in progress or\nwaiting: a run of the same document with SkipIfContained and the same\nApprovers and MinRequiredApprovals, as every run the auto-contain rule starts\nhas. Until the first run is approved the policy is not attached, so without\nthis every denied call would queue another run waiting for approval. Other\nruns never cause a skip: a run with no approvers attaches within seconds, so\nthere is no queue to protect, and a run started by hand on other terms may\nnever be approved. Only an earlier run counts, by start time and then\nexecution ID, so of several runs started together exactly one goes on. When\nthe run cannot find itself in the list, it does not skip: going on to contain\nis the safe direction.\n\"\"\"\n\nimport boto3\nfrom botocore.config import Config\n\nACTIVE_STATUSES = [\"Pending\", \"InProgress\", \"Waiting\"]\n\n# The runbook's MinRequiredApprovals default, for a run that did not supply it.\nDEFAULT_MIN_REQUIRED_APPROVALS = 1\n\n# DescribeAutomationExecutions allows 3 requests per second per account; retry throttling before failing.\n_RETRY_CONFIG = Config(retries={\"mode\": \"standard\", \"max_attempts\": 5})\n\n\ndef handler(events: dict, _context: object) -> dict:\n    if not _is_true(events.get(\"SkipIfContained\")):\n        return {\"Skip\": False}\n    if _is_contained(events[\"RoleName\"], events[\"PolicyArn\"]):\n        return {\"Skip\": True}\n    terms = _terms(events.get(\"Approvers\"), events.get(\"MinRequiredApprovals\"))\n    approvers, _min_required = terms\n    if _is_true(events.get(\"SkipIfEarlierRunActive\")) and approvers:\n        return {\"Skip\": _earlier_run_on_same_terms(events[\"DocumentName\"], events[\"ExecutionId\"], terms)}\n    return {\"Skip\": False}\n\n\ndef _is_contained(role_name: str, policy_arn: str) -> bool:\n    pages = boto3.client(\"iam\").get_paginator(\"list_attached_role_policies\").paginate(RoleName=role_name)\n    return any(policy[\"PolicyArn\"] == policy_arn for page in pages for policy in page.get(\"AttachedPolicies\", []))\n\n\ndef _earlier_run_on_same_terms(document_name: str, execution_id: str, terms: tuple) -> bool:\n    ssm = boto3.client(\"ssm\", config=_RETRY_CONFIG)\n    pages = ssm.get_paginator(\"describe_automation_executions\").paginate(\n        Filters=[\n            # A prefix filter, so other documents sharing the prefix are dropped below.\n            {\"Key\": \"DocumentNamePrefix\", \"Values\": [document_name]},\n            {\"Key\": \"ExecutionStatus\", \"Values\": ACTIVE_STATUSES},\n        ]\n    )\n    runs = [\n        run\n        for page in pages\n        for run in page.get(\"AutomationExecutionMetadataList\", [])\n        if run.get(\"DocumentName\") == document_name\n    ]\n    own = next((run for run in runs if run[\"AutomationExecutionId\"] == execution_id), None)\n    if own is None or \"ExecutionStartTime\" not in own:\n        return False\n    # A run with no start time has not reached this check yet. Once it starts, its start time is later than\n    # this run's, so this run is the earlier one for it too. Counting it as earlier here instead could leave\n    # both runs skipping because of each other.\n    earlier = (\n        run\n        for run in runs\n        if run[\"AutomationExecutionId\"] != execution_id and \"ExecutionStartTime\" in run and _order(run) < _order(own)\n    )\n    return any(_run_terms(ssm, run[\"AutomationExecutionId\"]) == terms for run in earlier)\n\n\ndef _order(run: dict) -> tuple:\n    return (run[\"ExecutionStartTime\"], run[\"AutomationExecutionId\"])\n\n\ndef _run_terms(ssm: object, execution_id: str) -> tuple | None:\n    \"\"\"The terms another run contains on, or None when it would not skip itself (started without SkipIfContained).\"\"\"\n    execution = ssm.get_automation_execution(AutomationExecutionId=execution_id)[\"AutomationExecution\"]\n    # Parameters holds only the values supplied at start; a missing one takes the runbook default.\n    parameters = execution.get(\"Parameters\", {})\n    if not _is_true(_first(parameters, \"SkipIfContained\")):\n        return None\n    return _terms(parameters.get(\"Approvers\"), _first(parameters, \"MinRequiredApprovals\"))\n\n\ndef _terms(approvers: object, min_required: object) -> tuple:\n    named = sorted(a.strip() for a in approvers or [] if isinstance(a, str) and a.strip())\n    required = DEFAULT_MIN_REQUIRED_APPROVALS if min_required in (None, \"\") else int(min_required)\n    return (tuple(named), required)\n\n\ndef _first(parameters: dict, name: str) -> object:\n    values = parameters.get(name)\n    return values[0] if values else None\n\n\ndef _is_true(value: object) -> bool:\n    return value is True or str(value).lower() == \"true\"\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "PolicyArn": {
+                    "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                  },
+                  "SkipIfContained": "{{ SkipIfContained }}",
+                  "SkipIfEarlierRunActive": false,
+                  "Approvers": "{{ Approvers }}",
+                  "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
+                  "DocumentName": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-contain-testagentruntime",
+                  "ExecutionId": "{{ automation:EXECUTION_ID }}"
+                }
+              }
+            },
+            {
+              "name": "BranchOnRecheckContained",
+              "action": "aws:branch",
+              "inputs": {
+                "Choices": [
+                  {
+                    "NextStep": "StopSessions",
+                    "Variable": "{{ RecheckContained.Skip }}",
+                    "BooleanEquals": true
+                  }
+                ],
+                "Default": "AttachContainmentPolicy"
+              }
+            },
+            {
+              "name": "AttachContainmentPolicy",
+              "onFailure": "Abort",
+              "action": "aws:executeAwsApi",
+              "inputs": {
+                "Service": "iam",
+                "Api": "AttachRolePolicy",
+                "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                "PolicyArn": {
+                  "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                }
+              }
+            },
+            {
+              "name": "RecordContainmentTime",
+              "onFailure": "step:StopSessions",
+              "outputs": [
+                {
+                  "Name": "ContainedAt",
+                  "Selector": "$.Payload.ContainedAt",
+                  "Type": "String"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: tags the execution role with the containment time.\n\nThe `release` runbook's gate is measured from this tag, so the value must be\nwritten in the format release_gate.py parses (TIMESTAMP_FORMAT, UTC). Running\n`contain` again on a contained role moves the tag forward, which only lengthens\nthe gate.\n\"\"\"\n\nfrom datetime import datetime, timezone\n\nimport boto3\n\nTIMESTAMP_FORMAT = \"%Y-%m-%dT%H:%M:%SZ\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    contained_at = datetime.now(timezone.utc).strftime(TIMESTAMP_FORMAT)\n    boto3.client(\"iam\").tag_role(\n        RoleName=events[\"RoleName\"],\n        Tags=[{\"Key\": events[\"TagKey\"], \"Value\": contained_at}],\n    )\n    return {\"ContainedAt\": contained_at}\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "TagKey": "mdaa:agentcore:contained-at"
+                }
+              }
+            },
+            {
+              "name": "StopSessions",
+              "isCritical": false,
+              "onFailure": "Continue",
+              "isEnd": true,
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: stops the runtime sessions passed in `SessionIds`.\n\nRuns after the containment policy is attached, so a failure here never undoes\ncontainment. Every session is attempted; any that could not be stopped are\nnamed in the failure message so the operator can follow up by ID.\n\"\"\"\n\nimport boto3\nfrom botocore.exceptions import BotoCoreError, ClientError\n\n\ndef handler(events: dict, _context: object) -> dict:\n    session_ids = [s.strip() for s in events.get(\"SessionIds\") or [] if isinstance(s, str) and s.strip()]\n    if not session_ids:\n        return {\"Stopped\": []}\n\n    try:\n        client = boto3.client(\"bedrock-agentcore\")\n    except BotoCoreError as err:\n        # An SDK in the Automation runtime that predates AgentCore cannot build the client at all.\n        raise RuntimeError(_not_stopped_message(0, {sid: type(err).__name__ for sid in session_ids})) from err\n    if not hasattr(client, \"stop_runtime_session\"):\n        # An SDK that knows the service but predates StopRuntimeSession.\n        raise RuntimeError(_not_stopped_message(0, {sid: \"StopRuntimeSession unsupported by SDK\" for sid in session_ids}))\n\n    stopped = []\n    failures = {}\n    for session_id in session_ids:\n        try:\n            client.stop_runtime_session(\n                agentRuntimeArn=events[\"RuntimeArn\"],\n                runtimeSessionId=session_id,\n                qualifier=events[\"Qualifier\"],\n            )\n            stopped.append(session_id)\n        except ClientError as err:\n            failures[session_id] = err.response.get(\"Error\", {}).get(\"Code\", \"Unknown\")\n        except BotoCoreError as err:\n            failures[session_id] = type(err).__name__\n\n    if failures:\n        raise RuntimeError(_not_stopped_message(len(stopped), failures))\n    return {\"Stopped\": stopped}\n\n\ndef _not_stopped_message(stopped_count: int, failures: dict) -> str:\n    detail = \", \".join(f\"{session_id} ({reason})\" for session_id, reason in failures.items())\n    return (\n        f\"The containment policy is attached. Stopped {stopped_count} of {stopped_count + len(failures)} \"\n        f\"sessions; not stopped: {detail}. A ResourceNotFoundException can mean the session already ended \"\n        \"or that it runs under a different Qualifier.\"\n    )\n",
+                "InputPayload": {
+                  "SessionIds": "{{ SessionIds }}",
+                  "RuntimeArn": {
+                    "Fn::GetAtt": [
+                      "bedrockagentcoreruntimeRuntime84537D71",
+                      "AgentRuntimeArn"
+                    ]
+                  },
+                  "Qualifier": "{{ Qualifier }}"
+                }
+              }
+            }
+          ],
+          "outputs": [
+            "RecordContainmentTime.ContainedAt"
+          ]
+        },
+        "DocumentFormat": "JSON",
+        "DocumentType": "Automation",
+        "Name": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-contain-testagentruntime",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ],
+        "UpdateMethod": "NewVersion"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseRunbook8D5054EC": {
+      "Type": "AWS::SSM::Document",
+      "Properties": {
+        "Content": {
+          "schemaVersion": "0.3",
+          "description": {
+            "Fn::Join": [
+              "",
+              [
+                "# Release a contained Bedrock AgentCore runtime\n\nDetaches the containment policy from the execution role and removes the containment tag. Refuses until the release gate has passed: the containment time, plus the runtime's maxLifetime (8 hours), plus the role's MaxSessionDuration. Until then, a session that was running at containment may still hold credentials that would work again on release. Sessions started or resumed while contained are not covered, so block new invocations before relying on the gate. With Approvers, it also waits for MinRequiredApprovals of them, and checks the gate again once approved; Force skips the gate, not the approval.\n\n* Runtime: ",
+                {
+                  "Fn::GetAtt": [
+                    "bedrockagentcoreruntimeRuntime84537D71",
+                    "AgentRuntimeArn"
+                  ]
+                },
+                "\n* Execution role: ",
+                {
+                  "Fn::GetAtt": [
+                    "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                    "Arn"
+                  ]
+                },
+                "\n* Containment policy: ",
+                {
+                  "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                }
+              ]
+            ]
+          },
+          "assumeRole": "{{ AutomationAssumeRole }}",
+          "parameters": {
+            "AutomationAssumeRole": {
+              "type": "AWS::IAM::Role::Arn",
+              "description": "Role the automation runs as. Defaults to the module-created release automation role.",
+              "default": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+                  "Arn"
+                ]
+              }
+            },
+            "Force": {
+              "type": "Boolean",
+              "description": "Skips the release gate. Use only after stopping the live sessions by ID and revoking the role's active sessions.",
+              "default": false
+            },
+            "Approvers": {
+              "type": "StringList",
+              "description": "(Optional) Principals who may approve before the policy is detached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, at most 10. Leave empty to release without approval.",
+              "default": []
+            },
+            "MinRequiredApprovals": {
+              "type": "Integer",
+              "description": "Approvals required before the policy is detached, each from a different approver; at most the number of Approvers. Ignored when Approvers is empty.",
+              "default": 1
+            }
+          },
+          "mainSteps": [
+            {
+              "name": "ResolveExecutionRole",
+              "onFailure": "Abort",
+              "outputs": [
+                {
+                  "Name": "RoleName",
+                  "Selector": "$.Payload.RoleName",
+                  "Type": "String"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` and `release` runbook step: resolves the execution role's name from its ARN.\n\nThe IAM calls the runbooks make take a role name, but a referenced role's ARN can be\na dynamic reference (`roleArn: ssm:/...`) that resolves only at deploy, so the name\ncannot be derived at synth. A role name is the last segment of the ARN's path.\n\"\"\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    role_arn = str(events.get(\"RoleArn\") or \"\")\n    parts = role_arn.split(\":\", 5)\n    resource = parts[5] if len(parts) == 6 and parts[2] == \"iam\" else \"\"\n    if not resource.startswith(\"role/\"):\n        raise ValueError(f\"{role_arn!r} is not an IAM role ARN, so the containment runbooks cannot act on it.\")\n    return {\"RoleName\": resource.rsplit(\"/\", 1)[-1]}\n",
+                "InputPayload": {
+                  "RoleArn": {
+                    "Fn::GetAtt": [
+                      "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                      "Arn"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "name": "CheckReleaseGate",
+              "onFailure": "Abort",
+              "outputs": [
+                {
+                  "Name": "GateStatus",
+                  "Selector": "$.Payload.GateStatus",
+                  "Type": "String"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`release` runbook step: refuses to release before the release gate has passed.\n\nA session running at containment keeps receiving fresh role credentials until it\nends, and those credentials work again once the containment policy is detached.\nRelease is therefore safe only after every such session has ended (at most the\nruntime's maxLifetime after containment) and the last credential issued to it has\nexpired (at most the role's MaxSessionDuration after that).\n\nSessions started or resumed after containment are not covered: invocations still\narrive while the role is contained, and a session they start can outlive a gate\nmeasured from the containment time. The operator blocks new invocations and runs\n`contain` again, which moves the tag forward, before relying on the gate.\n\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\nimport boto3\n\n# Must match record_containment.py, which writes the tag this step reads.\nTIMESTAMP_FORMAT = \"%Y-%m-%dT%H:%M:%SZ\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    if _is_true(events.get(\"Force\")):\n        return {\"GateStatus\": \"forced\"}\n\n    role = boto3.client(\"iam\").get_role(RoleName=events[\"RoleName\"])[\"Role\"]\n    gate_opens_at = gate_opening_time(role, events[\"TagKey\"], int(events[\"MaxLifetimeSeconds\"]))\n    if datetime.now(timezone.utc) < gate_opens_at:\n        raise RuntimeError(\n            f\"The release gate has not passed. It opens at {gate_opens_at.strftime(TIMESTAMP_FORMAT)}. \"\n            \"Run release again after that time, or pass Force=true only after stopping the live sessions \"\n            \"by ID and revoking the role's active sessions.\"\n        )\n    return {\"GateStatus\": \"passed\", \"GateOpenedAt\": gate_opens_at.strftime(TIMESTAMP_FORMAT)}\n\n\ndef gate_opening_time(role: dict, tag_key: str, max_lifetime_seconds: int) -> datetime:\n    \"\"\"Returns the containment time from the role's tag plus maxLifetime plus MaxSessionDuration.\"\"\"\n    contained_at = next((t[\"Value\"] for t in role.get(\"Tags\", []) if t[\"Key\"] == tag_key), None)\n    if contained_at is None:\n        raise RuntimeError(\n            f\"Role {role['RoleName']} has no {tag_key} tag, so the release gate cannot be computed. \"\n            \"Pass Force=true only after stopping the live sessions by ID and revoking the role's active sessions.\"\n        )\n    try:\n        start = datetime.strptime(contained_at, TIMESTAMP_FORMAT).replace(tzinfo=timezone.utc)\n    except ValueError as err:\n        raise RuntimeError(\n            f\"The {tag_key} tag value {contained_at!r} is not a {TIMESTAMP_FORMAT} UTC timestamp, \"\n            \"so the release gate cannot be computed.\"\n        ) from err\n    return start + timedelta(seconds=max_lifetime_seconds + int(role[\"MaxSessionDuration\"]))\n\n\ndef _is_true(value: object) -> bool:\n    return value is True or str(value).lower() == \"true\"\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "TagKey": "mdaa:agentcore:contained-at",
+                  "MaxLifetimeSeconds": 28800,
+                  "Force": "{{ Force }}"
+                }
+              }
+            },
+            {
+              "name": "CheckApprovers",
+              "outputs": [
+                {
+                  "Name": "HasApprovers",
+                  "Selector": "$.Payload.HasApprovers",
+                  "Type": "Boolean"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`contain` runbook step: reports whether the execution named any approvers.\n\naws:branch compares only strings, numbers and booleans, so it cannot test the\n`Approvers` StringList for emptiness itself. This step turns it into a boolean\nthe branch can evaluate.\n\"\"\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    approvers = [a for a in events.get(\"Approvers\") or [] if isinstance(a, str) and a.strip()]\n    return {\"HasApprovers\": bool(approvers)}\n",
+                "InputPayload": {
+                  "Approvers": "{{ Approvers }}"
+                }
+              }
+            },
+            {
+              "name": "BranchOnApprovers",
+              "action": "aws:branch",
+              "inputs": {
+                "Choices": [
+                  {
+                    "NextStep": "WaitForApproval",
+                    "Variable": "{{ CheckApprovers.HasApprovers }}",
+                    "BooleanEquals": true
+                  }
+                ],
+                "Default": "DetachContainmentPolicy"
+              }
+            },
+            {
+              "name": "WaitForApproval",
+              "action": "aws:approve",
+              "onFailure": "Abort",
+              "inputs": {
+                "Approvers": "{{ Approvers }}",
+                "MinRequiredApprovals": "{{ MinRequiredApprovals }}",
+                "Message": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "Approve release of Bedrock AgentCore runtime ",
+                      {
+                        "Fn::GetAtt": [
+                          "bedrockagentcoreruntimeRuntime84537D71",
+                          "AgentRuntimeArn"
+                        ]
+                      },
+                      ". Its execution role's AWS calls will be allowed again."
+                    ]
+                  ]
+                }
+              }
+            },
+            {
+              "name": "RecheckReleaseGate",
+              "onFailure": "Abort",
+              "outputs": [
+                {
+                  "Name": "GateStatus",
+                  "Selector": "$.Payload.GateStatus",
+                  "Type": "String"
+                }
+              ],
+              "action": "aws:executeScript",
+              "inputs": {
+                "Runtime": "python3.12",
+                "Handler": "handler",
+                "Script": "\"\"\"\n`release` runbook step: refuses to release before the release gate has passed.\n\nA session running at containment keeps receiving fresh role credentials until it\nends, and those credentials work again once the containment policy is detached.\nRelease is therefore safe only after every such session has ended (at most the\nruntime's maxLifetime after containment) and the last credential issued to it has\nexpired (at most the role's MaxSessionDuration after that).\n\nSessions started or resumed after containment are not covered: invocations still\narrive while the role is contained, and a session they start can outlive a gate\nmeasured from the containment time. The operator blocks new invocations and runs\n`contain` again, which moves the tag forward, before relying on the gate.\n\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\nimport boto3\n\n# Must match record_containment.py, which writes the tag this step reads.\nTIMESTAMP_FORMAT = \"%Y-%m-%dT%H:%M:%SZ\"\n\n\ndef handler(events: dict, _context: object) -> dict:\n    if _is_true(events.get(\"Force\")):\n        return {\"GateStatus\": \"forced\"}\n\n    role = boto3.client(\"iam\").get_role(RoleName=events[\"RoleName\"])[\"Role\"]\n    gate_opens_at = gate_opening_time(role, events[\"TagKey\"], int(events[\"MaxLifetimeSeconds\"]))\n    if datetime.now(timezone.utc) < gate_opens_at:\n        raise RuntimeError(\n            f\"The release gate has not passed. It opens at {gate_opens_at.strftime(TIMESTAMP_FORMAT)}. \"\n            \"Run release again after that time, or pass Force=true only after stopping the live sessions \"\n            \"by ID and revoking the role's active sessions.\"\n        )\n    return {\"GateStatus\": \"passed\", \"GateOpenedAt\": gate_opens_at.strftime(TIMESTAMP_FORMAT)}\n\n\ndef gate_opening_time(role: dict, tag_key: str, max_lifetime_seconds: int) -> datetime:\n    \"\"\"Returns the containment time from the role's tag plus maxLifetime plus MaxSessionDuration.\"\"\"\n    contained_at = next((t[\"Value\"] for t in role.get(\"Tags\", []) if t[\"Key\"] == tag_key), None)\n    if contained_at is None:\n        raise RuntimeError(\n            f\"Role {role['RoleName']} has no {tag_key} tag, so the release gate cannot be computed. \"\n            \"Pass Force=true only after stopping the live sessions by ID and revoking the role's active sessions.\"\n        )\n    try:\n        start = datetime.strptime(contained_at, TIMESTAMP_FORMAT).replace(tzinfo=timezone.utc)\n    except ValueError as err:\n        raise RuntimeError(\n            f\"The {tag_key} tag value {contained_at!r} is not a {TIMESTAMP_FORMAT} UTC timestamp, \"\n            \"so the release gate cannot be computed.\"\n        ) from err\n    return start + timedelta(seconds=max_lifetime_seconds + int(role[\"MaxSessionDuration\"]))\n\n\ndef _is_true(value: object) -> bool:\n    return value is True or str(value).lower() == \"true\"\n",
+                "InputPayload": {
+                  "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                  "TagKey": "mdaa:agentcore:contained-at",
+                  "MaxLifetimeSeconds": 28800,
+                  "Force": "{{ Force }}"
+                }
+              }
+            },
+            {
+              "name": "DetachContainmentPolicy",
+              "onFailure": "Abort",
+              "action": "aws:executeAwsApi",
+              "inputs": {
+                "Service": "iam",
+                "Api": "DetachRolePolicy",
+                "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                "PolicyArn": {
+                  "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                }
+              }
+            },
+            {
+              "name": "RemoveContainmentTag",
+              "isEnd": true,
+              "action": "aws:executeAwsApi",
+              "inputs": {
+                "Service": "iam",
+                "Api": "UntagRole",
+                "RoleName": "{{ ResolveExecutionRole.RoleName }}",
+                "TagKeys": [
+                  "mdaa:agentcore:contained-at"
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            "CheckReleaseGate.GateStatus"
+          ]
+        },
+        "DocumentFormat": "JSON",
+        "DocumentType": "Automation",
+        "Name": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-release-testagentruntime",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ],
+        "UpdateMethod": "NewVersion"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimecontainrunbooknamessm834BBEA3": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/contain-runbook-name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentContainRunbookC2142F2D"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimereleaserunbooknamessmBF24A5A7": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/release-runbook-name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentReleaseRunbook8D5054EC"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimecontainautomationrolearnssm22F55896": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/contain-automation-role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimereleaseautomationrolearnssm2E43270A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/release-automation-role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainResponderPolicy0B24C6AE": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Grants starting the contain runbook of Bedrock AgentCore Runtime testAgentRuntime",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-agentcore-r--5ecc1960",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ssm:StartAutomationExecution",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:test-partition:ssm:test-region:test-account:automation-definition/test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-contain-testagentruntime:*",
+                "arn:test-partition:ssm:test-region:test-account:document/test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-contain-testagentruntime",
+                "arn:test-partition:ssm:test-region:test-account:automation-execution/*"
+              ],
+              "Sid": "StartRunbook"
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ssm.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+                  "Arn"
+                ]
+              },
+              "Sid": "PassAutomationRole"
+            },
+            {
+              "Action": "ssm:GetParameter",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:parameter/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/contain-runbook-name",
+              "Sid": "LookUpRunbook"
+            },
+            {
+              "Action": [
+                "ssm:DescribeDocument",
+                "ssm:GetDocument",
+                "ssm:DescribeDocumentParameters"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:document/test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-contain-testagentruntime",
+              "Sid": "ReadRunbook"
+            },
+            {
+              "Action": [
+                "ssm:GetAutomationExecution",
+                "ssm:DescribeAutomationStepExecutions"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:automation-execution/*",
+              "Sid": "ConfirmExecution"
+            },
+            {
+              "Action": "iam:ListAttachedRolePolicies",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "ConfirmContainment"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/containment.ts] ssm:StartAutomationExecution, ssm:GetAutomationExecution and ssm:DescribeAutomationStepExecutions require the automation-execution resource, whose ID is generated when the execution starts, so it cannot be named in advance; the runbook itself is pinned by its document and automation-definition ARNs, with :* covering its versions. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.+:ssm:.+:automation-execution\\/\\*$/"
+                },
+                {
+                  "regex": "/^Resource::arn:.+:ssm:.+:automation-definition\\/.+:\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainResponderPolicymanagedpolicyagentcorecontainrespondertestAgentRuntimearnssmD324E2A4": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-contain-responder-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentContainResponderPolicy0B24C6AE"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainResponderPolicymanagedpolicyagentcorecontainrespondertestAgentRuntimenamessm5196F3FD": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-contain-responder-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockagentcoreruntimeContainmentContainResponderPolicy0B24C6AE"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseResponderPolicy252C24B9": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Grants starting the release runbook of Bedrock AgentCore Runtime testAgentRuntime",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-agentcore-ru-27647b8d",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ssm:StartAutomationExecution",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:test-partition:ssm:test-region:test-account:automation-definition/test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-release-testagentruntime:*",
+                "arn:test-partition:ssm:test-region:test-account:document/test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-release-testagentruntime",
+                "arn:test-partition:ssm:test-region:test-account:automation-execution/*"
+              ],
+              "Sid": "StartRunbook"
+            },
+            {
+              "Action": "iam:PassRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PassedToService": "ssm.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+                  "Arn"
+                ]
+              },
+              "Sid": "PassAutomationRole"
+            },
+            {
+              "Action": "ssm:GetParameter",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:parameter/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/release-runbook-name",
+              "Sid": "LookUpRunbook"
+            },
+            {
+              "Action": [
+                "ssm:DescribeDocument",
+                "ssm:GetDocument",
+                "ssm:DescribeDocumentParameters"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:document/test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-agentcore-release-testagentruntime",
+              "Sid": "ReadRunbook"
+            },
+            {
+              "Action": [
+                "ssm:GetAutomationExecution",
+                "ssm:DescribeAutomationStepExecutions"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:ssm:test-region:test-account:automation-execution/*",
+              "Sid": "ConfirmExecution"
+            },
+            {
+              "Action": "iam:ListAttachedRolePolicies",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+                  "Arn"
+                ]
+              },
+              "Sid": "ConfirmContainment"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-runtime-l3-construct/lib/containment.ts] ssm:StartAutomationExecution, ssm:GetAutomationExecution and ssm:DescribeAutomationStepExecutions require the automation-execution resource, whose ID is generated when the execution starts, so it cannot be named in advance; the runbook itself is pinned by its document and automation-definition ARNs, with :* covering its versions. See https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.+:ssm:.+:automation-execution\\/\\*$/"
+                },
+                {
+                  "regex": "/^Resource::arn:.+:ssm:.+:automation-definition\\/.+:\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseResponderPolicymanagedpolicyagentcorereleaserespondertestAgentRuntimearnssm2CA424F0": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-release-responder-testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentReleaseResponderPolicy252C24B9"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseResponderPolicymanagedpolicyagentcorereleaserespondertestAgentRuntimenamessmFFD77863": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/managed-policy/agentcore-release-responder-testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockagentcoreruntimeContainmentReleaseResponderPolicy252C24B9"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimecontainresponderpolicyarnssm8E905F3C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/contain-responder-policy-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentContainResponderPolicy0B24C6AE"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimereleaseresponderpolicyarnssm6C33F8D0": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/release-responder-policy-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockagentcoreruntimeContainmentReleaseResponderPolicy252C24B9"
+        }
+      }
+    },
+    "bedrockagentcoreruntimeagentRuntimetestAgentRuntimearnssmBD5DB9C8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeRuntime84537D71",
+            "AgentRuntimeArn"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeagentRuntimetestAgentRuntimeidssm74DFCF6E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockagentcoreruntimeRuntime84537D71",
+            "AgentRuntimeId"
+          ]
+        }
+      }
+    },
+    "bedrockagentcoreruntimeagentRuntimetestAgentRuntimenamessm299B449F": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/agentruntime/testagentruntime/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-testagentruntime"
+      }
+    },
+    "customAgentCoreLogProtectionhandlerrole772ADF8C": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-agentcore-ru-5493bc04",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] LogStream names dynamically generated by Lambda. Wildcard limited to log stream name.",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionhandlerroleDefaultPolicy74388693": {
+      "Type": "AWS::IAM::Policy",
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:PutLogEvents",
+                "logs:CreateLogStream"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-bedrock-agentcore-ru-5493bc04*"
+            },
+            {
+              "Action": "logs:CreateLogGroup",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-bedrock-agentcore-ru-5493bc04*"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PolicyName": "customAgentCoreLogProtectionhandlerroleDefaultPolicy74388693",
+        "Roles": [
+          {
+            "Ref": "customAgentCoreLogProtectionhandlerrole772ADF8C"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] LogStream names dynamically generated by Lambda. Wildcard limited to log stream name.",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionhandlerpolicy6DC99A72": {
+      "Type": "AWS::IAM::Policy",
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "logs:DescribeLogGroups",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "logs:AssociateKmsKey",
+                "logs:DisassociateKmsKey",
+                "logs:PutRetentionPolicy",
+                "logs:PutDataProtectionPolicy"
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:test-partition:logs:test-region:test-account:log-group:/aws/bedrock-agentcore/runtimes/",
+                    {
+                      "Fn::GetAtt": [
+                        "bedrockagentcoreruntimeRuntime84537D71",
+                        "AgentRuntimeId"
+                      ]
+                    },
+                    "-*"
+                  ]
+                ]
+              }
+            },
+            {
+              "Action": "kms:DescribeKey",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2",
+                  "Arn"
+                ]
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PolicyName": "AgentCoreLogProtection-handler",
+        "Roles": [
+          {
+            "Ref": "customAgentCoreLogProtectionhandlerrole772ADF8C"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource; inline policy use appropriate",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource; inline policy use appropriate",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource; inline policy use appropriate",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] logs:DescribeLogGroups does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html). Log group mutation actions are scoped to the deployment account/region and runtime-specific prefix pattern (/aws/bedrock-agentcore/runtimes/{runtimeId}-*).",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionhandlerfunction04508FB7": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Code": {
+          "S3Bucket": "mock-bucket",
+          "S3Key": "mock-key"
+        },
+        "Environment": {
+          "Variables": {
+            "USER_AGENT_STRING": "AWSSOLUTION/SO0320/vVERSION"
+          }
+        },
+        "FunctionName": "test-org-test-env-test-domain-test-bedrock-agentcore-ru-5493bc04",
+        "Handler": "log_protection.lambda_handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "customAgentCoreLogProtectionhandlerrole772ADF8C",
+            "Arn"
+          ]
+        },
+        "Runtime": "python3.14",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ],
+        "Timeout": 300
+      },
+      "DependsOn": [
+        "customAgentCoreLogProtectionhandlerpolicy6DC99A72",
+        "customAgentCoreLogProtectionhandlerroleDefaultPolicy74388693",
+        "customAgentCoreLogProtectionhandlerrole772ADF8C"
+      ],
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "NIST.800.53.R5-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "NIST.800.53.R5-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "NIST.800.53.R5-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "HIPAA.Security-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "PCI.DSS.321-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "HIPAA.Security-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "PCI.DSS.321-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "HIPAA.Security-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "PCI.DSS.321-LambdaConcurrency"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionhandlerfunctionlambdaAgentCoreLogProtectionhandlernamessmF07E99E2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/lambda/agentcorelogprotection-handler/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "customAgentCoreLogProtectionhandlerfunction04508FB7"
+        }
+      },
+      "DependsOn": [
+        "customAgentCoreLogProtectionhandlerpolicy6DC99A72"
+      ],
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "NIST.800.53.R5-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "NIST.800.53.R5-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "NIST.800.53.R5-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "HIPAA.Security-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "PCI.DSS.321-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "HIPAA.Security-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "PCI.DSS.321-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "HIPAA.Security-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "PCI.DSS.321-LambdaConcurrency"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionhandlerfunctionlambdaAgentCoreLogProtectionhandlerarnssmEC90D0CB": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/lambda/agentcorelogprotection-handler/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "customAgentCoreLogProtectionhandlerfunction04508FB7",
+            "Arn"
+          ]
+        }
+      },
+      "DependsOn": [
+        "customAgentCoreLogProtectionhandlerpolicy6DC99A72"
+      ],
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "NIST.800.53.R5-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "NIST.800.53.R5-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "NIST.800.53.R5-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "HIPAA.Security-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "PCI.DSS.321-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "HIPAA.Security-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "PCI.DSS.321-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "HIPAA.Security-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "PCI.DSS.321-LambdaConcurrency"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionhandlerfunctionlambdaAgentCoreLogProtectionhandlerloggroupssm640D0F72": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-agentcore-runtime-invoke-principals/lambda/agentcorelogprotection-handler/log-group",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-agentcore-runtime",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-agentcore-runtime-invoke-principals",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              "/aws/lambda/",
+              {
+                "Ref": "customAgentCoreLogProtectionhandlerfunction04508FB7"
+              }
+            ]
+          ]
+        }
+      },
+      "DependsOn": [
+        "customAgentCoreLogProtectionhandlerpolicy6DC99A72"
+      ],
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "NIST.800.53.R5-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "NIST.800.53.R5-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "NIST.800.53.R5-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "HIPAA.Security-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "PCI.DSS.321-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "HIPAA.Security-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "PCI.DSS.321-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "HIPAA.Security-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "PCI.DSS.321-LambdaConcurrency"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionproviderrole75408012": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "CR Role",
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-agentcore-run-2e83877",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] LogStream names dynamically generated by Lambda. Wildcard limited to log stream name.",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Role is for Custom Resource Provider. Inline policy automatically added.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Role is for Custom Resource Provider. Inline policy automatically added.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Role is for Custom Resource Provider. Inline policy automatically added.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionproviderroleDefaultPolicyC06F89FF": {
+      "Type": "AWS::IAM::Policy",
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "logs:PutLogEvents",
+                "logs:CreateLogStream"
+              ],
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-bedrock-agentcore-run-2e83877*"
+            },
+            {
+              "Action": "logs:CreateLogGroup",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:logs:*:*:log-group:/aws/lambda/test-org-test-env-test-domain-test-bedrock-agentcore-run-2e83877*"
+            },
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "customAgentCoreLogProtectionhandlerfunction04508FB7",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "customAgentCoreLogProtectionhandlerfunction04508FB7",
+                          "Arn"
+                        ]
+                      },
+                      ":*"
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "Action": "lambda:GetFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "customAgentCoreLogProtectionhandlerfunction04508FB7",
+                  "Arn"
+                ]
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PolicyName": "customAgentCoreLogProtectionproviderroleDefaultPolicyC06F89FF",
+        "Roles": [
+          {
+            "Ref": "customAgentCoreLogProtectionproviderrole75408012"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] LogStream names dynamically generated by Lambda. Wildcard limited to log stream name.",
+              "id": "AwsSolutions-IAM5"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/lambda-constructs/lib/role.ts] Inline policy is specific to this role and its custom resource.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Role is for Custom Resource Provider. Inline policy automatically added.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Role is for Custom Resource Provider. Inline policy automatically added.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Role is for Custom Resource Provider. Inline policy automatically added.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            }
+          ]
+        }
+      }
+    },
+    "customAgentCoreLogProtectionproviderframeworkonEvent185E2063": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Code": {
+          "S3Bucket": "mock-bucket",
+          "S3Key": "mock-key"
+        },
+        "Description": "AWS CDK resource provider framework - onEvent (test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals/custom-AgentCoreLogProtection-provider)",
+        "Environment": {
+          "Variables": {
+            "USER_ON_EVENT_FUNCTION_ARN": {
+              "Fn::GetAtt": [
+                "customAgentCoreLogProtectionhandlerfunction04508FB7",
+                "Arn"
+              ]
+            }
+          }
+        },
+        "FunctionName": "test-org-test-env-test-domain-test-bedrock-agentcore-run-2e83877",
+        "Handler": "framework.onEvent",
+        "LoggingConfig": {
+          "ApplicationLogLevel": "FATAL",
+          "LogFormat": "JSON"
+        },
+        "Role": {
+          "Fn::GetAtt": [
+            "customAgentCoreLogProtectionproviderrole75408012",
+            "Arn"
+          ]
+        },
+        "Runtime": "nodejs24.x",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-agentcore-runtime"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-agentcore-runtime-invoke-principals"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ],
+        "Timeout": 900
+      },
+      "DependsOn": [
+        "customAgentCoreLogProtectionproviderroleDefaultPolicyC06F89FF",
+        "customAgentCoreLogProtectionproviderrole75408012"
+      ],
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Lambda function Runtime set by CDK Provider Framework",
+              "id": "AwsSolutions-L1"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "NIST.800.53.R5-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "NIST.800.53.R5-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "NIST.800.53.R5-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "HIPAA.Security-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "HIPAA.Security-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "HIPAA.Security-LambdaConcurrency"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and error handling will be handled by CloudFormation.",
+              "id": "PCI.DSS.321-LambdaDLQ"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource.",
+              "id": "PCI.DSS.321-LambdaInsideVPC"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] Function is for custom resource and will only execute during stack deployement. Reserved concurrency not appropriate.",
+              "id": "PCI.DSS.321-LambdaConcurrency"
+            }
+          ]
+        }
+      }
+    },
+    "RoleResInvokePrincipal0": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "roleRef": {
+          "refId": "InvokePrincipal-0",
+          "id": {
+            "Ref": "SsmParameterValuetestorgtestdomaingeneratedroleagentinvokeridC96584B6F00A464EAD1953AFF4B05118Parameter"
+          }
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    }
+  },
+  "Outputs": {
+    "bedrockagentcoreruntimeRuntimeRolerolebedrockagentcoreruntimetestAgentRuntimearnoutDCD6E14D": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:bedrockagentcoreruntimetestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeRuntimeRolerolebedrockagentcoreruntimetestAgentRuntimeidout2448B0F0": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeRuntimeRole7820E6C7",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:bedrockagentcoreruntimetestagentruntime:id"
+      }
+    },
+    "bedrockagentcoreruntimeRuntimeRolerolebedrockagentcoreruntimetestAgentRuntimenameout2A76137F": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeRuntimeRole7820E6C7"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:bedrockagentcoreruntimetestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeLogGroupKmsKeykmsagentcoreruntimelogstestAgentRuntimearnoutEB26F9CF": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:kms:agentcoreruntimelogstestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeLogGroupKmsKeykmsagentcoreruntimelogstestAgentRuntimeidoutF3ACDAB6": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeLogGroupKmsKeyAF16CAC2"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:kms:agentcoreruntimelogstestagentruntime:id"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainmentPolicymanagedpolicyagentcorecontainmenttestAgentRuntimearnout937FDBD1": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorecontainmenttestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainmentPolicymanagedpolicyagentcorecontainmenttestAgentRuntimenameout87066BF4": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockagentcoreruntimeContainmentContainmentPolicy4A47FA30"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorecontainmenttestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationPolicymanagedpolicyagentcorecontainautomationtestAgentRuntimearnoutF4D6F723": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentContainAutomationPolicyF1A1F85B"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorecontainautomationtestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationPolicymanagedpolicyagentcorecontainautomationtestAgentRuntimenameout1FCD1366": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockagentcoreruntimeContainmentContainAutomationPolicyF1A1F85B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorecontainautomationtestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationRoleroleagentcorecontaintestAgentRuntimearnoutFFCD6709": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:agentcorecontaintestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationRoleroleagentcorecontaintestAgentRuntimeidout389A7492": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:agentcorecontaintestagentruntime:id"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainAutomationRoleroleagentcorecontaintestAgentRuntimenameout0B002DB0": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:agentcorecontaintestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationPolicymanagedpolicyagentcorereleaseautomationtestAgentRuntimearnout60834C60": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentReleaseAutomationPolicyD93E5AE9"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorereleaseautomationtestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationPolicymanagedpolicyagentcorereleaseautomationtestAgentRuntimenameout1A805157": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockagentcoreruntimeContainmentReleaseAutomationPolicyD93E5AE9"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorereleaseautomationtestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationRoleroleagentcorereleasetestAgentRuntimearnout8C9F12DA": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:agentcorereleasetestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationRoleroleagentcorereleasetestAgentRuntimeidout09DC51BE": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:agentcorereleasetestagentruntime:id"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseAutomationRoleroleagentcorereleasetestAgentRuntimenameout5B13530A": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:role:agentcorereleasetestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimecontainrunbooknameoutD3C529E8": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentContainRunbookC2142F2D"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:contain-runbook-name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimereleaserunbooknameoutC38FD131": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentReleaseRunbook8D5054EC"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:release-runbook-name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimecontainautomationrolearnoutF5B99555": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeContainmentContainAutomationRoleBC3C08C3",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:contain-automation-role-arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimereleaseautomationrolearnout726C0F29": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeContainmentReleaseAutomationRole486F670F",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:release-automation-role-arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainResponderPolicymanagedpolicyagentcorecontainrespondertestAgentRuntimearnout1B8FBC42": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentContainResponderPolicy0B24C6AE"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorecontainrespondertestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentContainResponderPolicymanagedpolicyagentcorecontainrespondertestAgentRuntimenameoutCFE4967E": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockagentcoreruntimeContainmentContainResponderPolicy0B24C6AE"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorecontainrespondertestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseResponderPolicymanagedpolicyagentcorereleaserespondertestAgentRuntimearnoutA43A0790": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentReleaseResponderPolicy252C24B9"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorereleaserespondertestagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentReleaseResponderPolicymanagedpolicyagentcorereleaserespondertestAgentRuntimenameout580587B1": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockagentcoreruntimeContainmentReleaseResponderPolicy252C24B9"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:managed-policy:agentcorereleaserespondertestagentruntime:name"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimecontainresponderpolicyarnoutF961BE38": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentContainResponderPolicy0B24C6AE"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:contain-responder-policy-arn"
+      }
+    },
+    "bedrockagentcoreruntimeContainmentagentRuntimetestAgentRuntimereleaseresponderpolicyarnoutA377A983": {
+      "Value": {
+        "Ref": "bedrockagentcoreruntimeContainmentReleaseResponderPolicy252C24B9"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:release-responder-policy-arn"
+      }
+    },
+    "bedrockagentcoreruntimeagentRuntimetestAgentRuntimearnoutA7A7C358": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeRuntime84537D71",
+          "AgentRuntimeArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:arn"
+      }
+    },
+    "bedrockagentcoreruntimeagentRuntimetestAgentRuntimeidout28FA5C57": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockagentcoreruntimeRuntime84537D71",
+          "AgentRuntimeId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:id"
+      }
+    },
+    "bedrockagentcoreruntimeagentRuntimetestAgentRuntimenameout5E164965": {
+      "Value": "test-org-test-env-test-domain-test-bedrock-agentcore-runtime-invoke-principals-testagentruntime",
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:agentruntime:testagentruntime:name"
+      }
+    },
+    "customAgentCoreLogProtectionhandlerfunctionlambdaAgentCoreLogProtectionhandlernameoutC1A1A368": {
+      "Value": {
+        "Ref": "customAgentCoreLogProtectionhandlerfunction04508FB7"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:lambda:agentcorelogprotectionhandler:name"
+      }
+    },
+    "customAgentCoreLogProtectionhandlerfunctionlambdaAgentCoreLogProtectionhandlerarnout04AFBBA1": {
+      "Value": {
+        "Fn::GetAtt": [
+          "customAgentCoreLogProtectionhandlerfunction04508FB7",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:lambda:agentcorelogprotectionhandler:arn"
+      }
+    },
+    "customAgentCoreLogProtectionhandlerfunctionlambdaAgentCoreLogProtectionhandlerloggroupoutAFB34640": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "/aws/lambda/",
+            {
+              "Ref": "customAgentCoreLogProtectionhandlerfunction04508FB7"
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-agentcore-runtime-invoke-principals:lambda:agentcorelogprotectionhandler:log-group"
+      }
+    }
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5"
+                  ],
+                  {
+                    "Ref": "BootstrapVersion"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+        }
+      ]
+    }
+  }
+}

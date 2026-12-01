@@ -19,6 +19,7 @@ import {
   buildDataProtectionPolicy,
   CognitoAuthProperty,
   createAgentCoreAlarms,
+  createAgentCoreEndpointResourcePolicy,
   createAgentCoreEventBridgeRules,
   createAgentCoreLogProtection,
   createAgentCoreResourcePolicy,
@@ -55,6 +56,7 @@ import {
   RuntimeGuardrailProperty,
   validateRuntimeGuardrail,
 } from './guardrail';
+import { RuntimeResourcePolicyProperty, validateRuntimeResourcePolicy } from './invoke-principals';
 import { createAgentCoreVpcEndpoint, VpcEndpointProperty } from './vpc-endpoint';
 import {
   buildAuthorizerConfiguration,
@@ -1040,6 +1042,21 @@ export interface BedrockAgentcoreRuntimeProps {
    **/
   readonly enforceVpcOnly?: boolean;
   /**
+   * Resource-based policy settings: the IAM principals allowed to invoke this runtime over SigV4.
+   * When set, MDAA renders the runtime's resource policy (with or without `enforceVpcOnly`) naming
+   * the listed principals and denying every other one, and adds a resource policy to each runtime
+   * endpoint granting the listed principals invocation through it. This restricts callers wherever
+   * the bedrock-agentcore VPC endpoint comes from, including one MDAA did not create.
+   *
+   * Use cases: One orchestrator role invokes the runtime; principal control behind an LZA- or
+   * centrally-owned VPC endpoint
+   *
+   * AWS: Bedrock AgentCore resource-based policies on the runtime and its endpoints
+   *
+   * Validation: Optional; RuntimeResourcePolicyProperty; not allowed with authorizerConfiguration
+   **/
+  readonly resourcePolicy?: RuntimeResourcePolicyProperty;
+  /**
    * CloudWatch Logs retention period for the runtime log group, in days. Accepts any CloudWatch Logs
    * `RetentionDays` value; `9999` (`RetentionDays.INFINITE`) means never-expire and can be set
    * explicitly to lock indefinite retention into config. Omitting the field is equivalent to `9999`
@@ -1175,6 +1192,14 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
     return this._sanitizedRuntimeName;
   }
 
+  /**
+   * ARN of the runtime's DEFAULT endpoint, which AgentCore creates with the runtime. A session started without a
+   * qualifier runs under it, so containment and the endpoint resource policies both name it.
+   */
+  private get defaultEndpointArn(): string {
+    return `${this.runtime.attrAgentRuntimeArn}/runtime-endpoint/DEFAULT`;
+  }
+
   constructor(scope: Construct, id: string, props: BedrockAgentcoreRuntimeL3ConstructProps) {
     super(scope, id, props);
     this.props = props;
@@ -1198,6 +1223,9 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
         'networkConfiguration is required. MDAA enforces VPC deployment for Bedrock AgentCore Runtime to maintain the highest security standards.',
       );
     }
+
+    // Reject a principal list on a JWT runtime, or entries that can never match a caller, before any resource is built.
+    validateRuntimeResourcePolicy(props.resourcePolicy, props.authorizerConfiguration !== undefined);
 
     // Fail fast at synth on an invalid log-retention value. `9999` (RetentionDays.INFINITE) is
     // accepted as an explicit never-expire choice; the log-protection Custom Resource applies no
@@ -1284,23 +1312,14 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
     // This is always-on, built-in compliance behavior - it cannot be disabled by config.
     this.createLogProtection(props);
 
-    // Create resource-based policy restricting invocations to VPC-only traffic
-    if (props.enforceVpcOnly) {
-      if (!props.networkConfiguration.vpcId) {
-        throw new Error(
-          'networkConfiguration.vpcId is required when enforceVpcOnly is true. The VPC ID is used to restrict invocations to traffic originating from your VPC.',
-        );
-      }
-      const runtimeArn = this.runtime.attrAgentRuntimeArn;
-      const resourcePolicy = createAgentCoreResourcePolicy(this, 'ResourcePolicy', {
-        resourceArn: runtimeArn,
-        vpcId: props.networkConfiguration.vpcId,
-      });
-      resourcePolicy.addResourceDependency(this.runtime);
-    }
+    // Create the resource-based policies restricting invocations to VPC-only traffic and/or listed principals
+    this.createResourcePolicies(props);
 
     // Create the AgentCore interface VPC endpoint if requested
     this.createVpcEndpoint(props);
+
+    // Warn when nothing MDAA creates restricts which IAM principals may invoke a SigV4 runtime
+    this.warnIfInvokersUnrestricted(props);
 
     // Create optional CloudWatch alarms on the runtime's service metrics. The topic they notify, created
     // here or referenced by ARN, is resolved once and handed to the EventBridge rules below as their target,
@@ -1947,7 +1966,7 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       runtimeId: this.runtime.attrAgentRuntimeId,
       runtimeArn,
       runtimeEndpointArns: [
-        `${runtimeArn}/runtime-endpoint/DEFAULT`,
+        this.defaultEndpointArn,
         ...(this.runtimeEndpoint ? [this.runtimeEndpoint.attrAgentRuntimeEndpointArn] : []),
       ],
       // A session started through the named endpoint is stopped under its name, so it is the default.
@@ -2115,6 +2134,85 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   }
 
   /**
+   * Creates the runtime's resource-based policy when `enforceVpcOnly` or `resourcePolicy` is set, and,
+   * with `resourcePolicy`, a resource policy on each runtime endpoint (DEFAULT, plus the named endpoint
+   * when configured) granting the listed principals invocation through it. AgentCore authorizes each
+   * invocation against the endpoint as well as the runtime, so without the endpoint policies a listed
+   * principal with no AgentCore identity grant would be refused at the endpoint.
+   *
+   * Without `resourcePolicy` the runtime policy is the VPC-only policy, unchanged, and no endpoint
+   * policy is created.
+   */
+  private createResourcePolicies(props: BedrockAgentcoreRuntimeL3ConstructProps): void {
+    // Each role reference resolves to its role ARN: directly for an arn, through MDAA's role lookup for a name or id.
+    const allowPrincipals = props.resourcePolicy
+      ? props.roleHelper
+          .resolveRoleRefsWithOrdinals(props.resourcePolicy.allowPrincipals, 'InvokePrincipal')
+          .map(role => role.arn())
+      : undefined;
+    if (!props.enforceVpcOnly && !allowPrincipals) {
+      return;
+    }
+    if (props.enforceVpcOnly && !props.networkConfiguration.vpcId) {
+      throw new Error(
+        'networkConfiguration.vpcId is required when enforceVpcOnly is true. The VPC ID is used to restrict invocations to traffic originating from your VPC.',
+      );
+    }
+    const runtimeArn = this.runtime.attrAgentRuntimeArn;
+    const resourcePolicy = createAgentCoreResourcePolicy(this, 'ResourcePolicy', {
+      resourceArn: runtimeArn,
+      vpcId: props.enforceVpcOnly ? props.networkConfiguration.vpcId : undefined,
+      allowPrincipals,
+    });
+    resourcePolicy.addResourceDependency(this.runtime);
+
+    if (!allowPrincipals) {
+      return;
+    }
+    // DEFAULT exists as soon as the runtime does; the named endpoint's ARN attribute orders its policy after it.
+    const defaultEndpointPolicy = createAgentCoreEndpointResourcePolicy(this, 'DefaultEndpointResourcePolicy', {
+      endpointArn: this.defaultEndpointArn,
+      allowPrincipals,
+    });
+    defaultEndpointPolicy.addResourceDependency(this.runtime);
+    if (this.runtimeEndpoint) {
+      createAgentCoreEndpointResourcePolicy(this, 'RuntimeEndpointResourcePolicy', {
+        endpointArn: this.runtimeEndpoint.attrAgentRuntimeEndpointArn,
+        allowPrincipals,
+      });
+    }
+  }
+
+  /**
+   * True when the runtime is on the JWT path (whose callers have no IAM identity for a policy to
+   * name) or lists its SigV4 callers in `resourcePolicy.allowPrincipals`.
+   */
+  private invokersRestrictedOrJwt(props: BedrockAgentcoreRuntimeL3ConstructProps): boolean {
+    const jwtConfigured = !!(
+      props.authorizerConfiguration && resolveJwtAuthorizerConfig(props.authorizerConfiguration)
+    );
+    return jwtConfigured || !!props.resourcePolicy?.allowPrincipals?.length;
+  }
+
+  /**
+   * Warns when a SigV4 runtime has no principal restriction from MDAA at all: no
+   * `resourcePolicy.allowPrincipals`, and no MDAA-created VPC endpoint whose policy could name callers.
+   * The endpoint-created case with a wildcard endpoint principal is warned in {@link createVpcEndpoint}.
+   */
+  private warnIfInvokersUnrestricted(props: BedrockAgentcoreRuntimeL3ConstructProps): void {
+    if (this.invokersRestrictedOrJwt(props) || props.networkConfiguration.vpcEndpoint) {
+      return;
+    }
+    Annotations.of(this).addWarningV2(
+      '@aws-mdaa/bedrock-agentcore-runtime:noInvokePrincipalRestriction',
+      `No principal restriction applies to this SigV4 (IAM) runtime: resourcePolicy.allowPrincipals is not set, ` +
+        `and MDAA creates no VPC endpoint whose policy could name callers. Any principal whose identity policy ` +
+        `grants InvokeAgentRuntime on this runtime can invoke it. Set resourcePolicy.allowPrincipals to the caller ` +
+        `role ARNs.`,
+    );
+  }
+
+  /**
    * Creates the AgentCore interface VPC endpoint when networkConfiguration.vpcEndpoint
    * is configured. The endpoint provides VPC-resident callers a private invocation path
    * and is required for enforceVpcOnly to be satisfiable (the resource policy's
@@ -2146,7 +2244,8 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
 
     // A wildcard endpoint-policy principal is required for JWT/OAuth callers (no IAM
     // identity for the policy to match), but a SigV4 runtime can and should name its
-    // caller roles.
+    // caller roles. resourcePolicy.allowPrincipals does not lift this warning: the endpoint
+    // serves every runtime in the VPC, and the list restricts only this one.
     const jwtConfigured = !!(
       props.authorizerConfiguration && resolveJwtAuthorizerConfig(props.authorizerConfiguration)
     );

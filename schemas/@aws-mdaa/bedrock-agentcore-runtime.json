@@ -3160,6 +3160,24 @@
             ],
             "type": "object"
         },
+        "RuntimeResourcePolicyProperty": {
+            "additionalProperties": false,
+            "description": "Resource-based policy settings for the runtime: which IAM roles may invoke it.\n\nUse cases: Restricting a SigV4 runtime to its one orchestrator or pipeline role; principal control when\nthe bedrock-agentcore VPC endpoint is owned by someone else (LZA, a central networking team)\n\nAWS: Bedrock AgentCore resource-based policies on the runtime and its endpoints\n\nValidation: allowPrincipals required, at least one role reference; not allowed with authorizerConfiguration",
+            "properties": {
+                "allowPrincipals": {
+                    "description": "The IAM roles allowed to invoke this runtime over SigV4, as MDAA role references (`arn`, `name`, `id`, or\n`id: generated-role-id:<name>` for a role a roles module generates). MDAA resolves each to its role ARN and\nnames it in the runtime's resource policy and in a resource policy on each of its endpoints (DEFAULT and,\nwhen configured, `runtimeEndpoint`), granting InvokeAgentRuntime and InvokeAgentRuntimeWithWebSocketStream,\nso a listed role needs no AgentCore grant in its identity policy. A permissions boundary or session policy\non a listed role still caps those grants and must allow the two actions. A Deny refuses every invoke action\n(InvokeAgentRuntime*) to any other principal, whatever its identity policy grants, including operator and\nbreak-glass roles: list any role that must still invoke the runtime. Other runtime actions, such as\nStopRuntimeSession, stay governed by identity policies. Command, shell and user-id actions are not granted;\na listed break-glass role that needs them brings its own identity grant.\n\nAn `arn` names the role ARN exactly, in its own case and with its path, never an assumed-role session ARN:\n`aws:PrincipalArn` carries the role ARN for a session, so a session ARN never matches. Deploy the listed\nroles before the runtime. A `name` or `id` (including `generated-role-id:`) is looked up in the deploying\naccount; a role in another account must be listed by `arn`, and is then granted cross-account invocation. Not\nallowed with\n`authorizerConfiguration`: OAuth/JWT callers carry no IAM principal, so the Deny would refuse every one of\nthem.\n\nUse cases: Only the orchestrator's invoker role may invoke the runtime; principal control without an\nMDAA-created VPC endpoint\n\nAWS: `Principal` of the runtime and endpoint resource policies; `aws:PrincipalArn` with `ArnNotEquals`\n\nValidation: Required; MdaaRoleRef[]; at least one; each names an arn, name or id; an arn must be an IAM role\nARN (`arn:<partition>:iam::<account>:role/...`) or an `ssm:` reference, never an `sts` assumed-role ARN; no\nwildcards",
+                    "items": {
+                        "$ref": "#/definitions/MdaaRoleRef"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                }
+            },
+            "required": [
+                "allowPrincipals"
+            ],
+            "type": "object"
+        },
         "SecurityGroupReference": {
             "additionalProperties": false,
             "description": "A reference to a SecurityGroup resource.",
@@ -3812,6 +3830,10 @@
         "requestHeaderConfiguration": {
             "$ref": "#/definitions/RequestHeaderConfigurationProperty",
             "description": "HTTP headers to forward to agent runtime instances.\n\nUse cases: Header forwarding, custom request context, header passthrough\n\nAWS: Bedrock AgentCore Runtime request header configuration\n\nValidation: Optional; RequestHeaderConfigurationProperty; 1-20 headers"
+        },
+        "resourcePolicy": {
+            "$ref": "#/definitions/RuntimeResourcePolicyProperty",
+            "description": "Resource-based policy settings: the IAM principals allowed to invoke this runtime over SigV4.\nWhen set, MDAA renders the runtime's resource policy (with or without `enforceVpcOnly`) naming\nthe listed principals and denying every other one, and adds a resource policy to each runtime\nendpoint granting the listed principals invocation through it. This restricts callers wherever\nthe bedrock-agentcore VPC endpoint comes from, including one MDAA did not create.\n\nUse cases: One orchestrator role invokes the runtime; principal control behind an LZA- or\ncentrally-owned VPC endpoint\n\nAWS: Bedrock AgentCore resource-based policies on the runtime and its endpoints\n\nValidation: Optional; RuntimeResourcePolicyProperty; not allowed with authorizerConfiguration"
         },
         "roleArn": {
             "description": "Existing IAM role ARN for runtime execution.\nIf omitted, a new role is created with appropriate permissions.\n\nUse cases: Role reuse, existing role usage, permission management\n\nAWS: IAM role for Bedrock AgentCore Runtime execution\n\nValidation: Optional; String; must be valid IAM role ARN",

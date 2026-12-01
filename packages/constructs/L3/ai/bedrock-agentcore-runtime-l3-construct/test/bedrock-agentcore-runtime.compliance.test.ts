@@ -135,6 +135,61 @@ describe('BedrockAgentcoreRuntimeL3Construct Compliance Tests', () => {
     testApp.checkCdkNagCompliance(stack);
   });
 
+  describe('Runtime with listed invoke principals and a named endpoint', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    const constructProps: BedrockAgentcoreRuntimeL3ConstructProps = {
+      agentRuntimeName: 'principals-compliant-runtime',
+      agentRuntimeArtifact: {
+        containerConfiguration: {
+          containerUri: '123456789012.dkr.ecr.us-east-1.amazonaws.com/my-runtime:latest',
+        },
+      },
+      networkConfiguration: {
+        vpcId: 'vpc-0123456789abcdef0',
+        securityGroups: ['sg-12345678'],
+        subnets: ['subnet-12345678'],
+      },
+      enforceVpcOnly: true,
+      resourcePolicy: {
+        allowPrincipals: [{ arn: 'arn:aws:iam::123456789012:role/orchestrator-invoker' }],
+      },
+      runtimeEndpoint: { name: 'orchestrator' },
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new BedrockAgentcoreRuntimeL3Construct(stack, 'principals-compliant-runtime-construct', constructProps);
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
+  describe('Runtime with listed invoke principals and no enforceVpcOnly', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    const constructProps: BedrockAgentcoreRuntimeL3ConstructProps = {
+      agentRuntimeName: 'principals-only-compliant-runtime',
+      agentRuntimeArtifact: {
+        containerConfiguration: {
+          containerUri: '123456789012.dkr.ecr.us-east-1.amazonaws.com/my-runtime:latest',
+        },
+      },
+      networkConfiguration: {
+        securityGroups: ['sg-12345678'],
+        subnets: ['subnet-12345678'],
+      },
+      resourcePolicy: {
+        allowPrincipals: [{ arn: 'arn:aws:iam::123456789012:role/orchestrator-invoker' }],
+      },
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new BedrockAgentcoreRuntimeL3Construct(stack, 'principals-only-compliant-runtime-construct', constructProps);
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
   describe('Runtime with an enforced Standard-tier guardrail', () => {
     const testApp = new MdaaTestApp();
     const stack = testApp.testStack;

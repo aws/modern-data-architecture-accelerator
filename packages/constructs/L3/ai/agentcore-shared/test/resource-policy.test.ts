@@ -7,6 +7,7 @@ import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import {
   ALL_RUNTIME_INVOKE_ACTIONS,
+  createAgentCoreEndpointResourcePolicy,
   createAgentCoreResourcePolicy,
   DEFAULT_ALLOW_ACTIONS,
   DEFAULT_GATEWAY_ACTIONS,
@@ -275,5 +276,214 @@ describe('createAgentCoreResourcePolicy', () => {
         );
       });
     });
+  });
+});
+
+describe('createAgentCoreResourcePolicy with allowPrincipals', () => {
+  const INVOKER_ROLE = 'arn:aws:iam::123456789012:role/orchestrator-invoker';
+  const OTHER_ROLE = 'arn:aws:iam::123456789012:role/pipeline';
+  let testApp: MdaaTestApp;
+
+  beforeEach(() => {
+    testApp = new MdaaTestApp();
+  });
+
+  const policyOf = (stack: MdaaTestApp['testStack']) => {
+    const resources = Template.fromStack(stack).findResources('AWS::BedrockAgentCore::ResourcePolicy');
+    return JSON.parse(Object.values(resources)[0].Properties.Policy);
+  };
+
+  test('names the listed principals in the VPC Allow, granting only HTTP and WebSocket invoke', () => {
+    createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
+      resourceArn: TEST_RESOURCE_ARN,
+      vpcId: TEST_VPC_ID,
+      allowPrincipals: [INVOKER_ROLE],
+    });
+
+    const allow = policyOf(testApp.testStack).Statement.find((s: { Sid: string }) => s.Sid === 'AllowVpcOnly');
+    expect(allow).toEqual({
+      Sid: 'AllowVpcOnly',
+      Effect: 'Allow',
+      Principal: { AWS: [INVOKER_ROLE] },
+      Action: ['bedrock-agentcore:InvokeAgentRuntime', 'bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream'],
+      Resource: TEST_RESOURCE_ARN,
+      Condition: { StringEquals: { 'aws:SourceVpc': TEST_VPC_ID } },
+    });
+  });
+
+  test('denies every invoke action to any principal not on the list, exempting AWS service calls', () => {
+    createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
+      resourceArn: TEST_RESOURCE_ARN,
+      vpcId: TEST_VPC_ID,
+      allowPrincipals: [INVOKER_ROLE, OTHER_ROLE],
+    });
+
+    const statements = policyOf(testApp.testStack).Statement;
+    expect(statements.map((s: { Sid: string }) => s.Sid)).toEqual([
+      'AllowVpcOnly',
+      'DenyWrongVpc',
+      'DenyNoVpc',
+      'DenyUnlistedPrincipals',
+    ]);
+    expect(statements[3]).toEqual({
+      Sid: 'DenyUnlistedPrincipals',
+      Effect: 'Deny',
+      Principal: '*',
+      Action: ['bedrock-agentcore:InvokeAgentRuntime*'],
+      Resource: TEST_RESOURCE_ARN,
+      Condition: {
+        ArnNotEquals: { 'aws:PrincipalArn': [INVOKER_ROLE, OTHER_ROLE] },
+        BoolIfExists: { 'aws:ViaAWSService': 'false' },
+      },
+    });
+  });
+
+  test('keeps the VPC Denies over every invoke action when principals are listed', () => {
+    createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
+      resourceArn: TEST_RESOURCE_ARN,
+      vpcId: TEST_VPC_ID,
+      allowPrincipals: [INVOKER_ROLE],
+    });
+
+    const statements = policyOf(testApp.testStack).Statement;
+    for (const sid of ['DenyWrongVpc', 'DenyNoVpc']) {
+      const deny = statements.find((s: { Sid: string }) => s.Sid === sid);
+      expect(deny.Principal).toEqual('*');
+      expect(deny.Action).toEqual(['bedrock-agentcore:InvokeAgentRuntime*']);
+    }
+  });
+
+  test('renders only the principal statements when no VPC is given', () => {
+    createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
+      resourceArn: TEST_RESOURCE_ARN,
+      allowPrincipals: [INVOKER_ROLE],
+    });
+
+    const policy = policyOf(testApp.testStack);
+    expect(policy.Statement.map((s: { Sid: string }) => s.Sid)).toEqual([
+      'AllowListedPrincipals',
+      'DenyUnlistedPrincipals',
+    ]);
+    expect(policy.Statement[0]).toEqual({
+      Sid: 'AllowListedPrincipals',
+      Effect: 'Allow',
+      Principal: { AWS: [INVOKER_ROLE] },
+      Action: [...DEFAULT_ALLOW_ACTIONS],
+      Resource: TEST_RESOURCE_ARN,
+    });
+    expect(JSON.stringify(policy)).not.toContain('aws:SourceVpc');
+  });
+
+  test('renders the VPC-only policy unchanged when allowPrincipals is empty or absent', () => {
+    const expected = {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Sid: 'AllowVpcOnly',
+          Effect: 'Allow',
+          Principal: '*',
+          Action: ['bedrock-agentcore:InvokeAgentRuntime', 'bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream'],
+          Resource: TEST_RESOURCE_ARN,
+          Condition: { StringEquals: { 'aws:SourceVpc': TEST_VPC_ID } },
+        },
+        {
+          Sid: 'DenyWrongVpc',
+          Effect: 'Deny',
+          Principal: '*',
+          Action: ['bedrock-agentcore:InvokeAgentRuntime*'],
+          Resource: TEST_RESOURCE_ARN,
+          Condition: {
+            StringNotEqualsIfExists: { 'aws:SourceVpc': TEST_VPC_ID },
+            Null: { 'aws:SourceVpc': 'false' },
+            BoolIfExists: { 'aws:ViaAWSService': 'false' },
+          },
+        },
+        {
+          Sid: 'DenyNoVpc',
+          Effect: 'Deny',
+          Principal: '*',
+          Action: ['bedrock-agentcore:InvokeAgentRuntime*'],
+          Resource: TEST_RESOURCE_ARN,
+          Condition: {
+            Null: { 'aws:SourceVpc': 'true' },
+            BoolIfExists: { 'aws:ViaAWSService': 'false' },
+          },
+        },
+      ],
+    };
+    for (const allowPrincipals of [undefined, []]) {
+      const app = new MdaaTestApp();
+      createAgentCoreResourcePolicy(app.testStack, 'TestPolicy', {
+        resourceArn: TEST_RESOURCE_ARN,
+        vpcId: TEST_VPC_ID,
+        allowPrincipals,
+      });
+      expect(policyOf(app.testStack)).toEqual(expected);
+    }
+  });
+
+  test.each([
+    ['both action lists', { denyActions: [...DEFAULT_GATEWAY_ACTIONS], allowActions: [...DEFAULT_GATEWAY_ACTIONS] }],
+    ['denyActions alone', { denyActions: [...ALL_RUNTIME_INVOKE_ACTIONS] }],
+    ['allowActions alone', { allowActions: [...DEFAULT_ALLOW_ACTIONS] }],
+  ])('throws when %s is combined with principals', (_label, actionLists) => {
+    expect(() =>
+      createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', {
+        resourceArn: TEST_RESOURCE_ARN,
+        vpcId: TEST_VPC_ID,
+        ...actionLists,
+        allowPrincipals: [INVOKER_ROLE],
+      }),
+    ).toThrow('denyActions and allowActions cannot be combined with allowPrincipals');
+  });
+
+  test('throws when neither a VPC nor principals are given', () => {
+    expect(() =>
+      createAgentCoreResourcePolicy(testApp.testStack, 'TestPolicy', { resourceArn: TEST_RESOURCE_ARN }),
+    ).toThrow('at least one of vpcId and allowPrincipals is required');
+  });
+});
+
+describe('createAgentCoreEndpointResourcePolicy', () => {
+  const ENDPOINT_ARN = `${TEST_RESOURCE_ARN}/runtime-endpoint/DEFAULT`;
+  const INVOKER_ROLE = 'arn:aws:iam::123456789012:role/orchestrator-invoker';
+  let testApp: MdaaTestApp;
+
+  beforeEach(() => {
+    testApp = new MdaaTestApp();
+  });
+
+  test('grants the listed principals HTTP and WebSocket invoke on the endpoint, and nothing else', () => {
+    createAgentCoreEndpointResourcePolicy(testApp.testStack, 'EndpointPolicy', {
+      endpointArn: ENDPOINT_ARN,
+      allowPrincipals: [INVOKER_ROLE],
+    });
+
+    const template = Template.fromStack(testApp.testStack);
+    template.resourceCountIs('AWS::BedrockAgentCore::ResourcePolicy', 1);
+    template.hasResourceProperties('AWS::BedrockAgentCore::ResourcePolicy', {
+      ResourceArn: ENDPOINT_ARN,
+      Policy: Match.serializedJson({
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Sid: 'AllowListedPrincipals',
+            Effect: 'Allow',
+            Principal: { AWS: [INVOKER_ROLE] },
+            Action: ['bedrock-agentcore:InvokeAgentRuntime', 'bedrock-agentcore:InvokeAgentRuntimeWithWebSocketStream'],
+            Resource: ENDPOINT_ARN,
+          },
+        ],
+      }),
+    });
+  });
+
+  test('throws on an empty principal list', () => {
+    expect(() =>
+      createAgentCoreEndpointResourcePolicy(testApp.testStack, 'EndpointPolicy', {
+        endpointArn: ENDPOINT_ARN,
+        allowPrincipals: [],
+      }),
+    ).toThrow('allowPrincipals must name at least one principal');
   });
 });

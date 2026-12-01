@@ -8,7 +8,12 @@ import { Construct } from 'constructs';
 
 export interface CreateAgentCoreResourcePolicyProps {
   readonly resourceArn: string;
-  readonly vpcId: string;
+  /**
+   * VPC that invocations are held to: the Allow's `aws:SourceVpc` condition and the two VPC Deny
+   * statements. Omit it to render no VPC statements, in which case `allowPrincipals` is required,
+   * because the policy would otherwise be empty.
+   */
+  readonly vpcId?: string;
   /**
    * Actions the two VPC Deny statements cover. Defaults to {@link ALL_RUNTIME_INVOKE_ACTIONS}.
    * Set it only for a resource type other than a Runtime, such as a Gateway; on a Runtime, any
@@ -25,6 +30,21 @@ export interface CreateAgentCoreResourcePolicyProps {
    * action escapes the VPC requirement for same-account IAM callers.
    */
   readonly allowActions?: string[];
+  /**
+   * IAM role ARNs allowed to invoke an AgentCore Runtime (SigV4 callers only). When set, the Allow
+   * names these principals instead of `Principal: "*"`, and a `DenyUnlistedPrincipals` statement
+   * refuses every Runtime invoke action ({@link ALL_RUNTIME_INVOKE_ACTIONS}) to any other
+   * `aws:PrincipalArn`, so an identity-policy grant elsewhere cannot widen the list. Not allowed
+   * with `denyActions` or `allowActions`: the principal statements are Runtime invoke statements only.
+   */
+  readonly allowPrincipals?: string[];
+}
+
+export interface CreateAgentCoreEndpointResourcePolicyProps {
+  /** ARN of the runtime endpoint the policy attaches to (`<runtime ARN>/runtime-endpoint/<name>`). */
+  readonly endpointArn: string;
+  /** IAM role ARNs granted invocation through this endpoint. */
+  readonly allowPrincipals: string[];
 }
 
 /**
@@ -73,13 +93,13 @@ export const DEFAULT_GATEWAY_ACTIONS: readonly string[] = Object.freeze(['bedroc
 
 /**
  * Creates a resource-based policy on an AgentCore resource restricting
- * invocations to VPC-only traffic. Uses the native
+ * invocations to VPC-only traffic, to listed IAM principals, or both. Uses the native
  * `AWS::BedrockAgentCore::ResourcePolicy` CloudFormation resource so the
  * policy lifecycle is managed by CloudFormation.
  *
- * The Allow (`AllowVpcOnly`) is `Principal: "*"`. It is the only grant an
+ * Without `allowPrincipals`, the Allow (`AllowVpcOnly`) is `Principal: "*"`. It is the only grant an
  * OAuth/JWT caller has. For a same-account IAM (SigV4) caller, AgentCore also
- * authorizes the call against the runtime endpoint, which carries no resource
+ * authorizes the call against the runtime endpoint, which then carries no resource
  * policy, so a caller with no AgentCore identity grant is refused there and
  * never reaches the Allow. The Allow does cover an IAM caller whose identity
  * policy grants the runtime's endpoints (`<runtime ARN>/runtime-endpoint/*`)
@@ -97,35 +117,111 @@ export const DEFAULT_GATEWAY_ACTIONS: readonly string[] = Object.freeze(['bedroc
  * - DenyNoVpc: fires when the request has no aws:SourceVpc at all (caller did
  *   not traverse any VPC endpoint — e.g., over the public endpoint).
  *
- * Both Denies carry BoolIfExists aws:ViaAWSService=false so AWS services
+ * With `allowPrincipals`, the Allow names those principals instead of `Principal: "*"`
+ * (`AllowVpcOnly` with a VPC, `AllowListedPrincipals` without one), and a third Deny is added:
+ *
+ * - DenyUnlistedPrincipals: fires when the caller's aws:PrincipalArn is not one of
+ *   `allowPrincipals`. `ArnNotEquals` also fires when the key is absent, so a caller with no
+ *   IAM principal is refused rather than let through.
+ *
+ * A listed principal is still authorized against the runtime endpoint as well, so pair a runtime
+ * policy that lists principals with {@link createAgentCoreEndpointResourcePolicy} on each endpoint.
+ *
+ * Each Deny carries BoolIfExists aws:ViaAWSService=false so AWS services
  * calling on the customer's behalf (whose requests do not traverse the
  * customer's VPC endpoint) are not blocked. BoolIfExists rather than Bool
  * because OAuth callers lack the key entirely and plain Bool would not
  * evaluate.
  *
- * Works for any AgentCore resource type that supports the resource policy
- * (Runtime, Gateway).
+ * The VPC-only form works for any AgentCore resource type that supports the resource policy
+ * (Runtime, Gateway). The `allowPrincipals` form is for a Runtime only.
  */
 export function createAgentCoreResourcePolicy(
   scope: Construct,
   id: string,
   props: CreateAgentCoreResourcePolicyProps,
 ): CfnResource {
+  const allowPrincipals = props.allowPrincipals?.length ? [...props.allowPrincipals] : undefined;
+  if (!props.vpcId && !allowPrincipals) {
+    throw new Error(
+      `${ERROR_PREFIX} at least one of vpcId and allowPrincipals is required; with neither the policy would ` +
+        'restrict nothing.',
+    );
+  }
+  if (allowPrincipals && (props.denyActions !== undefined || props.allowActions !== undefined)) {
+    throw new Error(
+      `${ERROR_PREFIX} denyActions and allowActions cannot be combined with allowPrincipals. The principal ` +
+        'statements grant and deny AgentCore Runtime invoke actions only, so a custom action list would leave ' +
+        'them inconsistent.',
+    );
+  }
   const { allowActions, denyActions } = resolvePolicyActions(props);
+  const principal = allowPrincipals ? { AWS: allowPrincipals } : '*';
 
-  const policyDocument = {
-    Version: '2012-10-17',
-    Statement: [
-      buildAllowStatement(props.resourceArn, props.vpcId, allowActions),
+  const statements: object[] = [];
+  if (props.vpcId) {
+    statements.push(
+      buildAllowStatement(props.resourceArn, props.vpcId, allowActions, principal),
       ...buildDenyStatements(props.resourceArn, props.vpcId, denyActions),
-    ],
-  };
+    );
+  }
+  if (allowPrincipals) {
+    // Without a VPC the principal Allow stands on its own; with one, AllowVpcOnly already names the principals.
+    if (!props.vpcId) {
+      statements.push({
+        Sid: 'AllowListedPrincipals',
+        Effect: 'Allow',
+        Principal: principal,
+        Action: [...allowActions],
+        Resource: props.resourceArn,
+      });
+    }
+    statements.push(buildDenyUnlistedStatement(props.resourceArn, allowPrincipals, denyActions));
+  }
 
+  return agentCoreResourcePolicy(scope, id, props.resourceArn, statements);
+}
+
+/**
+ * Creates a resource-based policy on an AgentCore Runtime endpoint granting the listed IAM principals
+ * {@link DEFAULT_ALLOW_ACTIONS} through it.
+ *
+ * AgentCore authorizes each invocation against the runtime endpoint as well as the runtime, so a
+ * same-account principal named only in the runtime's resource policy is still refused at the
+ * endpoint unless its own identity policy covers the endpoint. This policy supplies that endpoint
+ * half, so a listed caller needs no AgentCore grant in its identity policy. A permissions boundary
+ * or session policy on a listed role still limits both grants: IAM caps a resource-policy grant
+ * to a role ARN by them, so they must allow the invoke actions too.
+ *
+ * It carries no Deny: the runtime's resource policy is evaluated on every invocation through any
+ * endpoint, and its `DenyUnlistedPrincipals` statement already refuses every other principal.
+ */
+export function createAgentCoreEndpointResourcePolicy(
+  scope: Construct,
+  id: string,
+  props: CreateAgentCoreEndpointResourcePolicyProps,
+): CfnResource {
+  if (!props.allowPrincipals.length) {
+    throw new Error('createAgentCoreEndpointResourcePolicy: allowPrincipals must name at least one principal.');
+  }
+  return agentCoreResourcePolicy(scope, id, props.endpointArn, [
+    {
+      Sid: 'AllowListedPrincipals',
+      Effect: 'Allow',
+      Principal: { AWS: [...props.allowPrincipals] },
+      Action: [...DEFAULT_ALLOW_ACTIONS],
+      Resource: props.endpointArn,
+    },
+  ]);
+}
+
+/** The native `AWS::BedrockAgentCore::ResourcePolicy` resource holding `statements` on `resourceArn`. */
+function agentCoreResourcePolicy(scope: Construct, id: string, resourceArn: string, statements: object[]): CfnResource {
   return new CfnResource(scope, id, {
     type: 'AWS::BedrockAgentCore::ResourcePolicy',
     properties: {
-      ResourceArn: props.resourceArn,
-      Policy: JSON.stringify(policyDocument),
+      ResourceArn: resourceArn,
+      Policy: JSON.stringify({ Version: '2012-10-17', Statement: statements }),
     },
   });
 }
@@ -173,11 +269,16 @@ function isCoveredBy(action: string, denyActions: readonly string[]): boolean {
   });
 }
 
-function buildAllowStatement(resourceArn: string, vpcId: string, actions: readonly string[]) {
+function buildAllowStatement(
+  resourceArn: string,
+  vpcId: string,
+  actions: readonly string[],
+  principal: '*' | { AWS: string[] },
+) {
   return {
     Sid: 'AllowVpcOnly',
     Effect: 'Allow',
-    Principal: '*',
+    Principal: principal,
     Action: [...actions],
     Resource: resourceArn,
     Condition: {
@@ -222,4 +323,23 @@ function buildDenyStatements(resourceArn: string, vpcId: string, actions: readon
       },
     },
   ];
+}
+
+/** Refuses every Runtime invoke action to any `aws:PrincipalArn` not in `allowPrincipals` (see the function doc). */
+function buildDenyUnlistedStatement(resourceArn: string, allowPrincipals: string[], actions: readonly string[]) {
+  return {
+    Sid: 'DenyUnlistedPrincipals',
+    Effect: 'Deny',
+    Principal: '*',
+    Action: [...actions],
+    Resource: resourceArn,
+    Condition: {
+      ArnNotEquals: {
+        'aws:PrincipalArn': allowPrincipals,
+      },
+      BoolIfExists: {
+        'aws:ViaAWSService': 'false',
+      },
+    },
+  };
 }

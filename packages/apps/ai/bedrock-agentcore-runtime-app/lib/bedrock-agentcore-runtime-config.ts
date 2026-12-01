@@ -17,6 +17,7 @@ import {
   ContainmentProperty,
   EventBridgeConfiguration,
   RuntimeGuardrailProperty,
+  RuntimeResourcePolicyProperty,
 } from '@aws-mdaa/bedrock-agentcore-runtime-l3-construct';
 import { Schema } from 'ajv';
 import { Stack } from 'aws-cdk-lib';
@@ -221,6 +222,21 @@ export interface BedrockAgentcoreRuntimeConfigContents extends MdaaBaseConfigCon
    **/
   readonly enforceVpcOnly?: boolean;
   /**
+   * Resource-based policy settings: the IAM principals allowed to invoke this runtime over SigV4.
+   * When set, MDAA renders the runtime's resource policy (with or without `enforceVpcOnly`) naming
+   * the listed principals and denying every other one, and adds a resource policy to each runtime
+   * endpoint granting the listed principals invocation through it. This restricts callers wherever
+   * the bedrock-agentcore VPC endpoint comes from, including one MDAA did not create.
+   *
+   * Use cases: One orchestrator role invokes the runtime; principal control behind an LZA- or
+   * centrally-owned VPC endpoint
+   *
+   * AWS: Bedrock AgentCore resource-based policies on the runtime and its endpoints
+   *
+   * Validation: Optional; RuntimeResourcePolicyProperty; not allowed with authorizerConfiguration
+   **/
+  readonly resourcePolicy?: RuntimeResourcePolicyProperty;
+  /**
    * Enable X-Ray Transaction Search Config for enhanced trace analysis.
    * This resource is a singleton per AWS account per region.
    * Set to false if this resource already exists in your account/region.
@@ -347,6 +363,7 @@ export class BedrockAgentcoreRuntimeConfigParser extends MdaaAppConfigParser<Bed
   public readonly policies?: PolicyProperty[];
   public readonly runtimeEndpoint?: RuntimeEndpointProperty;
   public readonly enforceVpcOnly?: boolean;
+  public readonly resourcePolicy?: RuntimeResourcePolicyProperty;
   public readonly enableTransactionSearch?: boolean;
   public readonly logRetentionDays?: LogRetentionDays;
   public readonly dataProtection?: DataProtectionProperty;
@@ -372,6 +389,7 @@ export class BedrockAgentcoreRuntimeConfigParser extends MdaaAppConfigParser<Bed
     this.policies = this.configContents.policies;
     this.runtimeEndpoint = this.configContents.runtimeEndpoint;
     this.enforceVpcOnly = this.configContents.enforceVpcOnly;
+    this.resourcePolicy = this.configContents.resourcePolicy;
     this.enableTransactionSearch = this.configContents.enableTransactionSearch;
     this.logRetentionDays = this.configContents.logRetentionDays;
     this.dataProtection = this.configContents.dataProtection;

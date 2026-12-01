@@ -13,7 +13,8 @@ This module deploys and integrates the following resources:
 <!-- TODO: Add architecture diagram -->
 
 - **Bedrock AgentCore Runtime** — Custom agent runtime deployed in VPC mode. Supports Docker containers from ECR or built from source at deploy time.
-- **Bedrock AgentCore Resource-Based Policy** (Optional) — Resource-based policy restricting runtime invocations to traffic originating from the configured VPC. Created when `enforceVpcOnly` is true.
+- **Bedrock AgentCore Resource-Based Policy** (Optional) — Resource-based policy on the runtime restricting invocations to traffic originating from the configured VPC (`enforceVpcOnly`), to the IAM principals listed in `resourcePolicy.allowPrincipals`, or both. Created when either is set.
+- **Bedrock AgentCore Endpoint Resource-Based Policies** (Optional) — One per runtime endpoint (DEFAULT, plus the named endpoint when `runtimeEndpoint` is configured), granting the principals listed in `resourcePolicy.allowPrincipals` invocation through it. Created when `resourcePolicy` is set. See [Restricting SigV4 callers](#restricting-sigv4-callers-resourcepolicy).
 - **AgentCore Interface VPC Endpoint** (Optional) — Interface endpoint for `com.amazonaws.{region}.bedrock-agentcore` with Private DNS, a least-privilege endpoint policy, and a security group restricting ingress to the runtime's application security groups. Created when `networkConfiguration.vpcEndpoint` is configured; can also create supporting endpoints (ECR, STS, CloudWatch Logs). See [AWS Service Endpoints](#aws-service-endpoints).
 - **Bedrock AgentCore Runtime Endpoint** (Optional) — API endpoint for invoking the agent runtime via Bedrock AgentCore APIs.
 - **Cognito User Pool + App Client** (Optional) — Identity provider for JWT inbound auth, created when `authorizerConfiguration.customJwtAuthorizer.cognito` is configured. Includes threat protection, a strong password policy, required MFA, and agentic-workload token defaults. With `hostedUi`, also creates a **User Pool Domain** and a **Managed Login Branding** style (Cognito activates managed login only for a client that has one), and optionally an enterprise SAML/OIDC **Identity Provider**. See [Inbound Authorization](#inbound-authorization).
@@ -62,8 +63,9 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **Network Isolation**:
   - Runtimes deployed in VPC mode with no public internet access unless explicitly configured via VPC routing
   - JWT authentication (custom or standard) controls runtime endpoint access
-  - With `enforceVpcOnly`, the runtime's resource policy grants HTTP and WebSocket invocation to callers inside the configured VPC. It does not grant command, shell or `*ForUser` actions, which need the caller's own identity-policy grant, and every invoke action is denied from outside the VPC (see [VPC-Only Enforcement Variant](#vpc-only-enforcement-variant))
+  - With `enforceVpcOnly`, the runtime's resource policy grants HTTP and WebSocket invocation to callers inside the configured VPC (only to the roles in `resourcePolicy.allowPrincipals` when that is set). It does not grant command, shell or `*ForUser` actions, which need the caller's own identity-policy grant, and every invoke action is denied from outside the VPC (see [VPC-Only Enforcement Variant](#vpc-only-enforcement-variant))
 - **Inbound Authorization**:
+  - On the SigV4 path, `resourcePolicy.allowPrincipals` names the only IAM principals allowed to invoke the runtime, and an explicit Deny refuses every other principal whatever its identity policy grants, wherever the `bedrock-agentcore` VPC endpoint comes from. With neither it nor an MDAA-created endpoint naming callers, synth warns that no principal restriction applies (see [Restricting SigV4 callers](#restricting-sigv4-callers-resourcepolicy))
   - A `customJwtAuthorizer` must restrict accepted tokens by audience or client; one with only a `discoveryUrl` fails at synth, and the `cognito` path supplies the created app client as the audience (see [Inbound Authorization](#inbound-authorization))
   - An MDAA-created Cognito pool requires MFA by default, enables threat protection, requires an 8+ character mixed-class password, restricts user creation to administrators, and limits account recovery to email (see [Inbound Authorization](#inbound-authorization))
   - Required MFA obliges each user to register a TOTP authenticator before their first token — see [MFA enrolment](#mfa-enrolment), and set `mfa: optional` for callers with no human present to enrol
@@ -447,6 +449,36 @@ def claim_or_verify_session(jwt_claims: dict, session_id: str) -> bool:
         return existing.get("Item", {}).get("user_id") == user_id
 ```
 
+### Restricting SigV4 callers: `resourcePolicy`
+
+On the SigV4 path, a caller is authorized by its own identity policy, so any role in the account granted `InvokeAgentRuntime` on `runtime/*` can invoke every runtime. `networkConfiguration.vpcEndpoint.endpointPolicy.allowPrincipals` narrows that only for an endpoint MDAA creates. When the `bedrock-agentcore` endpoint belongs to someone else (AWS Landing Zone Accelerator, a central networking team, a shared endpoints VPC), principal restriction lives in the runtime's own resource policy: set `resourcePolicy.allowPrincipals` to the roles that may invoke it. It is the recommended setting for any SigV4 runtime driven by a known set of callers, such as one orchestrator or pipeline role, whoever owns the endpoint.
+
+```yaml
+resourcePolicy:
+  allowPrincipals:
+    - id: generated-role-id:agent-invoker # a role a roles module generates
+    - arn: arn:{{partition}}:iam::{{account}}:role/agent-responder
+```
+
+Each entry is an MDAA role reference (`arn`, `name`, `id`, or `id: generated-role-id:<name>`), which MDAA resolves to the role's ARN.
+
+MDAA then renders:
+
+- **On the runtime**, an Allow naming the listed principals (`AllowVpcOnly` with `enforceVpcOnly`, `AllowListedPrincipals` without it) and a `DenyUnlistedPrincipals` statement refusing every invoke action (`InvokeAgentRuntime*`) when `aws:PrincipalArn` is not on the list. An identity-policy grant elsewhere cannot widen the list.
+- **On each runtime endpoint** (DEFAULT, plus the named `runtimeEndpoint` when configured), an Allow naming the listed principals. AgentCore authorizes every invocation against the endpoint as well as the runtime, so without it a listed role would still need its own identity grant on `<runtime ARN>/runtime-endpoint/*`. With it, a listed role needs no AgentCore grant in its identity policy.
+
+Both Allows grant `InvokeAgentRuntime` and `InvokeAgentRuntimeWithWebSocketStream` only. Naming a caller does not hand it command execution, an interactive shell into a live session, or user-id delegation; a listed role that needs those (a break-glass role, say) brings its own identity grant on the runtime and its endpoints.
+
+Before setting it:
+
+- **No other role can invoke, including operators.** The Deny reaches operator and break-glass roles too, whatever their identity policies grant. List any role that must still invoke the runtime. The Deny covers invocation (`InvokeAgentRuntime*`) only: other runtime actions, such as `StopRuntimeSession` and `GetAgentCard`, stay governed by each caller's identity policy, so the `contain` runbook can still stop sessions.
+- **A permissions boundary still applies.** IAM caps a resource-policy grant to a role ARN by the role's permissions boundary and any session policy. If `permissions_boundary_arn` is set, the boundary on a listed role must allow `InvokeAgentRuntime` and `InvokeAgentRuntimeWithWebSocketStream` on the runtime and its endpoints.
+- **Name roles exactly, not sessions.** For an assumed-role session `aws:PrincipalArn` carries the role ARN (`arn:<partition>:iam::<account>:role/<path><name>`), so an `arn` that is an `arn:...:sts::...:assumed-role/...` session ARN never matches, and one that differs in case or path never matches the Deny's exemption, so that role is denied. Synth rejects session ARNs, wildcards and any `arn` that is not an IAM role ARN. A `name` or `id` is resolved to the exact ARN for you.
+- **Use `generated-role-id:` for generated roles, and deploy those roles first.** MDAA-generated role names carry a hash suffix, so reference a generated role as `id: generated-role-id:<name>` rather than writing its name, from a roles module that deploys before the runtime.
+- **A role in another account must be listed by `arn`, and is granted cross-account invocation.** A `name` or `id`, including `generated-role-id:`, is looked up in the deploying account, so it can never name another account's role. Both the runtime and its endpoints name the role, which is what AgentCore requires for a cross-account caller. Its own account must still grant it `InvokeAgentRuntime` in its identity policy, since a cross-account call needs both sides.
+- **SigV4 only.** OAuth/JWT callers carry no `aws:PrincipalArn`, so the Deny would refuse every one of them. Setting `resourcePolicy` together with `authorizerConfiguration` fails at synth. On the JWT path, `enforceVpcOnly` and the authorizer's audience and client checks are the perimeter.
+- **AWS services acting on a caller's behalf are exempt** from the Deny (`BoolIfExists aws:ViaAWSService: false`), as they are from the VPC Denies. A request an AWS service forwards with the caller's own credentials therefore skips the Deny, and an unlisted caller's identity grant can authorize it.
+
 ### Operational notes
 
 - **The pool is retained by default** and carries Cognito deletion protection, so deleting the stack leaves it behind. Set `removalPolicy: destroy` for ephemeral deployments that should tear down cleanly — that deletes the pool and every user record in it.
@@ -621,7 +653,7 @@ The endpoint ID is published to SSM Parameter Store for cross-module reference.
 
 **Do not point `createSupportingEndpoints` at a VPC that also holds a Bedrock Builder harness VPC endpoint set.** This module provisions its supporting endpoints per runtime, while harness endpoints are owned once per VPC by the `bedrock-builder` module's `vpcEndpoints` map. Both cover ECR API, ECR Docker, STS and CloudWatch Logs, and only one Private DNS endpoint per service per VPC is allowed, so the second one to deploy fails mid-deploy on the duplicate. Until runtimes move under the same orchestration, keep the two out of the same VPC, or set `createSupportingEndpoints: false` here and let the harness set serve both.
 
-**If your VPC already has a `bedrock-agentcore` endpoint** (e.g., created by AWS Landing Zone Accelerator or a central networking team), omit the `vpcEndpoint` block entirely — the existing endpoint serves the traffic, and MDAA does not need to know about it. Only one endpoint with Private DNS is allowed per service per VPC; a second one will fail to deploy. For the same reason, if multiple runtime module deployments share a VPC, only one of them should configure `vpcEndpoint`. Note that an MDAA-created endpoint is owned by that module's CloudFormation stack and is removed when the stack is destroyed, so create it from whichever deployment you consider the network owner in that VPC.
+**If your VPC already has a `bedrock-agentcore` endpoint** (e.g., created by AWS Landing Zone Accelerator or a central networking team), omit the `vpcEndpoint` block entirely — the existing endpoint serves the traffic, and MDAA does not need to know about it. Its endpoint policy is not MDAA's to set, so restrict SigV4 callers with [`resourcePolicy.allowPrincipals`](#restricting-sigv4-callers-resourcepolicy) instead. Only one endpoint with Private DNS is allowed per service per VPC; a second one will fail to deploy. For the same reason, if multiple runtime module deployments share a VPC, only one of them should configure `vpcEndpoint`. Note that an MDAA-created endpoint is owned by that module's CloudFormation stack and is removed when the stack is destroyed, so create it from whichever deployment you consider the network owner in that VPC.
 
 ---
 
@@ -703,11 +735,24 @@ Restricts runtime invocations to traffic originating from the configured VPC usi
 
 The policy's Allow grants only `InvokeAgentRuntime` and `InvokeAgentRuntimeWithWebSocketStream`, to any principal in the VPC. Its two Denies cover every `bedrock-agentcore:InvokeAgentRuntime*` action, so all of them, including the command, shell and `*ForUser` actions, work only from inside the configured `networkConfiguration.vpcId`. Both Denies exempt requests that AWS services make on the caller's behalf (`aws:ViaAWSService`), which do not pass through your VPC endpoint. A caller that needs `InvokeAgentRuntimeCommand`, `InvokeAgentRuntimeCommandShell` or a `*ForUser` action must hold its own identity-policy grant, such as a dedicated break-glass role.
 
+This variant does not set the `resourcePolicy` property. To restrict which IAM roles may invoke a SigV4 runtime, see the [Invoke Principals Variant](#invoke-principals-variant).
+
 [sample-config-resource-policy.yaml](sample_configs/sample-config-resource-policy.yaml)
 
 ```yaml
 # Contents available via above link
 --8<-- "target/docs/packages/apps/ai/bedrock-agentcore-runtime-app/sample_configs/sample-config-resource-policy.yaml"
+```
+
+#### Invoke Principals Variant
+
+Restricts a SigV4 runtime to the IAM roles listed in `resourcePolicy.allowPrincipals`, behind a `bedrock-agentcore` VPC endpoint that MDAA does not create. Choose this variant when one orchestrator or pipeline role should invoke the runtime and the endpoint belongs to a landing zone or a central networking team (see [Restricting SigV4 callers](#restricting-sigv4-callers-resourcepolicy)).
+
+[sample-config-invoke-principals.yaml](sample_configs/sample-config-invoke-principals.yaml)
+
+```yaml
+# Contents available via above link
+--8<-- "target/docs/packages/apps/ai/bedrock-agentcore-runtime-app/sample_configs/sample-config-invoke-principals.yaml"
 ```
 
 #### MDAA-Managed Cognito Variant
