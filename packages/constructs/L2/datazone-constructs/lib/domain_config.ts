@@ -249,7 +249,10 @@ export class DomainConfig extends Construct {
     });
   }
 
-  private createDomainConfigParam(name: string, value: string): MdaaStringParameter {
+  // Protected rather than private: SageMakerDomainConfig (sagemaker_domain_config.ts) reuses
+  // both this and ssmParamArnOrName below to publish/read its own extra SMUS-only param
+  // (formTypeBridgeRoleNameBase) the same way the base class publishes/reads its own.
+  protected createDomainConfigParam(name: string, value: string): MdaaStringParameter {
     const paramName = `${this.ssmParamBase}/${name}`;
     return new MdaaStringParameter(this, `ssm-${name}`, {
       parameterName: paramName,
@@ -259,7 +262,7 @@ export class DomainConfig extends Construct {
     });
   }
 
-  private ssmParamArnOrName(id: string, arnOrName: string): IStringParameter {
+  protected ssmParamArnOrName(id: string, arnOrName: string): IStringParameter {
     const existing = this.node.tryFindChild(id);
     if (existing) {
       return existing as IStringParameter;

@@ -2300,7 +2300,13 @@
             "Arn"
           ]
         },
-        "associatedEntity": "test-account-2"
+        "associatedEntity": "test-account-2",
+        "resourceArn": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Arn"
+          ]
+        }
       },
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete",
@@ -2366,7 +2372,13 @@
             "Arn"
           ]
         },
-        "associatedEntity": "test-account-3"
+        "associatedEntity": "test-account-3",
+        "resourceArn": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Arn"
+          ]
+        }
       },
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete",
@@ -8478,6 +8490,576 @@
         }
       }
     },
+    "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnEquals": {
+                  "aws:PrincipalArn": "arn:test-partition:iam::test-account-2:role/test-org-test-env-test-domain-test-sagemaker-main-test--512c84cd"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::test-account-2:root"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "RoleName": "test-org-test-env-test-domain-test-sagemak-34217aca-st-account-2",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "sagemaker"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-sagemaker-main"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount2roletestorgtestenvtestdomaintestsagemak34217acastaccount2arnssmAE8B1E2C": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/role/test-org-test-env-test-domain-test-sagemak-34217aca-st-account-2/arn",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount2roletestorgtestenvtestdomaintestsagemak34217acastaccount2idssmF89708F2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/role/test-org-test-env-test-domain-test-sagemak-34217aca-st-account-2/id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F",
+            "RoleId"
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount2roletestorgtestenvtestdomaintestsagemak34217acastaccount2namessm5365778E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/role/test-org-test-env-test-domain-test-sagemak-34217aca-st-account-2/name",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F"
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount2C7D032DC": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-sagemaker-main-form---dcb5fea",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "datazone:CreateFormType",
+                "datazone:GetFormType",
+                "datazone:DeleteFormType"
+              ],
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/governance/datazone-l3-construct/lib/private/common-domain-helper.ts] CreateFormType/GetFormType/DeleteFormType do not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondatazone.html).",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount2managedpolicyformtypebridgetestdomaintestaccount2arnssm5C6B48B7": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/managed-policy/form-type-bridge-test-domain-test-account-2/arn",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount2C7D032DC"
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount2managedpolicyformtypebridgetestdomaintestaccount2namessm59C10A6E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/managed-policy/form-type-bridge-test-domain-test-account-2/name",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount2C7D032DC"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeuserprofiletestaccount2706D703F": {
+      "Type": "AWS::DataZone::UserProfile",
+      "Properties": {
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Id"
+          ]
+        },
+        "Status": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeuserprofiletestaccount2adoption38590ACE",
+            "status"
+          ]
+        },
+        "UserIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F",
+            "Arn"
+          ]
+        },
+        "UserType": "IAM_ROLE"
+      },
+      "DependsOn": [
+        "datazonetestdomaindomainformtypebridgeuserprofiletestaccount2adoption38590ACE"
+      ]
+    },
+    "datazonetestdomaindomainformtypebridgeuserprofiletestaccount2adoption38590ACE": {
+      "Type": "Custom::UserProfileAdoption",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "customUserProfileAdoptionproviderframeworkonEvent9A6A5E2A",
+            "Arn"
+          ]
+        },
+        "domainIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Id"
+          ]
+        },
+        "userIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F",
+            "Arn"
+          ]
+        },
+        "profileLogicalId": "datazonetestdomaindomainformtypebridgeuserprofiletestaccount2706D703F"
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
+    "datazonetestdomaindomainformtypebridgeroleauthtestaccount2policygrantformtypebridgeroleauthtestaccount2formtypebridgetestaccount217D70604": {
+      "Type": "AWS::DataZone::PolicyGrant",
+      "Properties": {
+        "Detail": {
+          "AddToProjectMemberPool": {
+            "IncludeChildDomainUnits": true
+          }
+        },
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Id"
+          ]
+        },
+        "EntityIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "RootDomainUnitId"
+          ]
+        },
+        "EntityType": "DOMAIN_UNIT",
+        "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
+        "Principal": {
+          "User": {
+            "UserIdentifier": {
+              "Fn::GetAtt": [
+                "datazonetestdomaindomainformtypebridgeuserprofiletestaccount2706D703F",
+                "Id"
+              ]
+            }
+          }
+        }
+      },
+      "Metadata": {
+        "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
+        "PolicyName": "form-type-bridge-role-auth-test-account-2",
+        "PrincipalName": "form-type-bridge-test-account-2"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnEquals": {
+                  "aws:PrincipalArn": "arn:test-partition:iam::test-account-3:role/test-org-test-env-test-domain-test-sagemaker-main-test--512c84cd"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::test-account-3:root"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "RoleName": "test-org-test-env-test-domain-test-sagemak-34217aca-st-account-3",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "sagemaker"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-sagemaker-main"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount3roletestorgtestenvtestdomaintestsagemak34217acastaccount3arnssm781F32A2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/role/test-org-test-env-test-domain-test-sagemak-34217aca-st-account-3/arn",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount3roletestorgtestenvtestdomaintestsagemak34217acastaccount3idssm4BB911A5": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/role/test-org-test-env-test-domain-test-sagemak-34217aca-st-account-3/id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26",
+            "RoleId"
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount3roletestorgtestenvtestdomaintestsagemak34217acastaccount3namessm80A2BCFB": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/role/test-org-test-env-test-domain-test-sagemak-34217aca-st-account-3/name",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26"
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount32E200C89": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-sagemaker-main-form---dcb5fe9",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "datazone:CreateFormType",
+                "datazone:GetFormType",
+                "datazone:DeleteFormType"
+              ],
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/governance/datazone-l3-construct/lib/private/common-domain-helper.ts] CreateFormType/GetFormType/DeleteFormType do not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondatazone.html).",
+              "id": "AwsSolutions-IAM5"
+            }
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount3managedpolicyformtypebridgetestdomaintestaccount3arnssm2B2177B1": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/managed-policy/form-type-bridge-test-domain-test-account-3/arn",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount32E200C89"
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount3managedpolicyformtypebridgetestdomaintestaccount3namessmD32D52D9": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/managed-policy/form-type-bridge-test-domain-test-account-3/name",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount32E200C89"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeuserprofiletestaccount39FF20D88": {
+      "Type": "AWS::DataZone::UserProfile",
+      "Properties": {
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Id"
+          ]
+        },
+        "Status": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeuserprofiletestaccount3adoptionFA5F9DDF",
+            "status"
+          ]
+        },
+        "UserIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26",
+            "Arn"
+          ]
+        },
+        "UserType": "IAM_ROLE"
+      },
+      "DependsOn": [
+        "datazonetestdomaindomainformtypebridgeuserprofiletestaccount3adoptionFA5F9DDF"
+      ]
+    },
+    "datazonetestdomaindomainformtypebridgeuserprofiletestaccount3adoptionFA5F9DDF": {
+      "Type": "Custom::UserProfileAdoption",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "customUserProfileAdoptionproviderframeworkonEvent9A6A5E2A",
+            "Arn"
+          ]
+        },
+        "domainIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Id"
+          ]
+        },
+        "userIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26",
+            "Arn"
+          ]
+        },
+        "profileLogicalId": "datazonetestdomaindomainformtypebridgeuserprofiletestaccount39FF20D88"
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
+    "datazonetestdomaindomainformtypebridgeroleauthtestaccount3policygrantformtypebridgeroleauthtestaccount3formtypebridgetestaccount3FEDE4A0D": {
+      "Type": "AWS::DataZone::PolicyGrant",
+      "Properties": {
+        "Detail": {
+          "AddToProjectMemberPool": {
+            "IncludeChildDomainUnits": true
+          }
+        },
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "Id"
+          ]
+        },
+        "EntityIdentifier": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomain4A18F0C4",
+            "RootDomainUnitId"
+          ]
+        },
+        "EntityType": "DOMAIN_UNIT",
+        "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
+        "Principal": {
+          "User": {
+            "UserIdentifier": {
+              "Fn::GetAtt": [
+                "datazonetestdomaindomainformtypebridgeuserprofiletestaccount39FF20D88",
+                "Id"
+              ]
+            }
+          }
+        }
+      },
+      "Metadata": {
+        "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
+        "PolicyName": "form-type-bridge-role-auth-test-account-3",
+        "PrincipalName": "form-type-bridge-test-account-3"
+      }
+    },
     "datazonetestdomaindomaincustomresourceuserprofile6C8E5D7E": {
       "Type": "AWS::DataZone::UserProfile",
       "Properties": {
@@ -10953,6 +11535,22 @@
         "Value": "arn:test-partition:glue:test-region:test-account:catalog,arn:test-partition:glue:test-region:test-account:database/*,arn:test-partition:glue:test-region:test-account:table/*,arn:test-partition:glue:test-region:test-account:tableVersion/*,arn:test-partition:glue:test-region:test-account-2:catalog,arn:test-partition:glue:test-region:test-account-2:database/*,arn:test-partition:glue:test-region:test-account-2:table/*,arn:test-partition:glue:test-region:test-account-2:tableVersion/*,arn:test-partition:glue:test-region:test-account-3:catalog,arn:test-partition:glue:test-region:test-account-3:database/*,arn:test-partition:glue:test-region:test-account-3:table/*,arn:test-partition:glue:test-region:test-account-3:tableVersion/*"
       }
     },
+    "datazonedomainconfigtestdomainssmformtypebridgerolenamebaseFC3EA6C5": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-main/domain/test-domain/config/form_type_bridge_role_name_base",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-main",
+          "mdaa_org": "test-org"
+        },
+        "Tier": "Advanced",
+        "Type": "String",
+        "Value": "test-org-test-env-test-domain-test-sagemak-34217aca"
+      }
+    },
     "datazonedomainconfigramsharetestdomain51E75D3D": {
       "Type": "AWS::RAM::ResourceShare",
       "Properties": {
@@ -11057,6 +11655,17 @@
                 "arn:test-partition:ssm:test-region:test-account:parameter",
                 {
                   "Ref": "datazonedomainconfigtestdomainssmgluecatalogresourcearnsF12998E4"
+                }
+              ]
+            ]
+          },
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:test-partition:ssm:test-region:test-account:parameter",
+                {
+                  "Ref": "datazonedomainconfigtestdomainssmformtypebridgerolenamebaseFC3EA6C5"
                 }
               ]
             ]
@@ -11526,7 +12135,7 @@
             "Value": "test-org"
           }
         ],
-        "Timeout": 120
+        "Timeout": 300
       },
       "DependsOn": [
         "customRamAssociationMonitorhandlerpolicy6F4ADFC1",
@@ -12565,6 +13174,36 @@
               },
               "Effect": "Allow",
               "Resource": "arn:test-partition:iam::test-account-3:role/cdk-hnb659fds-cfn-exec-role-test-account-3-test-region"
+            },
+            {
+              "Action": "iam:GetRole",
+              "Condition": {
+                "Bool": {
+                  "aws:ViaAWSService": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F",
+                  "Arn"
+                ]
+              }
+            },
+            {
+              "Action": "iam:GetRole",
+              "Condition": {
+                "Bool": {
+                  "aws:ViaAWSService": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26",
+                  "Arn"
+                ]
+              }
             },
             {
               "Action": "iam:GetRole",
@@ -16500,6 +17139,138 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-sagemaker-main:managed-policy:customresourcetestdomain:name"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount2roletestorgtestenvtestdomaintestsagemak34217acastaccount2arnout3B44C791": {
+      "Value": {
+        "Fn::GetAtt": [
+          "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:role:testorgtestenvtestdomaintestsagemak34217acastaccount2:arn"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount2roletestorgtestenvtestdomaintestsagemak34217acastaccount2idout2E8335CC": {
+      "Value": {
+        "Fn::GetAtt": [
+          "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:role:testorgtestenvtestdomaintestsagemak34217acastaccount2:id"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount2roletestorgtestenvtestdomaintestsagemak34217acastaccount2nameoutBB6D87F3": {
+      "Value": {
+        "Ref": "datazonetestdomaindomainformtypebridgeroletestaccount21A6D0E6F"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:role:testorgtestenvtestdomaintestsagemak34217acastaccount2:name"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount2managedpolicyformtypebridgetestdomaintestaccount2arnout140EE850": {
+      "Value": {
+        "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount2C7D032DC"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:managed-policy:formtypebridgetestdomaintestaccount2:arn"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount2managedpolicyformtypebridgetestdomaintestaccount2nameoutB01C03D9": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount2C7D032DC"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:managed-policy:formtypebridgetestdomaintestaccount2:name"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount3roletestorgtestenvtestdomaintestsagemak34217acastaccount3arnout3C189ADE": {
+      "Value": {
+        "Fn::GetAtt": [
+          "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:role:testorgtestenvtestdomaintestsagemak34217acastaccount3:arn"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount3roletestorgtestenvtestdomaintestsagemak34217acastaccount3idoutA05DAF3B": {
+      "Value": {
+        "Fn::GetAtt": [
+          "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:role:testorgtestenvtestdomaintestsagemak34217acastaccount3:id"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgeroletestaccount3roletestorgtestenvtestdomaintestsagemak34217acastaccount3nameout482BF325": {
+      "Value": {
+        "Ref": "datazonetestdomaindomainformtypebridgeroletestaccount3F9ACDD26"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:role:testorgtestenvtestdomaintestsagemak34217acastaccount3:name"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount3managedpolicyformtypebridgetestdomaintestaccount3arnout77E956D6": {
+      "Value": {
+        "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount32E200C89"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:managed-policy:formtypebridgetestdomaintestaccount3:arn"
+      }
+    },
+    "datazonetestdomaindomainformtypebridgepolicytestaccount3managedpolicyformtypebridgetestdomaintestaccount3nameoutF4FA8258": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "datazonetestdomaindomainformtypebridgepolicytestaccount32E200C89"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-main:managed-policy:formtypebridgetestdomaintestaccount3:name"
       }
     },
     "datazonedomainkmsmanagedpolicytestdomainmanagedpolicytestorgtestenvtestdomaintestsagemakermaindomainkmsusetestdomainarnout468F1260": {

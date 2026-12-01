@@ -12,6 +12,7 @@ import {
   DataZoneManagedBlueprintConfigConstruct,
   DomainConfig,
   DomainConfigProps,
+  SageMakerDomainConfig,
   EntityType,
   NamedAuthorizationPolicies,
   PolicyPrincipal,
@@ -37,7 +38,16 @@ import {
   CfnOwnerProps,
   CfnUserProfile,
 } from 'aws-cdk-lib/aws-datazone';
-import { Conditions, Effect, IRole, ManagedPolicy, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import {
+  AccountPrincipal,
+  Conditions,
+  Effect,
+  IRole,
+  ManagedPolicy,
+  PolicyStatement,
+  Role,
+  ServicePrincipal,
+} from 'aws-cdk-lib/aws-iam';
 import { IKey } from 'aws-cdk-lib/aws-kms';
 import { Code, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { CfnResourceShare, CfnResourceShareProps } from 'aws-cdk-lib/aws-ram';
@@ -65,6 +75,16 @@ interface DomainAuthorizationContext {
   readonly domainVersion: 'V1' | 'V2';
   readonly domainProps?: DataZoneDomainProps;
   readonly rootDomainUnitId?: string;
+}
+/** Optional cross-account grant wiring for {@link CommonDomainHelper.createCustomResourceRole}. */
+interface CreateCustomResourceRoleOptions {
+  /**
+   * ARNs this role itself is allowed to assume. Used for the associated-account replica of the
+   * domain's custom-resource role to assume into its own account's form-type bridge role -- see
+   * {@link CommonDomainHelper.createFormTypeBridgeRoles}. This role is never itself the target
+   * of a cross-account trust statement; only the narrow bridge role is.
+   */
+  readonly assumableRoleArns?: string[];
 }
 export interface CommonDomainHelperProps {
   readonly naming: IMdaaResourceNaming;
@@ -650,7 +670,9 @@ export class CommonDomainHelper {
     roleName: string,
     account: string,
     allowedPolicyArns: string[],
+    options?: CreateCustomResourceRoleOptions,
   ) {
+    const assumableRoleArns = options?.assumableRoleArns;
     const customResourceRole = new MdaaRole(scope, 'custom-resource-role', {
       naming: this.props.naming,
       roleName: roleName,
@@ -659,6 +681,14 @@ export class CommonDomainHelper {
     });
 
     const statements: PolicyStatement[] = [
+      ...(assumableRoleArns && assumableRoleArns.length > 0
+        ? [
+            new PolicyStatement({
+              resources: assumableRoleArns,
+              actions: ['sts:AssumeRole'],
+            }),
+          ]
+        : []),
       // DataZone read permissions
       new PolicyStatement({
         resources: ['*'],
@@ -825,6 +855,7 @@ export class CommonDomainHelper {
               `domain-ram-association-monitor-${associatedAccountName}`,
               domainRamShare,
               associatedAccountProps.account,
+              domain.attrArn,
             );
 
             const associatedAccountCdkUserProfile = this.createAdoptableIamRoleUserProfile(
@@ -890,6 +921,7 @@ export class CommonDomainHelper {
     id: string,
     domainRamShare: CfnResourceShare,
     associatedAccount: string,
+    resourceArn?: string,
   ) {
     const searchUserProfileStatements = [
       new PolicyStatement({
@@ -914,10 +946,13 @@ export class CommonDomainHelper {
       handlerProps: {
         resourceShareArn: domainRamShare.attrArn,
         associatedEntity: associatedAccount,
+        ...(resourceArn ? { resourceArn } : {}),
       },
       naming: this.props.naming,
       pascalCaseProperties: false,
-      handlerTimeout: Duration.seconds(120),
+      // 30s initial sleep, then polling the PRINCIPAL and (when resourceArn is set)
+      // RESOURCE associations until both are ASSOCIATED.
+      handlerTimeout: Duration.minutes(5),
       environment: {
         LOG_LEVEL: 'INFO',
       },
@@ -1613,6 +1648,7 @@ export class CommonDomainHelper {
       domainBucketUsagePolicy: MdaaManagedPolicy;
     },
     customResourceRoleName: string,
+    formTypeBridgeRoleNameBase?: string,
   ): DomainConfig {
     const domainConfigProps: DomainConfigProps = {
       naming: this.props.naming,
@@ -1632,7 +1668,16 @@ export class CommonDomainHelper {
       createConfigParams: true,
       blueprintIds: domainData.blueprintIds,
     };
-    return new DomainConfig(scope, `domain-config-${domainName}`, domainConfigProps);
+    // formTypeBridgeRoleNameBase is only ever set on the SageMaker (V2) path (V1 never passes
+    // formTypeBridgeAccountIds to createCustomResourceRoleAndProfile, so this stays undefined
+    // there) -- use the SMUS-specific subtype only then, so a V1 domain's own DomainConfig
+    // instance never carries the field.
+    return formTypeBridgeRoleNameBase
+      ? new SageMakerDomainConfig(scope, `domain-config-${domainName}`, {
+          ...domainConfigProps,
+          formTypeBridgeRoleNameBase,
+        })
+      : new DomainConfig(scope, `domain-config-${domainName}`, domainConfigProps);
   }
 
   // Creates custom resource role and user profile
@@ -1642,16 +1687,34 @@ export class CommonDomainHelper {
     domain: CfnDomain,
     domainKmsUsagePolicy: ManagedPolicy,
     domainProps: BaseDomainProps,
-  ): { roleName: string; role: IRole } {
+    // Accounts to create a form-type bridge role for (see createFormTypeBridgeRoles). Only the
+    // SageMaker (V2) domain path passes this: V1's associated-account stacks never create the
+    // identically-named custom-resource role replica the bridge role would trust, so creating
+    // one for V1 would reference a role that doesn't exist, which fails synth/deploy.
+    formTypeBridgeAccountIds?: string[],
+  ): { roleName: string; role: IRole; formTypeBridgeRoleNameBase?: string } {
     const customResourceRoleName = this.props.naming
       .withResourceType(MdaaResourceType.IAM_ROLE)
       .resourceName(`${domainName}-custom-resource`, 64);
+    // This role is shared as handlerRole by every custom resource in this domain (form type,
+    // glossary, glossary term, project membership, ...), so it must NOT carry cross-account
+    // trust -- that would let any associated account's replica act through all of them, not
+    // just the one action (CreateFormType) that needs the cross-account hop. See
+    // createFormTypeBridgeRoles for the narrowly-scoped role that carries that trust instead.
     const customResourceRole = this.createCustomResourceRole(
       scope,
       domainName,
       customResourceRoleName,
       this.props.account,
       [domainKmsUsagePolicy.managedPolicyArn],
+    );
+    const formTypeBridgeRoleNameBase = this.createFormTypeBridgeRoles(
+      scope,
+      domainName,
+      customResourceRoleName,
+      domain,
+      domainProps,
+      formTypeBridgeAccountIds,
     );
 
     domainKmsUsagePolicy.attachToRole(customResourceRole);
@@ -1716,6 +1779,127 @@ export class CommonDomainHelper {
       domainProps,
     );
 
-    return { roleName: customResourceRoleName, role: customResourceRole };
+    return { roleName: customResourceRoleName, role: customResourceRole, formTypeBridgeRoleNameBase };
+  }
+
+  /**
+   * Creates one narrowly-scoped role per associated account, in the domain-owning account,
+   * trusted only by that account's own identically-named custom-resource role replica and
+   * permitted only CreateFormType/GetFormType/DeleteFormType. This is the cross-account hop's
+   * own role, deliberately kept separate from the shared custom-resource role (which is
+   * handlerRole for every other custom resource in this domain) so that:
+   *  - an associated account's replica can only reach ITS OWN account's bridge role, not
+   *    another associated account's -- it cannot act as owner of another member account's
+   *    projects;
+   *  - even though handlerRole (shared by glossary/glossary-term/etc.) is granted
+   *    sts:AssumeRole on this bridge role, assuming it only yields these three narrow
+   *    DataZone actions, not the shared role's full permission set.
+   *
+   * Returns the role name base (<=51 chars) that each bridge role's name is
+   * `${base}-${associatedAccountId}` from, published via DomainConfig so a project construct
+   * in an associated account can deterministically reconstruct its own bridge role's ARN from
+   * its own account id plus this base -- see SagemakerProjectL3Construct's assumeRoleArn.
+   * Returns undefined when there are no associated accounts (nothing to bridge for).
+   */
+  protected createFormTypeBridgeRoles(
+    scope: Construct,
+    domainName: string,
+    customResourceRoleName: string,
+    domain: CfnDomain,
+    domainProps: BaseDomainProps,
+    accountIds?: string[],
+  ): string | undefined {
+    const associatedAccountIds = Array.from(new Set(accountIds ?? []));
+    if (associatedAccountIds.length === 0) {
+      return undefined;
+    }
+
+    const formTypeBridgeRoleNameBase = this.props.naming
+      .withResourceType(MdaaResourceType.IAM_ROLE)
+      .resourceName(`${domainName}-form-type-bridge`, 51);
+
+    associatedAccountIds.forEach(associatedAccountId => {
+      // Trust the account, narrowed to the one replica role via aws:PrincipalArn, rather than
+      // an ArnPrincipal naming that role directly. The replica is created in that account's
+      // own stack, which depends on (and reads SSM config from) this domain stack, so on a
+      // first deploy -- or when a new account is added to associatedAccounts on an existing
+      // domain -- this role is created before its replica exists. IAM rejects an ArnPrincipal
+      // referencing a role that doesn't exist yet ("Invalid principal in policy"); an
+      // AccountPrincipal with a condition is accepted regardless, and (unlike an ArnPrincipal,
+      // which IAM resolves to the role's unique ID at save time) keeps matching if that
+      // replica is ever deleted and recreated.
+      const replicaRoleArn = `arn:${this.props.partition}:iam::${associatedAccountId}:role/${customResourceRoleName}`;
+      const bridgeRole = new MdaaRole(scope, `form-type-bridge-role-${associatedAccountId}`, {
+        naming: this.props.naming,
+        roleName: SageMakerDomainConfig.formTypeBridgeRoleName(formTypeBridgeRoleNameBase, associatedAccountId),
+        verbatimRoleName: true,
+        assumedBy: new AccountPrincipal(associatedAccountId).withConditions({
+          ArnEquals: { 'aws:PrincipalArn': replicaRoleArn },
+        }),
+      });
+      const bridgePolicy = new MdaaManagedPolicy(scope, `form-type-bridge-policy-${associatedAccountId}`, {
+        naming: this.props.naming,
+        managedPolicyName: `form-type-bridge-${domainName}-${associatedAccountId}`,
+        statements: [
+          // These actions don't support resource-level permissions (see the AwsSolutions-IAM5
+          // suppression below), so a scoped Resource would never match.
+          new PolicyStatement({
+            resources: ['*'],
+            actions: ['datazone:CreateFormType', 'datazone:GetFormType', 'datazone:DeleteFormType'],
+          }),
+        ],
+      });
+      bridgePolicy.attachToRole(bridgeRole);
+      MdaaNagSuppressions.addCodeResourceSuppressions(bridgePolicy, [
+        {
+          id: 'AwsSolutions-IAM5',
+          reason:
+            'CreateFormType/GetFormType/DeleteFormType do not support resource-level permissions ' +
+            '(https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondatazone.html).',
+        },
+      ]);
+
+      // SagemakerProjectL3Construct makes this bridge role PROJECT_OWNER of each project it
+      // creates a cross-account form type for (project.addOwnerUser). That path's
+      // check_user_profile raises unless a profile for this role already exists or the
+      // domain's userAssignment is AUTOMATIC -- and nothing calls DataZone as this role until
+      // CreateFormType itself does, so a profile would otherwise never exist in time. Create
+      // one explicitly, the same way the shared custom-resource role's profile is created
+      // above, rather than depending on assignment mode or call ordering.
+      const bridgeUserProfile = this.createAdoptableIamRoleUserProfile(
+        scope,
+        `form-type-bridge-user-profile-${associatedAccountId}`,
+        domain.attrId,
+        bridgeRole.roleArn,
+      );
+
+      // Being made PROJECT_OWNER of a project requires ADD_TO_PROJECT_MEMBER_POOL, the same
+      // grant the shared custom-resource role's profile receives above -- without it,
+      // CfnProjectMembership for this role is rejected by DataZone's authorization check.
+      const bridgeAuthId = `form-type-bridge-role-auth-${associatedAccountId}`;
+      this.createAuthorizationPolicies(
+        bridgeAuthId,
+        scope,
+        domain.attrId,
+        domain.attrRootDomainUnitId,
+        {
+          [bridgeAuthId]: {
+            policyType: 'ADD_TO_PROJECT_MEMBER_POOL',
+            principals: [
+              {
+                userIdentifier: {
+                  name: `form-type-bridge-${associatedAccountId}`,
+                  identifier: bridgeUserProfile.attrId,
+                },
+              },
+            ],
+            includeChildDomainUnits: true,
+          },
+        },
+        domainProps,
+      );
+    });
+
+    return formTypeBridgeRoleNameBase;
   }
 }

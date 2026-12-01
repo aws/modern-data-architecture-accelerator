@@ -15,6 +15,7 @@ import {
   MdaaDatazoneProject,
   MdaaDatazoneProjectProps,
   MdaaDatazoneProjectRoleTagger,
+  SageMakerDomainConfig,
 } from '@aws-mdaa/datazone-constructs';
 import { MdaaSecurityGroupRuleProps } from '@aws-mdaa/ec2-constructs';
 import {
@@ -534,7 +535,7 @@ export interface DataOpsSageMakerProps {
   /** SSM parameter name containing domain configuration. */
   readonly domainConfigSSMParam?: string;
   /** Direct domain configuration object. */
-  readonly domainConfig?: DomainConfig;
+  readonly domainConfig?: SageMakerDomainConfig;
   /** Auto-assign data admin roles as project owners. */
   readonly createDataAdminOwners?: boolean;
   /** SageMaker project configuration for DataOps integration. */

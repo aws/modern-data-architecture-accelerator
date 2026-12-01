@@ -7,7 +7,7 @@ import { MdaaAppConfigParser, MdaaAppConfigParserProps, MdaaBaseConfigContents }
 import { Schema } from 'ajv';
 import { Stack } from 'aws-cdk-lib';
 
-import { DomainConfig } from '@aws-mdaa/datazone-constructs';
+import { SageMakerDomainConfig } from '@aws-mdaa/datazone-constructs';
 import * as configSchema from './config-schema.json';
 import {
   NamedProfileEnvironmentConfigs,
@@ -22,11 +22,18 @@ export interface SagemakerProjectConfigContents extends MdaaBaseConfigContents {
    * pulled from SSM and APIs. If omitted, the full domainConfig object must be
    * provided instead.
    *
-   * Use cases: Dynamic domain config resolution; Decoupled domain/project deployments
+   * A full SSM parameter ARN reads the domain config from the account in the ARN and treats
+   * that account as the domain's account. This is required for a project in an associated
+   * account that declares `metadataForms`. A plain parameter name reads from this module's
+   * own account. The ARN form requires a SageMaker (V2) domain whose domain module -- including
+   * its associated-account stacks, not just the main domain stack -- has been redeployed since
+   * it gained cross-account `metadataForms` support; a DataZone (V1) domain does not support it.
+   *
+   * Use cases: Dynamic domain config resolution; Decoupled domain/project deployments; cross-account SMUS/DataZone projects declaring metadataForms
    *
    * AWS: SSM Parameter Store for SageMaker domain configuration
    *
-   * Validation: Optional; valid SSM parameter name; mutually exclusive with domainConfig
+   * Validation: Optional; valid SSM parameter name or ARN; mutually exclusive with domainConfig
    */
   readonly domainConfigSSMParam?: string;
   /**
@@ -38,9 +45,9 @@ export interface SagemakerProjectConfigContents extends MdaaBaseConfigContents {
    *
    * AWS: SageMaker (DataZone V2) domain configuration
    *
-   * Validation: Optional; valid DomainConfig; mutually exclusive with domainConfigSSMParam
+   * Validation: Optional; valid SageMakerDomainConfig; mutually exclusive with domainConfigSSMParam
    */
-  readonly domainConfig?: DomainConfig;
+  readonly domainConfig?: SageMakerDomainConfig;
   /**
    * SageMaker projects to create in the domain. Each project references a
    * project profile and can include data sources and membership assignments.
@@ -80,7 +87,7 @@ export interface SagemakerProjectConfigContents extends MdaaBaseConfigContents {
 
 export class SagemakerProjectConfigParser extends MdaaAppConfigParser<SagemakerProjectConfigContents> {
   readonly domainConfigSSMParam?: string;
-  readonly domainConfig?: DomainConfig;
+  readonly domainConfig?: SageMakerDomainConfig;
   readonly projects?: NamedSageMakerProjects;
   readonly projectProfiles?: NamedProjectProfiles;
   readonly projectProfileEnvironmentsTemplates?: { [name: string]: NamedProfileEnvironmentConfigs };

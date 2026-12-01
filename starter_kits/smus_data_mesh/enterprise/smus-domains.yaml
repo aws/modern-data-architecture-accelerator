@@ -108,6 +108,10 @@ domains:
         account: '{{context:team2_account}}'
         createCdkUser: true
 
+        # team2's project declares metadataForms, so it needs a form-type bridge role in the
+        # enterprise account to create them (team1's project does not, so it omits this).
+        createFormTypeBridge: true
+
         # Blueprint provisioning roles for the team2 account
         blueprintProvisioningRoles:
           - name: '{{org}}-{{env}}-team2-com-roles-ddb-bp-prov'

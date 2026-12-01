@@ -1078,6 +1078,47 @@ describe('DataZone L3 Construct Tests', () => {
       template.hasResourceProperties('AWS::IAM::Role', {
         RoleName: customResourceRoleName,
       });
+
+      // DataZone (V1) domains never create the associated-account custom-resource role
+      // replica a form-type bridge role would trust (unlike SageMaker/V2 domains), so no
+      // bridge role is created here even with associatedAccounts set -- doing so would
+      // reference a role that doesn't exist and fail at deploy.
+      const formTypeBridgeRoleNameBase = testApp.naming
+        .withResourceType(MdaaResourceType.IAM_ROLE)
+        .resourceName('test-domain-form-type-bridge', 51);
+      template.hasResourceProperties('AWS::IAM::Role', {
+        RoleName: customResourceRoleName,
+        AssumeRolePolicyDocument: {
+          Statement: [
+            {
+              Action: 'sts:AssumeRole',
+              Effect: 'Allow',
+              Principal: { Service: 'lambda.amazonaws.com' },
+            },
+          ],
+        },
+      });
+      ['123456789012', '123456789013'].forEach(associatedAccountId => {
+        const roles = template.findResources('AWS::IAM::Role', {
+          Properties: { RoleName: `${formTypeBridgeRoleNameBase}-${associatedAccountId}` },
+        });
+        expect(Object.keys(roles)).toHaveLength(0);
+      });
+
+      // The domain RAM-share association monitor for acc1 (createCdkUser: true) is given
+      // the domain's own ARN as resourceArn, so it also waits for the RESOURCE-type RAM
+      // association (not just PRINCIPAL) before the CDK user profile is created.
+      const [domainLogicalId] = Object.keys(template.findResources('AWS::DataZone::Domain'));
+      expect(domainLogicalId).toBeDefined();
+      template.hasResourceProperties('Custom::RamAssociationMonitor', {
+        associatedEntity: '123456789012',
+        resourceArn: { 'Fn::GetAtt': [domainLogicalId, 'Arn'] },
+      });
+      // Polling both association types needs more headroom than the pre-fix 120s.
+      template.hasResourceProperties('AWS::Lambda::Function', {
+        Handler: 'monitor_ram_association.lambda_handler',
+        Timeout: 300,
+      });
     });
 
     test('should create domain unit owners for associated accounts', () => {
@@ -1724,6 +1765,23 @@ describe('DataZone L3 Construct Tests', () => {
       expect(template).toBeDefined();
 
       template.resourceCountIs('AWS::DataZone::Domain', 1);
+      // With no associatedAccounts, the custom-resource role's trust policy stays
+      // Lambda-only -- no cross-account ArnPrincipal statements are added.
+      const customResourceRoleName = testApp.naming
+        .withResourceType(MdaaResourceType.IAM_ROLE)
+        .resourceName('test-domain-custom-resource', 64);
+      template.hasResourceProperties('AWS::IAM::Role', {
+        RoleName: customResourceRoleName,
+        AssumeRolePolicyDocument: {
+          Statement: [
+            {
+              Action: 'sts:AssumeRole',
+              Effect: 'Allow',
+              Principal: { Service: 'lambda.amazonaws.com' },
+            },
+          ],
+        },
+      });
     });
 
     test('Creates domain with users and groups', () => {
@@ -2709,6 +2767,7 @@ describe('DataZone L3 Construct Tests', () => {
                   provisioningRole: { arn: 'arn:test-partition:iam::123456789012:role/test-provisioning-role' },
                 },
                 createCdkUser: true,
+                createFormTypeBridge: true,
                 glueCatalogKmsKeyArn: 'arn:test-partition:kms:test-region:123456789012:key/test-key',
               },
               acc2: {
@@ -2719,6 +2778,7 @@ describe('DataZone L3 Construct Tests', () => {
                   provisioningRole: { arn: 'arn:test-partition:iam::123456789012:role/test-provisioning-role' },
                 },
                 createCdkUser: false,
+                createFormTypeBridge: true,
                 glueCatalogKmsKeyArn: 'arn:test-partition:kms:test-region:123456789013:key/test-key',
               },
             },
@@ -2731,10 +2791,51 @@ describe('DataZone L3 Construct Tests', () => {
       const template = Template.fromStack(stack);
       expect(template).toBeDefined();
       // console.log(JSON.stringify(template, undefined, 2));
-      // Verify only one CDK user profile is created (acc1 has createCdkUser: true)
-      template.resourceCountIs('AWS::DataZone::UserProfile', 3); // admin + acc1
-      // custom-resource role + acc1 CDK user profiles are adoptable (#1362)
-      assertUserProfileAdoptionWiring(template, 2);
+      // Verify only one CDK user profile is created (acc1 has createCdkUser: true), plus one
+      // form-type bridge role profile per associated account opted in via createFormTypeBridge
+      // (acc1 + acc2 both set it here)
+      template.resourceCountIs('AWS::DataZone::UserProfile', 5); // admin + acc1 + bridge(acc1) + bridge(acc2)
+      // custom-resource role + acc1 CDK user + acc1/acc2 form-type bridge role profiles are adoptable (#1362)
+      assertUserProfileAdoptionWiring(template, 4);
+
+      // Each associated account's bridge role gets its own UserProfile, identified by the
+      // bridge role's own ARN, and that profile is granted ADD_TO_PROJECT_MEMBER_POOL -- the
+      // authorization control that lets the bridge role become PROJECT_OWNER. A test that only
+      // counts UserProfile/adoption resources (above) would still pass if this grant were
+      // removed, or if it pointed at the wrong profile.
+      type TemplateResource = { Type: string; Properties?: Record<string, unknown> };
+      const templateJson = template.toJSON() as { Resources: Record<string, TemplateResource> };
+      ['123456789012', '123456789013'].forEach(accountId => {
+        const bridgeRoleEntry = Object.entries(templateJson.Resources).find(
+          ([id, res]) => res.Type === 'AWS::IAM::Role' && id.toLowerCase().includes(`formtypebridgerole${accountId}`),
+        );
+        expect(bridgeRoleEntry).toBeDefined();
+        const [bridgeRoleLogicalId] = bridgeRoleEntry as [string, TemplateResource];
+
+        const bridgeProfileEntry = Object.entries(templateJson.Resources).find(([, res]) => {
+          const userIdentifier = res.Properties?.UserIdentifier as { 'Fn::GetAtt'?: string[] } | undefined;
+          return (
+            res.Type === 'AWS::DataZone::UserProfile' && userIdentifier?.['Fn::GetAtt']?.[0] === bridgeRoleLogicalId
+          );
+        });
+        expect(bridgeProfileEntry).toBeDefined();
+        const [bridgeProfileLogicalId] = bridgeProfileEntry as [string, TemplateResource];
+
+        const getGrantPrincipalUserIdentifier = (res: TemplateResource) => {
+          const principal = res.Properties?.Principal as { User?: { UserIdentifier?: { 'Fn::GetAtt'?: string[] } } };
+          return principal?.User?.UserIdentifier;
+        };
+        const grantEntry = Object.values(templateJson.Resources).find(
+          res =>
+            res.Type === 'AWS::DataZone::PolicyGrant' &&
+            res.Properties?.PolicyType === 'ADD_TO_PROJECT_MEMBER_POOL' &&
+            getGrantPrincipalUserIdentifier(res)?.['Fn::GetAtt']?.[0] === bridgeProfileLogicalId,
+        );
+        expect(grantEntry).toBeDefined();
+        expect(getGrantPrincipalUserIdentifier(grantEntry as TemplateResource)).toEqual({
+          'Fn::GetAtt': [bridgeProfileLogicalId, 'Id'],
+        });
+      });
       // Associated-account custom-resource role profiles live in the second-stage stack
       const userProfileStack = construct.node.tryFindChild('user-profile-stack') as Stack;
       expect(userProfileStack).toBeDefined();
@@ -2781,6 +2882,165 @@ describe('DataZone L3 Construct Tests', () => {
       template.hasResourceProperties('AWS::IAM::Role', {
         RoleName: customResourceRoleName,
       });
+
+      // The general custom-resource role is handlerRole for every other custom resource in
+      // this domain (glossary, glossary term, ...), so it stays Lambda-only even with
+      // associatedAccounts set -- cross-account trust lives only on the narrow per-account
+      // form-type bridge role below.
+      template.hasResourceProperties('AWS::IAM::Role', {
+        RoleName: customResourceRoleName,
+        AssumeRolePolicyDocument: {
+          Statement: [
+            {
+              Action: 'sts:AssumeRole',
+              Effect: 'Allow',
+              Principal: { Service: 'lambda.amazonaws.com' },
+            },
+          ],
+        },
+      });
+
+      // Each associated account gets its own narrowly-scoped form-type bridge role in the
+      // domain account, trusted only by that one account's custom-resource role replica.
+      const formTypeBridgeRoleNameBase = testApp.naming
+        .withResourceType(MdaaResourceType.IAM_ROLE)
+        .resourceName('test-domain-form-type-bridge', 51);
+      ['123456789012', '123456789013'].forEach(associatedAccountId => {
+        // Trust is the account root narrowed by aws:PrincipalArn to the one replica role --
+        // not an ArnPrincipal naming that role directly, which IAM would reject if the
+        // replica doesn't exist yet (see the thread on common-domain-helper.ts:675).
+        template.hasResourceProperties('AWS::IAM::Role', {
+          RoleName: `${formTypeBridgeRoleNameBase}-${associatedAccountId}`,
+          AssumeRolePolicyDocument: {
+            Statement: [
+              {
+                Action: 'sts:AssumeRole',
+                Effect: 'Allow',
+                Principal: { AWS: `arn:test-partition:iam::${associatedAccountId}:root` },
+                Condition: {
+                  ArnEquals: {
+                    'aws:PrincipalArn': `arn:test-partition:iam::${associatedAccountId}:role/${customResourceRoleName}`,
+                  },
+                },
+              },
+            ],
+          },
+        });
+        // Narrow to only the three form-type actions -- not the general role's full
+        // DataZone/glossary/KMS permission set.
+        template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+          PolicyDocument: {
+            Statement: [
+              {
+                Action: ['datazone:CreateFormType', 'datazone:GetFormType', 'datazone:DeleteFormType'],
+                Effect: 'Allow',
+                Resource: '*',
+              },
+            ],
+          },
+        });
+      });
+
+      // The reverse direction: each associated account's own replica of the custom-resource
+      // role is granted sts:AssumeRole on ITS OWN account's bridge role only -- not the other
+      // associated account's bridge role, and not the general enterprise custom-resource role
+      // -- so one associated account cannot reach another's projects.
+      [
+        { stack: crossAccountStack1, accountId: '123456789012' },
+        { stack: crossAccountStack2, accountId: '123456789013' },
+      ].forEach(({ stack, accountId }) => {
+        const bridgeRoleArn = `arn:test-partition:iam::test-account:role/${formTypeBridgeRoleNameBase}-${accountId}`;
+        Template.fromStack(stack).hasResourceProperties('AWS::IAM::ManagedPolicy', {
+          PolicyDocument: {
+            Statement: Match.arrayWith([
+              {
+                Action: 'sts:AssumeRole',
+                Effect: 'Allow',
+                Resource: bridgeRoleArn,
+              },
+            ]),
+          },
+        });
+      });
+    });
+
+    test('does not create a form-type bridge role for an associated account that omits createFormTypeBridge', () => {
+      const crossAccountStack1 = new Stack(testApp, 'cross-account-stack-no-bridge-1', {
+        env: { account: '123456789012' },
+      });
+      const crossAccountStack2 = new Stack(testApp, 'cross-account-stack-no-bridge-2', {
+        env: { account: '123456789013' },
+      });
+      const props: DataZoneL3ConstructProps = {
+        roleHelper,
+        naming: testApp.naming,
+        lakeformationManageAccessRole: { arn: 'arn:test-partition:iam::123456789012:role/test-role' },
+        crossAccountStacks: {
+          '123456789012': { 'test-region': crossAccountStack1 },
+          '123456789013': { 'test-region': crossAccountStack2 },
+        },
+        sageMakerDomains: {
+          'test-domain': {
+            description: 'Test domain with an associated account that never opts into the form-type bridge',
+            dataAdminRole: { name: 'admin' },
+            userAssignment: 'MANUAL',
+            tooling: {
+              vpcId: 'test-vpc',
+              subnetIds: ['subnet-id-1', 'subnet-id2'],
+              provisioningRole: { arn: 'arn:test-partition:iam::123456789012:role/test-provisioning-role' },
+            },
+            associatedAccounts: {
+              // Opts in: should get a bridge role.
+              acc1: {
+                account: '123456789012',
+                tooling: {
+                  vpcId: 'test-vpc',
+                  subnetIds: ['subnet-id-1', 'subnet-id2'],
+                  provisioningRole: { arn: 'arn:test-partition:iam::123456789012:role/test-provisioning-role' },
+                },
+                createFormTypeBridge: true,
+                glueCatalogKmsKeyArn: 'arn:test-partition:kms:test-region:123456789012:key/test-key',
+              },
+              // Omits createFormTypeBridge entirely: no project in this account declares
+              // metadataForms, so it should get no bridge role, policy, UserProfile, grant, or
+              // sts:AssumeRole statement on its own custom-resource role replica.
+              acc2: {
+                account: '123456789013',
+                tooling: {
+                  vpcId: 'test-vpc',
+                  subnetIds: ['subnet-id-1', 'subnet-id2'],
+                  provisioningRole: { arn: 'arn:test-partition:iam::123456789012:role/test-provisioning-role' },
+                },
+                glueCatalogKmsKeyArn: 'arn:test-partition:kms:test-region:123456789013:key/test-key',
+              },
+            },
+          },
+        },
+      };
+
+      new DataZoneL3Construct(stack, 'test', props);
+      const template = Template.fromStack(stack);
+
+      const formTypeBridgeRoleNameBase = testApp.naming
+        .withResourceType(MdaaResourceType.IAM_ROLE)
+        .resourceName('test-domain-form-type-bridge', 51);
+      // acc1 (opted in) gets its bridge role; acc2 (did not opt in) gets none.
+      template.hasResourceProperties('AWS::IAM::Role', {
+        RoleName: `${formTypeBridgeRoleNameBase}-123456789012`,
+      });
+      expect(
+        Object.keys(template.findResources('AWS::IAM::Role', { Properties: { RoleName: Match.anyValue() } })).filter(
+          id => id.toLowerCase().includes('formtypebridgerole123456789013'),
+        ),
+      ).toHaveLength(0);
+
+      // acc2's own custom-resource role replica gets no sts:AssumeRole statement at all.
+      const acc2Policies = Template.fromStack(crossAccountStack2).findResources('AWS::IAM::ManagedPolicy', {
+        Properties: {
+          PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Action: 'sts:AssumeRole' })]) },
+        },
+      });
+      expect(Object.keys(acc2Policies)).toHaveLength(0);
     });
 
     test('should create domain unit owners for associated accounts', () => {

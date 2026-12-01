@@ -3,6 +3,7 @@ Unit tests for create_glossary Lambda function.
 """
 import pytest
 from unittest.mock import patch
+from botocore.exceptions import ClientError
 
 import create_glossary
 
@@ -16,14 +17,29 @@ def glossary_props(glossary_name="TestGlossary", domain_id="dzd-test123", owning
     }
 
 
+def access_denied(operation_name):
+    return ClientError({"Error": {"Code": "AccessDeniedException", "Message": "not authorized"}}, operation_name)
+
+
+@pytest.fixture(autouse=True)
+def sleeps():
+    with patch.object(create_glossary.time, "sleep") as sleep:
+        yield sleep
+
+
+@pytest.fixture
+def mock_dz(mock_datazone_client):
+    # Real boto3 client methods carry __name__; MagicMock does not until set explicitly.
+    # call_datazone logs it on retry.
+    mock_datazone_client.create_glossary.__name__ = "create_glossary"
+    mock_datazone_client.update_glossary.__name__ = "update_glossary"
+    mock_datazone_client.create_glossary.return_value = {"id": "gls123"}
+    with patch.object(create_glossary, "datazone_client", mock_datazone_client):
+        yield mock_datazone_client
+
+
 class TestCreateGlossary:
     """Test cases for create_glossary module."""
-
-    @pytest.fixture
-    def mock_dz(self, mock_datazone_client):
-        mock_datazone_client.create_glossary.return_value = {"id": "gls123"}
-        with patch.object(create_glossary, "datazone_client", mock_datazone_client):
-            yield mock_datazone_client
 
     def test_create(self, mock_dz, lambda_context):
         event = {"RequestType": "Create", "ResourceProperties": glossary_props()}
@@ -220,3 +236,65 @@ class TestCreateGlossary:
             create_glossary.lambda_handler(
                 {"RequestType": "Bogus", "ResourceProperties": glossary_props()}, lambda_context
             )
+
+
+class TestTransientRetry:
+    """handlerRole's glossary project grant can take a few seconds to become
+    authoritative after the CfnProjectMembership that creates it reports CREATE_COMPLETE."""
+
+    def test_create_retries_access_denied_until_the_project_grant_propagates(self, mock_dz, lambda_context, sleeps):
+        mock_dz.create_glossary.side_effect = [access_denied("CreateGlossary"), {"id": "gls123"}]
+        event = {"RequestType": "Create", "ResourceProperties": glossary_props()}
+
+        response = create_glossary.lambda_handler(event, lambda_context)
+
+        assert response["PhysicalResourceId"] == "gls123"
+        assert mock_dz.create_glossary.call_count == 2
+        sleeps.assert_called_once_with(1)
+
+    def test_update_retries_access_denied_until_the_project_grant_propagates(self, mock_dz, lambda_context, sleeps):
+        mock_dz.update_glossary.side_effect = [access_denied("UpdateGlossary"), {"id": "gls123"}]
+        event = {
+            "RequestType": "Update",
+            "PhysicalResourceId": "gls123",
+            "ResourceProperties": glossary_props(),
+            "OldResourceProperties": glossary_props(),
+        }
+
+        response = create_glossary.lambda_handler(event, lambda_context)
+
+        assert response["PhysicalResourceId"] == "gls123"
+        assert mock_dz.update_glossary.call_count == 2
+        sleeps.assert_called_once_with(1)
+
+    def test_raises_access_denied_that_outlasts_the_retries(self, mock_dz, lambda_context, sleeps):
+        mock_dz.create_glossary.side_effect = access_denied("CreateGlossary")
+        event = {"RequestType": "Create", "ResourceProperties": glossary_props()}
+
+        with pytest.raises(ClientError, match="AccessDeniedException"):
+            create_glossary.lambda_handler(event, lambda_context)
+
+        assert mock_dz.create_glossary.call_count == len(create_glossary.TRANSIENT_RETRY_DELAYS) + 1
+        assert [c.args[0] for c in sleeps.call_args_list] == list(create_glossary.TRANSIENT_RETRY_DELAYS)
+
+    def test_delete_retries_access_denied_on_disable_until_the_project_grant_propagates(
+        self, mock_dz, lambda_context, sleeps
+    ):
+        mock_dz.update_glossary.side_effect = [access_denied("UpdateGlossary"), {"id": "gls123"}]
+        event = {"RequestType": "Delete", "PhysicalResourceId": "gls123", "ResourceProperties": glossary_props()}
+
+        create_glossary.lambda_handler(event, lambda_context)
+
+        assert mock_dz.update_glossary.call_count == 2
+        mock_dz.delete_glossary.assert_called_once_with(domainIdentifier="dzd-test123", identifier="gls123")
+        sleeps.assert_called_once_with(1)
+
+    def test_does_not_retry_other_errors(self, mock_dz, sleeps):
+        mock_dz.create_glossary.side_effect = ClientError(
+            {"Error": {"Code": "ThrottlingException", "Message": "slow down"}}, "CreateGlossary"
+        )
+
+        with pytest.raises(ClientError, match="ThrottlingException"):
+            create_glossary.call_datazone(mock_dz.create_glossary)
+
+        sleeps.assert_not_called()

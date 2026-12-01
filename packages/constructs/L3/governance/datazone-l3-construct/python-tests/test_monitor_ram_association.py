@@ -132,6 +132,61 @@ class TestMonitorRamAssociation:
         with pytest.raises(Exception, match="Unable to parse associatedEntity from event"):
             monitor_ram_association.lambda_handler(event, lambda_context)
 
+    @patch('monitor_ram_association.ram_client')
+    @patch('monitor_ram_association.time.sleep')
+    def test_lambda_handler_waits_for_resource_association_when_resource_arn_set(
+        self, mock_sleep, mock_client, aws_credentials, lambda_context
+    ):
+        """When resourceArn is set, the handler also polls the RESOURCE-type association."""
+        event = {
+            'RequestType': 'Create',
+            'ResourceProperties': {
+                'resourceShareArn': 'arn:aws:ram:us-east-1:123456789012:resource-share/test-share',
+                'associatedEntity': 'arn:aws:organizations::123456789012:account/o-abc123/987654321098',
+                'resourceArn': 'arn:aws:datazone:us-east-1:123456789012:domain/dzd-test123',
+            }
+        }
+
+        mock_client.get_resource_share_associations.side_effect = [
+            {'resourceShareAssociations': [{'status': 'ASSOCIATED'}]},  # PRINCIPAL
+            {'resourceShareAssociations': [{'status': 'ASSOCIATING'}]},  # RESOURCE, not yet
+            {'resourceShareAssociations': [{'status': 'ASSOCIATED'}]},  # RESOURCE, done
+        ]
+
+        result = monitor_ram_association.lambda_handler(event, lambda_context)
+
+        assert mock_client.get_resource_share_associations.call_count == 3
+        resource_calls = [
+            c for c in mock_client.get_resource_share_associations.call_args_list if c.kwargs['associationType'] == 'RESOURCE'
+        ]
+        assert len(resource_calls) == 2
+        assert resource_calls[0].kwargs['resourceArn'] == 'arn:aws:datazone:us-east-1:123456789012:domain/dzd-test123'
+        assert result['Status'] == '200'
+
+    @patch('monitor_ram_association.ram_client')
+    @patch('monitor_ram_association.time.sleep')
+    def test_lambda_handler_raises_immediately_on_failed_principal_association(
+        self, mock_sleep, mock_client, aws_credentials, lambda_context
+    ):
+        """A FAILED association must raise immediately, not poll until the Lambda timeout."""
+        event = {
+            'RequestType': 'Create',
+            'ResourceProperties': {
+                'resourceShareArn': 'arn:aws:ram:us-east-1:123456789012:resource-share/test-share',
+                'associatedEntity': 'arn:aws:organizations::123456789012:account/o-abc123/987654321098'
+            }
+        }
+
+        mock_client.get_resource_share_associations.return_value = {
+            'resourceShareAssociations': [{'status': 'FAILED', 'statusMessage': 'invalid principal'}]
+        }
+
+        with pytest.raises(Exception, match="PRINCIPAL association failed: invalid principal"):
+            monitor_ram_association.lambda_handler(event, lambda_context)
+
+        # Only the unconditional 30s startup sleep — no 5s polling retry after a FAILED status.
+        mock_sleep.assert_called_once_with(30)
+
     @patch('monitor_ram_association.time.sleep')
     def test_lambda_handler_delete_request(self, mock_sleep, aws_credentials, lambda_context):
         """Test lambda handler with Delete request (should return None)."""

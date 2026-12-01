@@ -9126,13 +9126,13 @@ Validation: Optional; valid KMS key ARN
 | **Additional properties** | Not allowed                         |
 | **Defined in**            | #/definitions/DataOpsSageMakerProps |
 
-| Property                                                                           | Pattern | Type    | Deprecated | Definition                                      | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------- | ------- | ------- | ---------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [createDataAdminOwners](#sagemaker_createDataAdminOwners )                       | No      | boolean | No         | -                                               | Auto-assign data admin roles as project owners.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| - [domainConfig](#sagemaker_domainConfig )                                         | No      | object  | No         | Same as [domainConfig](#datazone_domainConfig ) | Direct domain configuration object.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| - [domainConfigSSMParam](#sagemaker_domainConfigSSMParam )                         | No      | string  | No         | -                                               | SSM parameter name containing domain configuration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| + [project](#sagemaker_project )                                                   | No      | object  | No         | In #/definitions/SageMakerProjectProps          | SageMaker project configuration for DataOps integration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| - [subscriptionAuthorizedRoleGroups](#sagemaker_subscriptionAuthorizedRoleGroups ) | No      | array   | No         | -                                               | Role groups from this config that receive every table the SageMaker Unified Studio project<br />subscribes to. Each listed role is tagged \`AmazonDataZoneProject=<projectId>\`, the tag SMUS<br />grants subscriptions by, and gets decrypt access, through Glue only, to the domain's Glue<br />catalog keys. The tag also makes the role a Lake Formation member of the project. Lake Formation<br />treats every principal carrying the tag key as opted in to Lake Formation permissions for all<br />Data Catalog resources, so a listed role stops receiving access through IAMAllowedPrincipals or<br />hybrid access mode on every table, not only the project's, and needs Lake Formation permissions<br />on each database and table it uses. A role can hold one project's tag, so deployment fails if a<br />listed role is already tagged for another project. The tag is removed when the role is unlisted<br />or the module is destroyed, while the role still holds this project's ID. Roles marked<br />\`immutable\` or \`sso\`, and roles referenced by a literal ARN in another account or by an IAM<br />Identity Center ARN or role name, are left out with a warning, so IAM Identity Center roles<br />cannot be authorized this way. Roles resolved at deploy time must be in the project's account.<br /><br />Use cases: Glue jobs and crawlers under projectExecutionRoles reading subscribed tables; Engineers and admins querying subscribed tables in Athena<br /><br />AWS: IAM role tag AmazonDataZoneProject, which SageMaker Unified Studio Lake Formation subscription grants match on<br /><br />Validation: Optional; list of 'projectExecutionRoles' \| 'dataEngineerRoles' \| 'dataAdminRoles'; listed roles must be in the project's account; an IAM Identity Center role referenced by a deploy-time value must be marked \`sso: true\`, or tagging it fails the deployment |
+| Property                                                                           | Pattern | Type    | Deprecated | Definition                             | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------- | ------- | ------- | ---------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [createDataAdminOwners](#sagemaker_createDataAdminOwners )                       | No      | boolean | No         | -                                      | Auto-assign data admin roles as project owners.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| - [domainConfig](#sagemaker_domainConfig )                                         | No      | object  | No         | In #/definitions/SageMakerDomainConfig | Direct domain configuration object.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| - [domainConfigSSMParam](#sagemaker_domainConfigSSMParam )                         | No      | string  | No         | -                                      | SSM parameter name containing domain configuration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| + [project](#sagemaker_project )                                                   | No      | object  | No         | In #/definitions/SageMakerProjectProps | SageMaker project configuration for DataOps integration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| - [subscriptionAuthorizedRoleGroups](#sagemaker_subscriptionAuthorizedRoleGroups ) | No      | array   | No         | -                                      | Role groups from this config that receive every table the SageMaker Unified Studio project<br />subscribes to. Each listed role is tagged \`AmazonDataZoneProject=<projectId>\`, the tag SMUS<br />grants subscriptions by, and gets decrypt access, through Glue only, to the domain's Glue<br />catalog keys. The tag also makes the role a Lake Formation member of the project. Lake Formation<br />treats every principal carrying the tag key as opted in to Lake Formation permissions for all<br />Data Catalog resources, so a listed role stops receiving access through IAMAllowedPrincipals or<br />hybrid access mode on every table, not only the project's, and needs Lake Formation permissions<br />on each database and table it uses. A role can hold one project's tag, so deployment fails if a<br />listed role is already tagged for another project. The tag is removed when the role is unlisted<br />or the module is destroyed, while the role still holds this project's ID. Roles marked<br />\`immutable\` or \`sso\`, and roles referenced by a literal ARN in another account or by an IAM<br />Identity Center ARN or role name, are left out with a warning, so IAM Identity Center roles<br />cannot be authorized this way. Roles resolved at deploy time must be in the project's account.<br /><br />Use cases: Glue jobs and crawlers under projectExecutionRoles reading subscribed tables; Engineers and admins querying subscribed tables in Athena<br /><br />AWS: IAM role tag AmazonDataZoneProject, which SageMaker Unified Studio Lake Formation subscription grants match on<br /><br />Validation: Optional; list of 'projectExecutionRoles' \| 'dataEngineerRoles' \| 'dataAdminRoles'; listed roles must be in the project's account; an IAM Identity Center role referenced by a deploy-time value must be marked \`sso: true\`, or tagging it fails the deployment |
 
 ### <a name="sagemaker_createDataAdminOwners"></a>14.1. Property `root > sagemaker > createDataAdminOwners`
 
@@ -9145,14 +9145,271 @@ Validation: Optional; valid KMS key ARN
 
 ### <a name="sagemaker_domainConfig"></a>14.2. Property `root > sagemaker > domainConfig`
 
-|                           |                                        |
-| ------------------------- | -------------------------------------- |
-| **Type**                  | `object`                               |
-| **Required**              | No                                     |
-| **Additional properties** | Not allowed                            |
-| **Same definition as**    | [domainConfig](#datazone_domainConfig) |
+|                           |                                     |
+| ------------------------- | ----------------------------------- |
+| **Type**                  | `object`                            |
+| **Required**              | No                                  |
+| **Additional properties** | Not allowed                         |
+| **Defined in**            | #/definitions/SageMakerDomainConfig |
 
 **Description:** Direct domain configuration object.
+
+| Property                                                                              | Pattern | Type            | Deprecated | Definition                                                                                                    | Title/Description |
+| ------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ------------------------------------------------------------------------------------------------------------- | ----------------- |
+| + [blueprintIds](#sagemaker_domainConfig_blueprintIds )                               | No      | object          | No         | -                                                                                                             | -                 |
+| + [configParamArns](#sagemaker_domainConfig_configParamArns )                         | No      | array of string | No         | -                                                                                                             | -                 |
+| + [customResourceRoleName](#sagemaker_domainConfig_customResourceRoleName )           | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainArn](#sagemaker_domainConfig_domainArn )                                     | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainBucketArn](#sagemaker_domainConfig_domainBucketArn )                         | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainBucketUsagePolicyName](#sagemaker_domainConfig_domainBucketUsagePolicyName ) | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainConfigCr](#sagemaker_domainConfig_domainConfigCr )                           | No      | object          | No         | Same as [domainConfigCr](#datazone_domainConfig_domainConfigCr )                                              | -                 |
+| + [domainId](#sagemaker_domainConfig_domainId )                                       | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainKmsKeyArn](#sagemaker_domainConfig_domainKmsKeyArn )                         | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainKmsUsagePolicyName](#sagemaker_domainConfig_domainKmsUsagePolicyName )       | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainName](#sagemaker_domainConfig_domainName )                                   | No      | string          | No         | -                                                                                                             | -                 |
+| + [domainUnitIds](#sagemaker_domainConfig_domainUnitIds )                             | No      | object          | No         | -                                                                                                             | -                 |
+| + [domainVersion](#sagemaker_domainConfig_domainVersion )                             | No      | string          | No         | -                                                                                                             | -                 |
+| + [glueCatalogArns](#sagemaker_domainConfig_glueCatalogArns )                         | No      | array of string | No         | -                                                                                                             | -                 |
+| + [glueCatalogKmsKeyArns](#sagemaker_domainConfig_glueCatalogKmsKeyArns )             | No      | array of string | No         | -                                                                                                             | -                 |
+| + [node](#sagemaker_domainConfig_node )                                               | No      | object          | No         | Same as [node](#datazone_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_node ) | The tree node.    |
+| + [projectIds](#sagemaker_domainConfig_projectIds )                                   | No      | object          | No         | -                                                                                                             | -                 |
+| + [props](#sagemaker_domainConfig_props )                                             | No      | object          | No         | Same as [props](#datazone_domainConfig_props )                                                                | -                 |
+| + [ssmParamBase](#sagemaker_domainConfig_ssmParamBase )                               | No      | string          | No         | -                                                                                                             | -                 |
+
+#### <a name="sagemaker_domainConfig_blueprintIds"></a>14.2.1. Property `root > sagemaker > domainConfig > blueprintIds`
+
+|                           |                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                         |
+| **Required**              | Yes                                                                                                              |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemaker_domainConfig_blueprintIds_additionalProperties) |
+
+| Property                                                         | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ---------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#sagemaker_domainConfig_blueprintIds_additionalProperties ) | No      | string | No         | -          | -                 |
+
+##### <a name="sagemaker_domainConfig_blueprintIds_additionalProperties"></a>14.2.1.1. Property `root > sagemaker > domainConfig > blueprintIds > additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemaker_domainConfig_configParamArns"></a>14.2.2. Property `root > sagemaker > domainConfig > configParamArns`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+| **Default**  | `[]`              |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                        | Description |
+| ---------------------------------------------------------------------- | ----------- |
+| [configParamArns items](#sagemaker_domainConfig_configParamArns_items) | -           |
+
+##### <a name="sagemaker_domainConfig_configParamArns_items"></a>14.2.2.1. root > sagemaker > domainConfig > configParamArns > configParamArns items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemaker_domainConfig_customResourceRoleName"></a>14.2.3. Property `root > sagemaker > domainConfig > customResourceRoleName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainArn"></a>14.2.4. Property `root > sagemaker > domainConfig > domainArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainBucketArn"></a>14.2.5. Property `root > sagemaker > domainConfig > domainBucketArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainBucketUsagePolicyName"></a>14.2.6. Property `root > sagemaker > domainConfig > domainBucketUsagePolicyName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainConfigCr"></a>14.2.7. Property `root > sagemaker > domainConfig > domainConfigCr`
+
+|                           |                                                         |
+| ------------------------- | ------------------------------------------------------- |
+| **Type**                  | `object`                                                |
+| **Required**              | Yes                                                     |
+| **Additional properties** | Not allowed                                             |
+| **Same definition as**    | [domainConfigCr](#datazone_domainConfig_domainConfigCr) |
+
+#### <a name="sagemaker_domainConfig_domainId"></a>14.2.8. Property `root > sagemaker > domainConfig > domainId`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainKmsKeyArn"></a>14.2.9. Property `root > sagemaker > domainConfig > domainKmsKeyArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainKmsUsagePolicyName"></a>14.2.10. Property `root > sagemaker > domainConfig > domainKmsUsagePolicyName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainName"></a>14.2.11. Property `root > sagemaker > domainConfig > domainName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_domainUnitIds"></a>14.2.12. Property `root > sagemaker > domainConfig > domainUnitIds`
+
+|                           |                                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                          |
+| **Required**              | Yes                                                                                                               |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemaker_domainConfig_domainUnitIds_additionalProperties) |
+
+| Property                                                          | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ----------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#sagemaker_domainConfig_domainUnitIds_additionalProperties ) | No      | string | No         | -          | -                 |
+
+##### <a name="sagemaker_domainConfig_domainUnitIds_additionalProperties"></a>14.2.12.1. Property `root > sagemaker > domainConfig > domainUnitIds > additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemaker_domainConfig_domainVersion"></a>14.2.13. Property `root > sagemaker > domainConfig > domainVersion`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemaker_domainConfig_glueCatalogArns"></a>14.2.14. Property `root > sagemaker > domainConfig > glueCatalogArns`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                        | Description |
+| ---------------------------------------------------------------------- | ----------- |
+| [glueCatalogArns items](#sagemaker_domainConfig_glueCatalogArns_items) | -           |
+
+##### <a name="sagemaker_domainConfig_glueCatalogArns_items"></a>14.2.14.1. root > sagemaker > domainConfig > glueCatalogArns > glueCatalogArns items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemaker_domainConfig_glueCatalogKmsKeyArns"></a>14.2.15. Property `root > sagemaker > domainConfig > glueCatalogKmsKeyArns`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                    | Description |
+| ---------------------------------------------------------------------------------- | ----------- |
+| [glueCatalogKmsKeyArns items](#sagemaker_domainConfig_glueCatalogKmsKeyArns_items) | -           |
+
+##### <a name="sagemaker_domainConfig_glueCatalogKmsKeyArns_items"></a>14.2.15.1. root > sagemaker > domainConfig > glueCatalogKmsKeyArns > glueCatalogKmsKeyArns items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemaker_domainConfig_node"></a>14.2.16. Property `root > sagemaker > domainConfig > node`
+
+|                           |                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                             |
+| **Required**              | Yes                                                                                                  |
+| **Additional properties** | Not allowed                                                                                          |
+| **Same definition as**    | [node](#datazone_domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_node) |
+
+**Description:** The tree node.
+
+#### <a name="sagemaker_domainConfig_projectIds"></a>14.2.17. Property `root > sagemaker > domainConfig > projectIds`
+
+|                           |                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                       |
+| **Required**              | Yes                                                                                                            |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemaker_domainConfig_projectIds_additionalProperties) |
+
+| Property                                                       | Pattern | Type   | Deprecated | Definition | Title/Description |
+| -------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#sagemaker_domainConfig_projectIds_additionalProperties ) | No      | string | No         | -          | -                 |
+
+##### <a name="sagemaker_domainConfig_projectIds_additionalProperties"></a>14.2.17.1. Property `root > sagemaker > domainConfig > projectIds > additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemaker_domainConfig_props"></a>14.2.18. Property `root > sagemaker > domainConfig > props`
+
+|                           |                                       |
+| ------------------------- | ------------------------------------- |
+| **Type**                  | `object`                              |
+| **Required**              | Yes                                   |
+| **Additional properties** | Not allowed                           |
+| **Same definition as**    | [props](#datazone_domainConfig_props) |
+
+#### <a name="sagemaker_domainConfig_ssmParamBase"></a>14.2.19. Property `root > sagemaker > domainConfig > ssmParamBase`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
 
 ### <a name="sagemaker_domainConfigSSMParam"></a>14.3. Property `root > sagemaker > domainConfigSSMParam`
 

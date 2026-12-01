@@ -58,6 +58,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - Glue-based data sources use Lake Formation access control grants for fine-grained permissions on imported Glue databases
   - S3-based data sources grant the project's environment user role IAM read (list and get) on the registered bucket and prefix; the bucket policy and KMS key must also allow that role
   - Registering an S3 Access Grants location (`registerS3AccessGrantLocation`) is optional and additive
+  - When `domainConfigSSMParam` is a cross-account ARN and the project declares `metadataForms`, form types are created through this account's form-type bridge role in the domain account. That role is created by the SageMaker domain module, is trusted only by this account's custom-resource role, and is permitted only `CreateFormType`/`GetFormType`/`DeleteFormType`. This module adds the bridge role as a `PROJECT_OWNER` of this project.
 
 ---
 
@@ -114,6 +115,8 @@ A Glue database data source's `metadataForms` attaches the project's own `metada
 ### Metadata Form Types
 
 Form and field names must be valid Smithy identifiers (letter or underscore first, then letters, digits, or underscores), and form names must be unique across the domain. Deleting a form type on stack teardown is best-effort: if DataZone rejects the delete (for example, because the form is still attached to assets), the form type is left in place. Existing deployments must redeploy the DataZone/SageMaker domain module before deploying a project with `metadataForms`, so that the domain grants form-type creation to the custom-resource role.
+
+If this project is deployed in an account other than the one the DataZone domain lives in, point `domainConfigSSMParam` at the domain's config via a full ARN (rather than a plain parameter name); the ARN's account is taken as the domain's account automatically. This requires a SageMaker (V2) domain whose domain module -- including its associated-account stacks, not just the main domain stack -- has been redeployed since it gained cross-account `metadataForms` support, and this project's own account must already be listed in the domain module's `associatedAccounts` with `createFormTypeBridge: true` (the domain has no way to know a project will declare `metadataForms` otherwise, so this isn't the default). For such a project, the domain account's form-type bridge role is also added as an owner of this project. See [Security/Compliance Details](#securitycompliance-details) for what this grants.
 
 ### Glossaries
 

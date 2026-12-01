@@ -11,6 +11,7 @@ export * from './glossary';
 export * from './glossary-term-relations';
 export * from './environment';
 export * from './domain_config';
+export * from './sagemaker_domain_config';
 export * from './authorization';
 export * from './custom-blueprint';
 export * from './custom-blueprint-config';

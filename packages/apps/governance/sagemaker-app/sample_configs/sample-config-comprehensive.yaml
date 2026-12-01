@@ -396,6 +396,10 @@ domains:
         # (Optional) When true, creates a DataZone domain user for
         # CDK-based deployments in the associated account (default: false)
         createCdkUser: true
+        # (Optional) When true, creates a form-type bridge role in the domain account for
+        # this associated account, for cross-account SageMaker Projects that declare
+        # metadataForms (default: false)
+        createFormTypeBridge: true
         # (Optional) IAM role ARN for Lake Formation access management
         # in the associated account
         lakeformationManageAccessRoleArn: 'arn:{{partition}}:iam::{{context:account-2}}:role/test-role'
@@ -459,6 +463,7 @@ domains:
         account: '{{context:account-3}}'
         glueCatalogKmsKeyArn: test-associated-glue-catalog-key-arn
         createCdkUser: true
+        createFormTypeBridge: true
         lakeformationManageAccessRoleArn: 'arn:{{partition}}:iam::{{account}}:role/test-role'
         # Required Tooling blueprint configuration for the associated account
         tooling:

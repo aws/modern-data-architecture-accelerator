@@ -867,7 +867,7 @@
                     "type": "boolean"
                 },
                 "domainConfig": {
-                    "$ref": "#/definitions/DomainConfig",
+                    "$ref": "#/definitions/SageMakerDomainConfig",
                     "description": "Direct domain configuration object."
                 },
                 "domainConfigSSMParam": {
@@ -3944,6 +3944,111 @@
             },
             "required": [
                 "bucketName"
+            ],
+            "type": "object"
+        },
+        "SageMakerDomainConfig": {
+            "additionalProperties": false,
+            "description": "DomainConfig specialized for SageMaker (DataZone V2 / SMUS) domains -- the only domain\nversion that supports per-associated-account form-type bridge roles for cross-account\nmetadataForms creation (see CommonDomainHelper.createFormTypeBridgeRoles). Kept separate\nfrom the shared DomainConfig so DataZone V1-only modules, and every module that only ever\nembeds a plain DomainConfig (e.g. via the SageMaker blueprint config shared by every\nmodule's base config), never show formTypeBridgeRoleNameBase in their schema.",
+            "properties": {
+                "blueprintIds": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
+                "configParamArns": {
+                    "default": [],
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "customResourceRoleName": {
+                    "type": "string"
+                },
+                "domainArn": {
+                    "type": "string"
+                },
+                "domainBucketArn": {
+                    "type": "string"
+                },
+                "domainBucketUsagePolicyName": {
+                    "type": "string"
+                },
+                "domainConfigCr": {
+                    "$ref": "#/definitions/MdaaCustomResource"
+                },
+                "domainId": {
+                    "type": "string"
+                },
+                "domainKmsKeyArn": {
+                    "type": "string"
+                },
+                "domainKmsUsagePolicyName": {
+                    "type": "string"
+                },
+                "domainName": {
+                    "type": "string"
+                },
+                "domainUnitIds": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
+                "domainVersion": {
+                    "type": "string"
+                },
+                "glueCatalogArns": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "glueCatalogKmsKeyArns": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "node": {
+                    "$ref": "#/definitions/Node",
+                    "description": "The tree node."
+                },
+                "projectIds": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
+                "props": {
+                    "$ref": "#/definitions/DomainConfigProps"
+                },
+                "ssmParamBase": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "blueprintIds",
+                "configParamArns",
+                "customResourceRoleName",
+                "domainArn",
+                "domainBucketArn",
+                "domainBucketUsagePolicyName",
+                "domainConfigCr",
+                "domainId",
+                "domainKmsKeyArn",
+                "domainKmsUsagePolicyName",
+                "domainName",
+                "domainUnitIds",
+                "domainVersion",
+                "glueCatalogArns",
+                "glueCatalogKmsKeyArns",
+                "node",
+                "projectIds",
+                "props",
+                "ssmParamBase"
             ],
             "type": "object"
         },

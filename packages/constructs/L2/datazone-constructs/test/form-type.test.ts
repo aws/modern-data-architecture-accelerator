@@ -77,6 +77,27 @@ describe('MdaaDatazoneFormType', () => {
     expect(props.description).toBeUndefined();
   });
 
+  it('passes assumeRoleArn through to the custom resource when set', () => {
+    new MdaaDatazoneFormType(testApp.testStack, 'test-form', {
+      ...baseProps({ name: { type: 'String' } }),
+      assumeRoleArn: 'arn:aws:iam::123456789012:role/domain-custom-resource-role',
+    });
+
+    const template = Template.fromStack(testApp.testStack);
+    template.hasResourceProperties('Custom::DataZoneFormType', {
+      assumeRoleArn: 'arn:aws:iam::123456789012:role/domain-custom-resource-role',
+    });
+  });
+
+  it('omits the assumeRoleArn property when not set', () => {
+    new MdaaDatazoneFormType(testApp.testStack, 'test-form', baseProps({ name: { type: 'String' } }));
+
+    const template = Template.fromStack(testApp.testStack);
+    const forms = template.findResources('Custom::DataZoneFormType');
+    const props = Object.values(forms)[0].Properties;
+    expect(props.assumeRoleArn).toBeUndefined();
+  });
+
   it('passes the assembled structure (no namespace) to the custom resource', () => {
     new MdaaDatazoneFormType(testApp.testStack, 'test-form', baseProps({ name: { type: 'String', required: true } }));
 

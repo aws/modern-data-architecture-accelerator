@@ -3053,6 +3053,111 @@
             ],
             "type": "object"
         },
+        "SageMakerDomainConfig": {
+            "additionalProperties": false,
+            "description": "DomainConfig specialized for SageMaker (DataZone V2 / SMUS) domains -- the only domain\nversion that supports per-associated-account form-type bridge roles for cross-account\nmetadataForms creation (see CommonDomainHelper.createFormTypeBridgeRoles). Kept separate\nfrom the shared DomainConfig so DataZone V1-only modules, and every module that only ever\nembeds a plain DomainConfig (e.g. via the SageMaker blueprint config shared by every\nmodule's base config), never show formTypeBridgeRoleNameBase in their schema.",
+            "properties": {
+                "blueprintIds": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
+                "configParamArns": {
+                    "default": [],
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "customResourceRoleName": {
+                    "type": "string"
+                },
+                "domainArn": {
+                    "type": "string"
+                },
+                "domainBucketArn": {
+                    "type": "string"
+                },
+                "domainBucketUsagePolicyName": {
+                    "type": "string"
+                },
+                "domainConfigCr": {
+                    "$ref": "#/definitions/MdaaCustomResource"
+                },
+                "domainId": {
+                    "type": "string"
+                },
+                "domainKmsKeyArn": {
+                    "type": "string"
+                },
+                "domainKmsUsagePolicyName": {
+                    "type": "string"
+                },
+                "domainName": {
+                    "type": "string"
+                },
+                "domainUnitIds": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
+                "domainVersion": {
+                    "type": "string"
+                },
+                "glueCatalogArns": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "glueCatalogKmsKeyArns": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "node": {
+                    "$ref": "#/definitions/Node",
+                    "description": "The tree node."
+                },
+                "projectIds": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
+                "props": {
+                    "$ref": "#/definitions/DomainConfigProps"
+                },
+                "ssmParamBase": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "blueprintIds",
+                "configParamArns",
+                "customResourceRoleName",
+                "domainArn",
+                "domainBucketArn",
+                "domainBucketUsagePolicyName",
+                "domainConfigCr",
+                "domainId",
+                "domainKmsKeyArn",
+                "domainKmsUsagePolicyName",
+                "domainName",
+                "domainUnitIds",
+                "domainVersion",
+                "glueCatalogArns",
+                "glueCatalogKmsKeyArns",
+                "node",
+                "projectIds",
+                "props",
+                "ssmParamBase"
+            ],
+            "type": "object"
+        },
         "SageMakerProjectProps": {
             "additionalProperties": false,
             "properties": {
@@ -3643,11 +3748,11 @@
     },
     "properties": {
         "domainConfig": {
-            "$ref": "#/definitions/DomainConfig",
-            "description": "Direct domain configuration object for SageMaker project setup. Use this\nwhen SSM-based config resolution is not desired. Mutually exclusive with\ndomainConfigSSMParam.\n\nUse cases: Inline domain config; Testing; Single-stack deployments\n\nAWS: SageMaker (DataZone V2) domain configuration\n\nValidation: Optional; valid DomainConfig; mutually exclusive with domainConfigSSMParam"
+            "$ref": "#/definitions/SageMakerDomainConfig",
+            "description": "Direct domain configuration object for SageMaker project setup. Use this\nwhen SSM-based config resolution is not desired. Mutually exclusive with\ndomainConfigSSMParam.\n\nUse cases: Inline domain config; Testing; Single-stack deployments\n\nAWS: SageMaker (DataZone V2) domain configuration\n\nValidation: Optional; valid SageMakerDomainConfig; mutually exclusive with domainConfigSSMParam"
         },
         "domainConfigSSMParam": {
-            "description": "SSM parameter base name containing SageMaker domain configuration. Allows\nall required domain config (domain ID, blueprint IDs, domain unit IDs) to be\npulled from SSM and APIs. If omitted, the full domainConfig object must be\nprovided instead.\n\nUse cases: Dynamic domain config resolution; Decoupled domain/project deployments\n\nAWS: SSM Parameter Store for SageMaker domain configuration\n\nValidation: Optional; valid SSM parameter name; mutually exclusive with domainConfig",
+            "description": "SSM parameter base name containing SageMaker domain configuration. Allows\nall required domain config (domain ID, blueprint IDs, domain unit IDs) to be\npulled from SSM and APIs. If omitted, the full domainConfig object must be\nprovided instead.\n\nA full SSM parameter ARN reads the domain config from the account in the ARN and treats\nthat account as the domain's account. This is required for a project in an associated\naccount that declares `metadataForms`. A plain parameter name reads from this module's\nown account. The ARN form requires a SageMaker (V2) domain whose domain module -- including\nits associated-account stacks, not just the main domain stack -- has been redeployed since\nit gained cross-account `metadataForms` support; a DataZone (V1) domain does not support it.\n\nUse cases: Dynamic domain config resolution; Decoupled domain/project deployments; cross-account SMUS/DataZone projects declaring metadataForms\n\nAWS: SSM Parameter Store for SageMaker domain configuration\n\nValidation: Optional; valid SSM parameter name or ARN; mutually exclusive with domainConfig",
             "type": "string"
         },
         "nag_suppressions": {

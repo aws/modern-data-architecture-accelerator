@@ -4,8 +4,10 @@
 # Pure SMUS project for data consumption without DataOps components.
 # Uses domain KMS key and consumes data published by other teams via DataZone catalog.
 
-# Reference to SMUS domain configuration in enterprise account (cross-account)
-# Uses full ARN format because this config deploys to a different account than the domain
+# Reference to SMUS domain configuration in enterprise account (cross-account).
+# Full ARN format because this config deploys to a different account than the domain -- the
+# ARN's account is treated as the domain account, which routes metadataForms creation below
+# through that account's form-type bridge role.
 domainConfigSSMParam: arn:aws:ssm:{{region}}:{{context:enterprise_account}}:parameter/{{org}}/ent-data/smus-dom/domain/domain1/config
 
 projects:

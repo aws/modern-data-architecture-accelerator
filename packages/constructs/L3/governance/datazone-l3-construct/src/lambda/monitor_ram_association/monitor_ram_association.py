@@ -33,42 +33,58 @@ def lambda_handler(event, context):
         return handle_create_update(event, context)
 
 
+def wait_for_association(resource_share_arn: str, association_type: str, **filters: str) -> None:
+    """Poll a single RAM resource-share association of the given type until it reaches
+    ASSOCIATED. Raises immediately on FAILED instead of polling until the Lambda timeout and
+    failing with a generic "Task timed out"."""
+    while True:
+        response = ram_client.get_resource_share_associations(
+            associationType=association_type,
+            resourceShareArns=[resource_share_arn],
+            **filters,
+        )
+        associations = response['resourceShareAssociations']
+        if len(associations) == 1:
+            status = associations[0]['status']
+            if status == 'ASSOCIATED':
+                logger.info("RAM share %s association is ASSOCIATED", association_type)
+                return
+            if status == 'FAILED':
+                raise RuntimeError(
+                    f"RAM share {association_type} association failed: {associations[0].get('statusMessage')}"
+                )
+        logger.info(json.dumps(response, indent=4, sort_keys=True, default=str))
+        logger.info("RAM share %s association not yet ASSOCIATED. Sleeping 5 seconds", association_type)
+        time.sleep(5)
+
+
 def handle_create_update(event, context):
 
     resource_config = event['ResourceProperties']
 
-    resourceShareArn = resource_config.get('resourceShareArn', None)
-    if (resourceShareArn is None):
+    resource_share_arn = resource_config.get('resourceShareArn', None)
+    if resource_share_arn is None:
         raise Exception("Unable to parse resourceShareArn from event.")
 
-    associatedEntity = resource_config.get('associatedEntity', None)
-    if (associatedEntity is None):
+    associated_entity = resource_config.get('associatedEntity', None)
+    if associated_entity is None:
         raise Exception("Unable to parse associatedEntity from event.")
 
-    response = ram_client.get_resource_share_associations(
-        associationType='PRINCIPAL',
-        resourceShareArns=[
-            resourceShareArn
-        ],
-        principal=associatedEntity,
-    )
-    
+    wait_for_association(resource_share_arn, 'PRINCIPAL', principal=associated_entity)
 
-    while len(response['resourceShareAssociations']) != 1 or response['resourceShareAssociations'][0]['status'] != 'ASSOCIATED':
-        logger.info(json.dumps(response, indent=4, sort_keys=True, default=str))
-        logger.info("RAM Share not associated. Sleeping 5 seconds")
-        time.sleep(5)
-        response = ram_client.get_resource_share_associations(
-            associationType='PRINCIPAL',
-            resourceShareArns=[
-                resourceShareArn
-            ],
-            principal=associatedEntity,
-        )
-    logger.info("RAM Share Associated")
+    # The PRINCIPAL association (the account being attached to the share) can
+    # reach ASSOCIATED before the RESOURCE association (the shared resource
+    # itself, e.g. a DataZone domain, becoming visible to that account)
+    # catches up. Callers that need the resource usable cross-account right
+    # after this custom resource returns (e.g. creating a cross-account
+    # CfnUserProfile) must wait on the RESOURCE association too, or race it.
+    resource_arn = resource_config.get('resourceArn', None)
+    if resource_arn is not None:
+        wait_for_association(resource_share_arn, 'RESOURCE', resourceArn=resource_arn)
+
     return {
         "Status": "200",
         "Data": {
-            
+
         }
     }

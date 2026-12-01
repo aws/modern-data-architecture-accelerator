@@ -47,6 +47,7 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **Least Privilege**:
   - Domain unit ownership model with user/group-level access
   - SSO and IAM authentication modes
+  - Cross-account `metadataForms` creation (the form-type bridge role per associated account) requires a SageMaker (V2) domain deployed by `@aws-mdaa/sagemaker` — this DataZone (V1) domain does not support it.
 - **Separation of Duties**:
   - Lake Formation admin role integration for fine-grained data access control
   - Associated accounts with configurable Glue catalog KMS key access and per-account Lake Formation admin roles

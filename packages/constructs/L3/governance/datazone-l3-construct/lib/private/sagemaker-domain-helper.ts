@@ -12,6 +12,7 @@ import {
   MdaaSageMakerCustomBlueprintConfigConstructProps,
   MdaaSageMakerCustomBlueprintConstruct,
   MdaaSageMakerCustomBlueprintConstructProps,
+  SageMakerDomainConfig,
 } from '@aws-mdaa/datazone-constructs';
 import { MdaaManagedPolicy, MdaaRole } from '@aws-mdaa/iam-constructs';
 import { DECRYPT_ACTIONS, ENCRYPT_ACTIONS, MdaaKmsKey, USER_ACTIONS } from '@aws-mdaa/kms-constructs';
@@ -458,13 +459,23 @@ export class SageMakerDomainHelper extends CommonDomainHelper {
       domainVersion: 'V2',
     });
 
-    // Create custom resource role and user profile
-    const { roleName } = this.createCustomResourceRoleAndProfile(
+    // Create custom resource role and user profile. Only SageMaker (V2) domains create the
+    // associated-account custom-resource role replica a form-type bridge role would trust
+    // (see createSageMakerAssociatedAccountStackResources), so only this path passes
+    // formTypeBridgeAccountIds.
+    const { roleName, formTypeBridgeRoleNameBase } = this.createCustomResourceRoleAndProfile(
       domainResources.domain,
       domainName,
       domainResources.domain,
       policies.domainKmsUsagePolicy,
       domainProps,
+      Array.from(
+        new Set(
+          Object.values(domainProps.associatedAccounts ?? {})
+            .filter(account => account.createFormTypeBridge)
+            .map(account => account.account),
+        ),
+      ),
     );
 
     // Create and return domain configuration
@@ -480,6 +491,7 @@ export class SageMakerDomainHelper extends CommonDomainHelper {
       domainData,
       policies,
       roleName,
+      formTypeBridgeRoleNameBase,
     );
 
     if (domainProps.enabledManagedBlueprints) {
@@ -885,13 +897,35 @@ export class SageMakerDomainHelper extends CommonDomainHelper {
         )
       : accountDefaultBlueprintProvisioningRole;
 
-    // Create custom resource role and user profile in cross-account
+    // Create custom resource role and user profile in cross-account. When this account opted
+    // in via createFormTypeBridge, also grant it sts:AssumeRole on its own narrowly-scoped
+    // form-type bridge role in the domain-owning (enterprise) account -- the matching trust
+    // statement is created in createFormTypeBridgeRoles, trusting only this account's replica,
+    // not the general custom-resource role. See MdaaDatazoneFormTypeProps.assumeRoleArn
+    // (datazone-constructs) for why this cross-account hop exists. Accounts that didn't opt in
+    // get neither the grant here nor the bridge role itself (createFormTypeBridgeRoles skips
+    // them), so resolveFormTypeBridgeRoleNameBase() is only called -- and only needs the
+    // backing SSM param to exist -- when at least one account actually needs it.
     const customResourceRole = this.createCustomResourceRole(
       crossAccountStack,
       domainName,
       resourceConfig.domainConfig.customResourceRoleName,
       accountProps.account,
       [domainKmsUsagePolicy.managedPolicyArn],
+      accountProps.createFormTypeBridge
+        ? {
+            // Safe: createDomainConfig only returns a SageMakerDomainConfig (rather than a
+            // plain DomainConfig) when it was given a formTypeBridgeRoleNameBase, which in
+            // turn only happens when at least one associated account has createFormTypeBridge
+            // set -- the exact condition gating this branch.
+            assumableRoleArns: [
+              `arn:${this.props.partition}:iam::${this.props.account}:role/${SageMakerDomainConfig.formTypeBridgeRoleName(
+                (resourceConfig.domainConfig as SageMakerDomainConfig).resolveFormTypeBridgeRoleNameBase(),
+                accountProps.account,
+              )}`,
+            ],
+          }
+        : undefined,
     );
 
     domainKmsUsagePolicy.attachToRole(customResourceRole);

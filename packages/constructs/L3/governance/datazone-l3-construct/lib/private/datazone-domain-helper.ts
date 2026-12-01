@@ -156,7 +156,7 @@ export class DataZoneDomainHelper extends CommonDomainHelper {
     });
 
     // Create custom resource role and user profile
-    const { roleName } = this.createCustomResourceRoleAndProfile(
+    const { roleName, formTypeBridgeRoleNameBase } = this.createCustomResourceRoleAndProfile(
       domainResources.domain,
       domainName,
       domainResources.domain,
@@ -177,6 +177,7 @@ export class DataZoneDomainHelper extends CommonDomainHelper {
       domainData,
       policies,
       roleName,
+      formTypeBridgeRoleNameBase,
     );
   }
 

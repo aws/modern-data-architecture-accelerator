@@ -30,6 +30,8 @@ This module deploys and integrates the following resources:
 
 **RAM Resource Shares** - Cross-account blueprint access for associated accounts.
 
+**Form-Type Bridge Roles** - One IAM role, managed policy, and DataZone user profile per associated account, used by cross-account SageMaker Projects to create metadata form types in the domain account.
+
 ![datazone](../../../constructs/L3/governance/datazone-l3-construct/docs/DataZone.png)
 
 ---
@@ -54,6 +56,7 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **Least Privilege**:
   - Blueprint provisioning roles follow least-privilege with base policies
   - User/group profiles control domain membership via IAM roles or SSO identities
+  - For each associated account with `createFormTypeBridge: true`, the domain creates one narrowly-scoped "form-type bridge" role, trusted only by that account's own custom-resource role replica and permitted only `CreateFormType`/`GetFormType`/`DeleteFormType`. This supports a cross-account SageMaker Project (one whose `domainConfigSSMParam` is a full ARN naming this domain) creating `metadataForms` without granting the domain's general-purpose custom-resource role any cross-account trust, and without letting one associated account reach another's projects. Associated accounts that omit `createFormTypeBridge` (the default) get none of this — set it only for accounts whose projects actually declare `metadataForms`.
 - **Separation of Duties**:
   - Domain units provide hierarchical access scoping with authorization policies (CREATE_DOMAIN_UNIT, CREATE_PROJECT)
 - **Network Isolation**:

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { SageMakerDomainConfig } from '@aws-mdaa/datazone-constructs';
 import { MdaaRoleHelper, MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { MdaaResourceType } from '@aws-mdaa/naming';
 import { MdaaTestApp } from '@aws-mdaa/testing';
@@ -220,6 +221,36 @@ describe('DataOps Project Edge Cases', () => {
       dataAdminRoleRefs: [],
       sagemaker: {
         domainConfigSSMParam: '/test/sagemaker/config',
+        project: {
+          profileName: 'test-profile',
+        },
+      },
+    };
+
+    const construct = new DataOpsProjectL3Construct(stack, 'test-construct', props);
+    expect(construct).toBeDefined();
+  });
+
+  test('should create SageMaker resources when sagemaker.domainConfig is a direct SageMakerDomainConfig object', () => {
+    const stack = new Stack(testApp, 'test-sagemaker-domain-config-stack');
+    const roleHelper = new MdaaRoleHelper(
+      stack,
+      testApp.naming,
+      path.dirname(require.resolve('@aws-mdaa/iam-role-helper/package.json')),
+    );
+
+    const props: DataOpsProjectL3ConstructProps = {
+      naming: testApp.naming,
+      roleHelper,
+      projectExecutionRoleRefs: [testGlueRoleRef],
+      dataEngineerRoleRefs: [],
+      dataAdminRoleRefs: [],
+      sagemaker: {
+        domainConfig: new SageMakerDomainConfig(stack, 'test-domain-config', {
+          naming: testApp.naming,
+          ssmParamBase: '/test/sagemaker/config',
+          glueCatalogKmsKeyArns: [],
+        }),
         project: {
           profileName: 'test-profile',
         },

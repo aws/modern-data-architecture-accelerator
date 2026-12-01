@@ -12,10 +12,13 @@ project, and creates the glossary via the DataZone API on its behalf.
 """
 
 import os
+import time
 import logging
+from typing import Any, Callable
 
 import boto3
 from botocore import config
+from botocore.exceptions import ClientError
 
 solution_identifier = os.getenv("USER_AGENT_STRING")
 user_agent_extra_param = {"user_agent_extra": solution_identifier}
@@ -29,6 +32,28 @@ logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO").upper(),
 )
 logger = logging.getLogger(__name__)
+
+# handlerRole is granted Create/UpdateGlossary via the project grant that comes with the
+# CfnProjectMembership making it a project owner (see project.ts). That membership reporting
+# CREATE_COMPLETE only means DataZone accepted the write; the grant can take a few seconds longer
+# to become authoritative, so a Create/Update arriving right after can still be denied. Retried
+# here because botocore's standard mode does not retry AccessDeniedException.
+TRANSIENT_ERROR_CODES = ("AccessDeniedException",)
+TRANSIENT_RETRY_DELAYS = (1, 2, 4, 8, 16)
+
+
+def call_datazone(operation: Callable[..., dict], **kwargs: Any) -> dict:
+    """Call a DataZone operation, retrying the transient errors botocore does not retry."""
+    for delay in TRANSIENT_RETRY_DELAYS:
+        try:
+            return operation(**kwargs)
+        except ClientError as error:
+            code = error.response.get("Error", {}).get("Code")
+            if code not in TRANSIENT_ERROR_CODES:
+                raise
+            logger.warning("%s failed with %s; retrying in %ss", operation.__name__, code, delay)
+            time.sleep(delay)
+    return operation(**kwargs)
 
 
 def get_required_param(resource_config, param_name):
@@ -56,7 +81,7 @@ def create_glossary(resource_config):
         kwargs["description"] = description
 
     try:
-        response = datazone_client.create_glossary(**kwargs)
+        response = call_datazone(datazone_client.create_glossary, **kwargs)
     except datazone_client.exceptions.ConflictException:
         raise ValueError(
             f"Glossary '{glossary_name}' already exists in domain '{domain_id}'. This can happen when a "
@@ -83,7 +108,7 @@ def update_glossary(glossary_id, resource_config):
         "description": resource_config.get("description", ""),
     }
 
-    response = datazone_client.update_glossary(**kwargs)
+    response = call_datazone(datazone_client.update_glossary, **kwargs)
     logger.info(f"Updated glossary {glossary_id}")
     return response
 
@@ -99,7 +124,9 @@ def delete_glossary(domain_id, glossary_id):
         logger.warning("Missing domainId/glossaryId on delete; nothing to do.")
         return
     try:
-        datazone_client.update_glossary(domainIdentifier=domain_id, identifier=glossary_id, status="DISABLED")
+        call_datazone(
+            datazone_client.update_glossary, domainIdentifier=domain_id, identifier=glossary_id, status="DISABLED"
+        )
         datazone_client.delete_glossary(domainIdentifier=domain_id, identifier=glossary_id)
         logger.info(f"Deleted glossary {glossary_id}")
     except datazone_client.exceptions.ResourceNotFoundException:

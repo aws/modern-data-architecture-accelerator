@@ -987,7 +987,13 @@
             "Arn"
           ]
         },
-        "associatedEntity": "test-account-2"
+        "associatedEntity": "test-account-2",
+        "resourceArn": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainFE7E29F0",
+            "Arn"
+          ]
+        }
       },
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete"
@@ -1007,7 +1013,13 @@
             "Arn"
           ]
         },
-        "associatedEntity": "test-account-3"
+        "associatedEntity": "test-account-3",
+        "resourceArn": {
+          "Fn::GetAtt": [
+            "datazonetestdomaindomainFE7E29F0",
+            "Arn"
+          ]
+        }
       },
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete"
@@ -4682,7 +4694,7 @@
             "Value": "test-org"
           }
         ],
-        "Timeout": 120
+        "Timeout": 300
       },
       "DependsOn": [
         "customRamAssociationMonitorhandlerpolicy6F4ADFC1",

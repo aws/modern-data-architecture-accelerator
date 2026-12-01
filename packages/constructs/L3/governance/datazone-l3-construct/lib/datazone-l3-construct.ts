@@ -121,6 +121,24 @@ export interface SageMakerAssociatedAccountProps extends AssociatedAccountProps 
     /** @jsii ignore */
     [blueprintName: string]: EnabledBlueprintProps;
   };
+  /**
+   * When true, creates a per-account form-type bridge role (and its supporting policy,
+   * UserProfile, and ADD_TO_PROJECT_MEMBER_POOL grant) in the domain account for this
+   * associated account, and grants this account's own custom-resource role replica
+   * sts:AssumeRole on it. Set this when at least one SageMaker Project deployed into this
+   * account declares metadataForms; the bridge role is how that project's CreateFormType call
+   * reaches the domain account, since cross-account DataZone domain RAM sharing does not cover
+   * CreateFormType. Omit (or leave false) for associated accounts whose projects never declare
+   * metadataForms, to avoid the unused bridge-role footprint.
+   *
+   * Use cases: Cross-account SMUS projects declaring metadataForms
+   *
+   * AWS: Per-account form-type bridge IAM role, managed policy, DataZone UserProfile, and ADD_TO_PROJECT_MEMBER_POOL grant
+   *
+   * Validation: Optional; boolean
+   * @default false
+   */
+  readonly createFormTypeBridge?: boolean;
 }
 
 // Cross-account association for DataZone domain governance.

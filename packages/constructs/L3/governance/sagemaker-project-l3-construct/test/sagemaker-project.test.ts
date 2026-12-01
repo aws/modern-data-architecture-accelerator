@@ -5,19 +5,20 @@
 
 import { MdaaResourceType } from '@aws-mdaa/naming';
 import { MdaaTestApp } from '@aws-mdaa/testing';
+import { Stack } from 'aws-cdk-lib';
 import { Annotations, Match, Template } from 'aws-cdk-lib/assertions';
-import { DomainConfig } from '@aws-mdaa/datazone-constructs';
+import { SageMakerDomainConfig } from '@aws-mdaa/datazone-constructs';
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
 import { SagemakerProjectL3Construct, SagemakerProjectL3ConstructProps } from '../lib';
 
 describe('SagemakerProjectL3Construct', () => {
   let testApp: MdaaTestApp;
-  let domainConfig: DomainConfig;
+  let domainConfig: SageMakerDomainConfig;
   let roleHelper: MdaaRoleHelper;
 
   beforeEach(() => {
     testApp = new MdaaTestApp();
-    domainConfig = new DomainConfig(testApp.testStack, 'domain-config', {
+    domainConfig = new SageMakerDomainConfig(testApp.testStack, 'domain-config', {
       ssmParamBase: '/test-ssm',
       naming: testApp.naming,
     });
@@ -1413,6 +1414,194 @@ describe('SagemakerProjectL3Construct', () => {
       formName: 'SimpleForm',
       status: 'DISABLED',
     });
+  });
+
+  it("routes CreateFormType through the domain account derived from domainConfigSSMParam's ARN", () => {
+    const crossAccountDomainConfig = new SageMakerDomainConfig(testApp.testStack, 'domain-config-xacct', {
+      ssmParamBase: 'arn:aws:ssm:test-region:999999999999:parameter/test-ssm',
+      naming: testApp.naming,
+    });
+    new SagemakerProjectL3Construct(testApp.testStack, 'test-forms-cross-account', {
+      naming: testApp.naming,
+      roleHelper,
+      domainConfig: crossAccountDomainConfig,
+      // No local projectProfiles: the profile is resolved by reading its id from the domain
+      // account's SSM parameter (same as the real smus_data_mesh cross-account config, where
+      // profiles are created by the domain/enterprise module, not the member-account project
+      // module). Locally creating a project profile here would also try to publish its id
+      // under this cross-account ARN as a literal SSM parameter Name, which CloudFormation
+      // rejects -- a separate, pre-existing limitation unrelated to this derivation.
+      projects: {
+        'form-project-xacct': {
+          profileName: 'form-profile-xacct',
+          metadataForms: {
+            CustomerForm: {
+              fields: {
+                customerName: { type: 'String', required: true, searchable: ['TECHNICAL'] },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const template = Template.fromStack(testApp.testStack);
+    const templateJson = template.toJSON();
+    // The form type's assumeRoleArn targets the domain account's bridge role, built from the
+    // form_type_bridge_role_name_base SSM parameter plus this stack's own account id -- not the
+    // shared custom-resource role -- and the form type only proceeds once that role is confirmed
+    // as a PROJECT_OWNER (the extra membership below) in addition to the usual one.
+    const bridgeBaseParamId = Object.entries(templateJson.Parameters as Record<string, { Default?: string }>).find(
+      ([, param]) => param.Default?.endsWith('/form_type_bridge_role_name_base'),
+    )?.[0];
+    expect(bridgeBaseParamId).toBeDefined();
+    const expectedAssumeRoleArn = {
+      'Fn::Join': ['', ['arn:test-partition:iam::999999999999:role/', { Ref: bridgeBaseParamId }, '-test-account']],
+    };
+
+    const formResources = template.findResources('Custom::DataZoneFormType');
+    const formResource = Object.values(formResources)[0] as { Properties: Record<string, unknown> };
+    expect(formResource.Properties.assumeRoleArn).toEqual(expectedAssumeRoleArn);
+
+    const memberships = template.findResources('AWS::DataZone::ProjectMembership');
+    const ownerMemberships = Object.values(memberships).filter(
+      m => (m as { Properties: { Designation?: string } }).Properties.Designation === 'PROJECT_OWNER',
+    );
+    // Exactly one PROJECT_OWNER membership for the project's own custom-resource role, plus one
+    // for the domain account's bridge role (granted via the assumed-role ARN).
+    expect(ownerMemberships).toHaveLength(2);
+
+    // The form type must wait for the domain account's copy of the custom-resource role to
+    // actually be a PROJECT_OWNER of this project before CreateFormType is attempted through it.
+    const domainAccountOwnerMembershipId = Object.keys(memberships).find(id =>
+      id.toLowerCase().includes('domainaccountcrformtypeowner'),
+    );
+    expect(domainAccountOwnerMembershipId).toBeDefined();
+    const domainAccountOwnerMembership = memberships[domainAccountOwnerMembershipId as string] as {
+      Properties: { Member: { UserIdentifier: unknown } };
+    };
+    // The membership grants ownership to the exact same principal the form type assumes.
+    expect(domainAccountOwnerMembership.Properties.Member.UserIdentifier).toEqual(expectedAssumeRoleArn);
+    const formTypeLogicalId = Object.keys(formResources)[0];
+    const formTypeResource = formResources[formTypeLogicalId] as { DependsOn?: string[] };
+    expect(formTypeResource.DependsOn).toEqual(expect.arrayContaining([domainAccountOwnerMembershipId]));
+  });
+
+  it('does not route CreateFormType cross-account when domainConfigSSMParam is a cross-account ARN but the project has no metadataForms', () => {
+    const crossAccountDomainConfig = new SageMakerDomainConfig(testApp.testStack, 'domain-config-xacct-noforms', {
+      ssmParamBase: 'arn:aws:ssm:test-region:999999999999:parameter/test-ssm',
+      naming: testApp.naming,
+    });
+    new SagemakerProjectL3Construct(testApp.testStack, 'test-no-forms-cross-account', {
+      naming: testApp.naming,
+      roleHelper,
+      domainConfig: crossAccountDomainConfig,
+      projects: {
+        'no-form-project-xacct': {
+          profileName: 'test-profile',
+        },
+      },
+    });
+
+    const template = Template.fromStack(testApp.testStack);
+    template.resourceCountIs('Custom::DataZoneFormType', 0);
+  });
+
+  it("does not treat the domain as cross-account when domainConfigSSMParam's ARN account matches this module's own deploy account", () => {
+    // domainConfig/roleHelper must be scoped to the same-account stack: that's the
+    // same-account-ARN scenario under test, not a cross-account setup.
+    const sameAccountStack = new Stack(testApp, 'same-account-stack', {
+      env: { account: '999999999999', region: 'test-region' },
+    });
+    const sameAccountDomainConfig = new SageMakerDomainConfig(sameAccountStack, 'domain-config-same-account', {
+      ssmParamBase: 'arn:aws:ssm:test-region:999999999999:parameter/test-ssm',
+      naming: testApp.naming,
+    });
+    const sameAccountRoleHelper = new MdaaRoleHelper(sameAccountStack, testApp.naming);
+
+    new SagemakerProjectL3Construct(sameAccountStack, 'test-same-account-domain-id', {
+      naming: testApp.naming,
+      roleHelper: sameAccountRoleHelper,
+      domainConfig: sameAccountDomainConfig,
+      projects: {
+        'self-assume-project': {
+          profileName: 'test-profile',
+          metadataForms: {
+            SomeForm: {
+              fields: { note: { type: 'String' } },
+            },
+          },
+        },
+      },
+    });
+
+    expect(Annotations.fromStack(sameAccountStack).findError('*', Match.anyValue())).toHaveLength(0);
+    // No cross-account assumeRoleArn and no redundant ownership membership should be emitted
+    // for an ARN crRoleProjectMembership already covers.
+    const template = Template.fromStack(sameAccountStack);
+    const formResources = Object.values(template.findResources('Custom::DataZoneFormType'));
+    expect(formResources).toHaveLength(1);
+    expect((formResources[0] as { Properties: Record<string, unknown> }).Properties.assumeRoleArn).toBeUndefined();
+    const ownerMemberships = Object.values(template.findResources('AWS::DataZone::ProjectMembership')).filter(
+      m => (m as { Properties: { Designation?: string } }).Properties.Designation === 'PROJECT_OWNER',
+    );
+    expect(ownerMemberships).toHaveLength(1);
+  });
+
+  it('fails synth when the deploy account is unresolved and metadataForms would need the cross-account bridge role', () => {
+    const noEnvStack = new Stack(testApp, 'no-env');
+    const noEnvDomainConfig = new SageMakerDomainConfig(noEnvStack, 'domain-config-no-env', {
+      ssmParamBase: 'arn:aws:ssm:test-region:999999999999:parameter/x',
+      naming: testApp.naming,
+    });
+    const noEnvRoleHelper = new MdaaRoleHelper(noEnvStack, testApp.naming);
+
+    new SagemakerProjectL3Construct(noEnvStack, 'test-no-env-forms', {
+      naming: testApp.naming,
+      roleHelper: noEnvRoleHelper,
+      domainConfig: noEnvDomainConfig,
+      projects: {
+        'no-env-project': {
+          profileName: 'test-profile',
+          metadataForms: {
+            SomeForm: { fields: { note: { type: 'String' } } },
+          },
+        },
+      },
+    });
+
+    expect(
+      Annotations.fromStack(noEnvStack).findError('*', Match.stringLikeRegexp('not resolved at synth time')),
+    ).toHaveLength(1);
+    const template = Template.fromStack(noEnvStack);
+    const formResource = Object.values(template.findResources('Custom::DataZoneFormType'))[0] as {
+      Properties: Record<string, unknown>;
+    };
+    expect(formResource.Properties.assumeRoleArn).toBeUndefined();
+  });
+
+  it('does not fail synth when the deploy account is unresolved but the project has no metadataForms', () => {
+    const noEnvStack = new Stack(testApp, 'no-env-no-forms');
+    const noEnvDomainConfig = new SageMakerDomainConfig(noEnvStack, 'domain-config-no-env-no-forms', {
+      ssmParamBase: 'arn:aws:ssm:test-region:999999999999:parameter/x',
+      naming: testApp.naming,
+    });
+    const noEnvRoleHelper = new MdaaRoleHelper(noEnvStack, testApp.naming);
+
+    new SagemakerProjectL3Construct(noEnvStack, 'test-no-env-no-forms', {
+      naming: testApp.naming,
+      roleHelper: noEnvRoleHelper,
+      domainConfig: noEnvDomainConfig,
+      projects: {
+        'no-env-no-forms-project': {
+          profileName: 'test-profile',
+        },
+      },
+    });
+
+    expect(
+      Annotations.fromStack(noEnvStack).findError('*', Match.stringLikeRegexp('not resolved at synth time')),
+    ).toHaveLength(0);
   });
 
   it('creates project-owned Glossaries and Terms when project has glossaries', () => {

@@ -1681,6 +1681,11 @@
         "PolicyDocument": {
           "Statement": [
             {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:iam::test-account:role/test-org-test-env-test-domain-test-sagemak-34217aca-st-account-2"
+            },
+            {
               "Action": [
                 "datazone:GetDomain",
                 "datazone:ListEnvironments",

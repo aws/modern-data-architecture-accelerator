@@ -1758,6 +1758,11 @@
         "PolicyDocument": {
           "Statement": [
             {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:iam::111111111111:role/test-org-dev-ent-data-smus-dom-domain1-fo--4ad88932-333333333333"
+            },
+            {
               "Action": [
                 "datazone:GetDomain",
                 "datazone:ListEnvironments",

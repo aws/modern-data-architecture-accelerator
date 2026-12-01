@@ -5,6 +5,7 @@
 
 import {
   DomainConfig,
+  SageMakerDomainConfig,
   FormFieldProps,
   GlossaryTermProps,
   MdaaDatazoneFormType,
@@ -16,11 +17,11 @@ import {
   MdaaSageMakerProject,
   ProjectEnvironmentConfiguration,
 } from '@aws-mdaa/datazone-constructs';
-import { Annotations, CustomResource, Token } from 'aws-cdk-lib';
+import { Annotations, Arn, ArnFormat, CustomResource, Token } from 'aws-cdk-lib';
 
 import { MdaaL3Construct, MdaaL3ConstructProps } from '@aws-mdaa/l3-construct';
 import { MdaaResourceType } from '@aws-mdaa/naming';
-import { CfnDataSource, CfnDataSourceProps, CfnProjectProfile } from 'aws-cdk-lib/aws-datazone';
+import { CfnDataSource, CfnDataSourceProps, CfnProjectMembership, CfnProjectProfile } from 'aws-cdk-lib/aws-datazone';
 
 import { Construct } from 'constructs';
 import { getParamComplianceOverrides } from './blueprint-compliance';
@@ -718,9 +719,9 @@ export interface SagemakerProjectL3ConstructProps extends MdaaL3ConstructProps {
    *
    * AWS: SageMaker (DataZone V2) domain configuration
    *
-   * Validation: Optional; valid DomainConfig; mutually exclusive with domainConfigSSMParam
+   * Validation: Optional; valid SageMakerDomainConfig; mutually exclusive with domainConfigSSMParam
    */
-  readonly domainConfig?: DomainConfig;
+  readonly domainConfig?: SageMakerDomainConfig;
 
   /**
    * SageMaker projects to create in the domain. Each project references a
@@ -918,7 +919,7 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
     this.props = props;
 
     const domainConfig = props.domainConfigSSMParam
-      ? new DomainConfig(this, 'domain-config-parser', {
+      ? new SageMakerDomainConfig(this, 'domain-config-parser', {
           ssmParamBase: props.domainConfigSSMParam,
           naming: props.naming,
           refresh: true, //Ensures that newly added blueprints can be referenced
@@ -1009,7 +1010,7 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
   }
 
   private createProjects(
-    domainConfig: DomainConfig,
+    domainConfig: SageMakerDomainConfig,
     projectProfilesConfig: ProjectProfilesConfig,
     glossaryKeyOwners: Map<string, string>,
   ): { [name: string]: MdaaSageMakerProject } {
@@ -1032,7 +1033,7 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
     scope: Construct,
     projectName: string,
     projectProps: SageMakerProjectProps,
-    domainConfig: DomainConfig,
+    domainConfig: SageMakerDomainConfig,
     projectProfilesConfig: ProjectProfilesConfig,
     glossaryKeyOwners: Map<string, string>,
   ): MdaaSageMakerProject {
@@ -1067,6 +1068,58 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
       glossaryKeyOwners,
     });
 
+    // When this project's domain lives in a different account, CreateFormType must be called
+    // from a principal in that account -- see MdaaDatazoneFormType's assumeRoleArn. The target
+    // is this account's own narrowly-scoped form-type bridge role in the domain account (see
+    // CommonDomainHelper.createFormTypeBridgeRoles), not the domain's general-purpose
+    // custom-resource role -- that role is handlerRole for every other custom resource in the
+    // domain (glossary, glossary term, ...) and must not carry cross-account trust. The bridge
+    // role is only a PROJECT_OWNER of projects it has explicitly been granted (see below), not
+    // of THIS project by default, so it must be granted ownership of this project too, once,
+    // before any form type creation is attempted through it.
+    //
+    // The domain account is derived from domainConfig.ssmParamBase rather than taken as a
+    // separate config property: a literal ARN's account IS the domain account (an SSM param
+    // read cross-account is always addressed by the domain's own account), while a plain name
+    // is read from this module's own account, so the domain is same-account by definition --
+    // there's no way for the two to disagree. This also fixes the same bug for free in every
+    // other construct built on this method (e.g. DataOps Project), but only against a
+    // SageMaker (V2) domain whose associated-account stacks have been redeployed since this
+    // change -- a DataZone (V1) domain never creates bridge roles, and a V2 domain that hasn't
+    // been redeployed hasn't published formTypeBridgeRoleNameBase yet. Either case fails this
+    // module's own deploy with a generic SSM "parameter not found" from
+    // resolveFormTypeBridgeRoleNameBase() below, not a message naming the real cause.
+    const domainAccountId = domainConfig.ssmParamBase.startsWith('arn:')
+      ? Arn.split(domainConfig.ssmParamBase, ArnFormat.SLASH_RESOURCE_NAME).account
+      : undefined;
+    // this.account can be an unresolved CDK token when the stack has no explicit env.account.
+    // The bridge role's name is derived from this.account
+    // (SageMakerDomainConfig.formTypeBridgeRoleName rejects an unresolved token rather than
+    // slicing its placeholder string into the role name), so that case must fail synth with a
+    // clear message instead of either crashing on a raw exception or silently treating the
+    // token as a real account id.
+    const accountIsUnresolved = Token.isUnresolved(this.account);
+    const declaresMetadataForms = Object.keys(projectProps.metadataForms || {}).length > 0;
+    // Only an error when a bridge ARN would actually be built below -- a cross-account project
+    // with no metadataForms never needs the bridge role, and previously synthed fine regardless
+    // of whether this.account was resolved.
+    if (domainAccountId && accountIsUnresolved && declaresMetadataForms) {
+      Annotations.of(this).addError(
+        `This project's domain lives in a different account ('${domainAccountId}', from ` +
+          `domainConfigSSMParam), but this module's own deploy account is not resolved at synth time (no ` +
+          `explicit 'account' in the stack's env). Set an explicit deploy account so the cross-account ` +
+          `form-type bridge role can be named deterministically.`,
+      );
+    }
+    const isCrossAccount = !!domainAccountId && !accountIsUnresolved && domainAccountId !== this.account;
+    const assumeRoleArn =
+      isCrossAccount && declaresMetadataForms
+        ? `arn:${this.partition}:iam::${domainAccountId}:role/${SageMakerDomainConfig.formTypeBridgeRoleName(domainConfig.resolveFormTypeBridgeRoleNameBase(), this.account)}`
+        : undefined;
+    const formTypeOwnerMembership = assumeRoleArn
+      ? project.addOwnerUser('domain-account-cr-form-type-owner', assumeRoleArn)
+      : undefined;
+
     // Created before dataSources, since a data source's metadataForms reference these by name.
     const createdMetadataForms: { [formName: string]: DeclaredMetadataForm } = Object.fromEntries(
       Object.entries(projectProps.metadataForms || {}).map(([formName, formProps]) => {
@@ -1077,6 +1130,7 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
           formProps,
           createdGlossaries,
           glossaryKeyOwners,
+          assumeRoleArn && formTypeOwnerMembership ? { assumeRoleArn, formTypeOwnerMembership } : undefined,
         );
         return [formName, { formType, props: formProps }];
       }),
@@ -1336,7 +1390,10 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
     formProps: MetadataFormProps,
     glossaries: { [glossaryName: string]: MdaaDatazoneGlossary },
     glossaryKeyOwners: Map<string, string>,
+    crossAccountContext: { assumeRoleArn: string; formTypeOwnerMembership: CfnProjectMembership } | undefined,
   ): MdaaDatazoneFormType {
+    const assumeRoleArn = crossAccountContext?.assumeRoleArn;
+    const formTypeOwnerMembership = crossAccountContext?.formTypeOwnerMembership;
     const termDependencies: CustomResource[] = [];
     const fields = Object.fromEntries(
       Object.entries(formProps.fields).map(([fieldName, fieldProps]) => {
@@ -1366,8 +1423,14 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
       description: formProps.description,
       status: formProps.status,
       handlerRole: project.customResourceRole,
+      assumeRoleArn,
     });
     form.node.addDependency(project.crRoleProjectMembership);
+    // Cross-account only (assumeRoleArn set): wait for the domain account's custom-resource
+    // role to actually be a PROJECT_OWNER of THIS project -- see createSageMakerProject.
+    if (formTypeOwnerMembership) {
+      form.node.addDependency(formTypeOwnerMembership);
+    }
     // Any field referencing a declared glossary term must wait for that term to exist, since
     // CreateFormType embeds the glossary's deploy-time-resolved ID in the Smithy model it
     // submits, and the named term is required to exist for that reference to be valid.

@@ -6,25 +6,25 @@
 | **Required**              | No          |
 | **Additional properties** | Not allowed |
 
-| Property                                                                       | Pattern | Type   | Deprecated | Definition                                          | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------------------------------------------ | ------- | ------ | ---------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [domainConfig](#domainConfig )                                               | No      | object | No         | In #/definitions/DomainConfig                       | Direct domain configuration object for SageMaker project setup. Use this<br />when SSM-based config resolution is not desired. Mutually exclusive with<br />domainConfigSSMParam.<br /><br />Use cases: Inline domain config; Testing; Single-stack deployments<br /><br />AWS: SageMaker (DataZone V2) domain configuration<br /><br />Validation: Optional; valid DomainConfig; mutually exclusive with domainConfigSSMParam                                                                                                                                                                                                                                                          |
-| - [domainConfigSSMParam](#domainConfigSSMParam )                               | No      | string | No         | -                                                   | SSM parameter base name containing SageMaker domain configuration. Allows<br />all required domain config (domain ID, blueprint IDs, domain unit IDs) to be<br />pulled from SSM and APIs. If omitted, the full domainConfig object must be<br />provided instead.<br /><br />Use cases: Dynamic domain config resolution; Decoupled domain/project deployments<br /><br />AWS: SSM Parameter Store for SageMaker domain configuration<br /><br />Validation: Optional; valid SSM parameter name; mutually exclusive with domainConfig                                                                                                                                                  |
-| - [nag_suppressions](#nag_suppressions )                                       | No      | object | No         | In #/definitions/MdaaNagSuppressionConfigs          | Q-ENHANCED-PROPERTY<br />Optional CDK Nag suppression configurations for compliance rule management enabling controlled security rule exceptions and compliance documentation. Provides structured approach to managing security rule suppressions with proper justification and documentation for compliance auditing.<br /><br />Use cases: Compliance management; Security rule exceptions; Audit documentation; Controlled suppressions<br /><br />AWS: CDK Nag suppressions for compliance rule management and security exception documentation<br /><br />Validation: Must be valid MdaaNagSuppressionConfigs if provided; enables structured compliance rule management          |
-| - [projectProfileEnvironmentsTemplates](#projectProfileEnvironmentsTemplates ) | No      | object | No         | -                                                   | Reusable environment templates that can be referenced by project profiles<br />via the environmentsTemplate property. Template environments are merged<br />with profile-specific environments.<br /><br />Use cases: Shared environment definitions; DRY profile configuration<br /><br />AWS: DataZone project profile environment templates<br /><br />Validation: Optional; map of template name to NamedProfileEnvironmentConfigs                                                                                                                                                                                                                                                  |
-| - [projectProfiles](#projectProfiles )                                         | No      | object | No         | In #/definitions/NamedProjectProfiles               | Project profiles defining environment blueprints and deployment configurations.<br />Profiles are reusable templates that determine which environments are provisioned<br />when a project is created.<br /><br />Use cases: Standardized project templates; Blueprint environment bundling<br /><br />AWS: DataZone project profiles with environment configurations<br /><br />Validation: Optional; valid NamedProjectProfiles                                                                                                                                                                                                                                                       |
-| - [projects](#projects )                                                       | No      | object | No         | In #/definitions/NamedSageMakerProjects             | SageMaker projects to create in the domain. Each project references a<br />project profile and can include data sources and membership assignments.<br /><br />Use cases: Project deployment; Data source registration; Team membership<br /><br />AWS: DataZone projects with profile-based environment provisioning<br /><br />Validation: Optional; valid NamedSageMakerProjects                                                                                                                                                                                                                                                                                                     |
-| - [sagemakerBlueprint](#sagemakerBlueprint )                                   | No      | object | No         | In #/definitions/MdaaSageMakerCustomBluePrintConfig | Q-ENHANCED-PROPERTY<br />Optional SageMaker blueprint configuration for governed self-service deployment enabling controlled infrastructure provisioning and governance. When specified, deploys the module as a SageMaker blueprint instead of direct deployment for governed access and compliance.<br /><br />Use cases: Governed deployment; Self-service provisioning; SageMaker integration; Controlled access<br /><br />AWS: SageMaker blueprint configuration for governed infrastructure deployment and self-service provisioning<br /><br />Validation: Must be valid MdaaServiceCatalogProductConfig if provided; enables SageMaker deployment mode                         |
-| - [service_catalog_product_config](#service_catalog_product_config )           | No      | object | No         | In #/definitions/MdaaServiceCatalogProductConfig    | Q-ENHANCED-PROPERTY<br />Optional Service Catalog product configuration for governed self-service deployment enabling controlled infrastructure provisioning and governance. When specified, deploys the module as a Service Catalog product instead of direct deployment for governed access and compliance.<br /><br />Use cases: Governed deployment; Self-service provisioning; Service Catalog integration; Controlled access<br /><br />AWS: Service Catalog product configuration for governed infrastructure deployment and self-service provisioning<br /><br />Validation: Must be valid MdaaServiceCatalogProductConfig if provided; enables Service Catalog deployment mode |
+| Property                                                                       | Pattern | Type   | Deprecated | Definition                                          | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------ | ------- | ------ | ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| - [domainConfig](#domainConfig )                                               | No      | object | No         | In #/definitions/SageMakerDomainConfig              | Direct domain configuration object for SageMaker project setup. Use this<br />when SSM-based config resolution is not desired. Mutually exclusive with<br />domainConfigSSMParam.<br /><br />Use cases: Inline domain config; Testing; Single-stack deployments<br /><br />AWS: SageMaker (DataZone V2) domain configuration<br /><br />Validation: Optional; valid SageMakerDomainConfig; mutually exclusive with domainConfigSSMParam                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| - [domainConfigSSMParam](#domainConfigSSMParam )                               | No      | string | No         | -                                                   | SSM parameter base name containing SageMaker domain configuration. Allows<br />all required domain config (domain ID, blueprint IDs, domain unit IDs) to be<br />pulled from SSM and APIs. If omitted, the full domainConfig object must be<br />provided instead.<br /><br />A full SSM parameter ARN reads the domain config from the account in the ARN and treats<br />that account as the domain's account. This is required for a project in an associated<br />account that declares \`metadataForms\`. A plain parameter name reads from this module's<br />own account. The ARN form requires a SageMaker (V2) domain whose domain module -- including<br />its associated-account stacks, not just the main domain stack -- has been redeployed since<br />it gained cross-account \`metadataForms\` support; a DataZone (V1) domain does not support it.<br /><br />Use cases: Dynamic domain config resolution; Decoupled domain/project deployments; cross-account SMUS/DataZone projects declaring metadataForms<br /><br />AWS: SSM Parameter Store for SageMaker domain configuration<br /><br />Validation: Optional; valid SSM parameter name or ARN; mutually exclusive with domainConfig |
+| - [nag_suppressions](#nag_suppressions )                                       | No      | object | No         | In #/definitions/MdaaNagSuppressionConfigs          | Q-ENHANCED-PROPERTY<br />Optional CDK Nag suppression configurations for compliance rule management enabling controlled security rule exceptions and compliance documentation. Provides structured approach to managing security rule suppressions with proper justification and documentation for compliance auditing.<br /><br />Use cases: Compliance management; Security rule exceptions; Audit documentation; Controlled suppressions<br /><br />AWS: CDK Nag suppressions for compliance rule management and security exception documentation<br /><br />Validation: Must be valid MdaaNagSuppressionConfigs if provided; enables structured compliance rule management                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| - [projectProfileEnvironmentsTemplates](#projectProfileEnvironmentsTemplates ) | No      | object | No         | -                                                   | Reusable environment templates that can be referenced by project profiles<br />via the environmentsTemplate property. Template environments are merged<br />with profile-specific environments.<br /><br />Use cases: Shared environment definitions; DRY profile configuration<br /><br />AWS: DataZone project profile environment templates<br /><br />Validation: Optional; map of template name to NamedProfileEnvironmentConfigs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| - [projectProfiles](#projectProfiles )                                         | No      | object | No         | In #/definitions/NamedProjectProfiles               | Project profiles defining environment blueprints and deployment configurations.<br />Profiles are reusable templates that determine which environments are provisioned<br />when a project is created.<br /><br />Use cases: Standardized project templates; Blueprint environment bundling<br /><br />AWS: DataZone project profiles with environment configurations<br /><br />Validation: Optional; valid NamedProjectProfiles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| - [projects](#projects )                                                       | No      | object | No         | In #/definitions/NamedSageMakerProjects             | SageMaker projects to create in the domain. Each project references a<br />project profile and can include data sources and membership assignments.<br /><br />Use cases: Project deployment; Data source registration; Team membership<br /><br />AWS: DataZone projects with profile-based environment provisioning<br /><br />Validation: Optional; valid NamedSageMakerProjects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| - [sagemakerBlueprint](#sagemakerBlueprint )                                   | No      | object | No         | In #/definitions/MdaaSageMakerCustomBluePrintConfig | Q-ENHANCED-PROPERTY<br />Optional SageMaker blueprint configuration for governed self-service deployment enabling controlled infrastructure provisioning and governance. When specified, deploys the module as a SageMaker blueprint instead of direct deployment for governed access and compliance.<br /><br />Use cases: Governed deployment; Self-service provisioning; SageMaker integration; Controlled access<br /><br />AWS: SageMaker blueprint configuration for governed infrastructure deployment and self-service provisioning<br /><br />Validation: Must be valid MdaaServiceCatalogProductConfig if provided; enables SageMaker deployment mode                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| - [service_catalog_product_config](#service_catalog_product_config )           | No      | object | No         | In #/definitions/MdaaServiceCatalogProductConfig    | Q-ENHANCED-PROPERTY<br />Optional Service Catalog product configuration for governed self-service deployment enabling controlled infrastructure provisioning and governance. When specified, deploys the module as a Service Catalog product instead of direct deployment for governed access and compliance.<br /><br />Use cases: Governed deployment; Self-service provisioning; Service Catalog integration; Controlled access<br /><br />AWS: Service Catalog product configuration for governed infrastructure deployment and self-service provisioning<br /><br />Validation: Must be valid MdaaServiceCatalogProductConfig if provided; enables Service Catalog deployment mode                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## <a name="domainConfig"></a>1. Property `root > domainConfig`
 
-|                           |                            |
-| ------------------------- | -------------------------- |
-| **Type**                  | `object`                   |
-| **Required**              | No                         |
-| **Additional properties** | Not allowed                |
-| **Defined in**            | #/definitions/DomainConfig |
+|                           |                                     |
+| ------------------------- | ----------------------------------- |
+| **Type**                  | `object`                            |
+| **Required**              | No                                  |
+| **Additional properties** | Not allowed                         |
+| **Defined in**            | #/definitions/SageMakerDomainConfig |
 
 **Description:** Direct domain configuration object for SageMaker project setup. Use this
 when SSM-based config resolution is not desired. Mutually exclusive with
@@ -34,7 +34,7 @@ Use cases: Inline domain config; Testing; Single-stack deployments
 
 AWS: SageMaker (DataZone V2) domain configuration
 
-Validation: Optional; valid DomainConfig; mutually exclusive with domainConfigSSMParam
+Validation: Optional; valid SageMakerDomainConfig; mutually exclusive with domainConfigSSMParam
 
 | Property                                                                    | Pattern | Type            | Deprecated | Definition                                                                                           | Title/Description |
 | --------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
@@ -6586,11 +6586,18 @@ all required domain config (domain ID, blueprint IDs, domain unit IDs) to be
 pulled from SSM and APIs. If omitted, the full domainConfig object must be
 provided instead.
 
-Use cases: Dynamic domain config resolution; Decoupled domain/project deployments
+A full SSM parameter ARN reads the domain config from the account in the ARN and treats
+that account as the domain's account. This is required for a project in an associated
+account that declares `metadataForms`. A plain parameter name reads from this module's
+own account. The ARN form requires a SageMaker (V2) domain whose domain module -- including
+its associated-account stacks, not just the main domain stack -- has been redeployed since
+it gained cross-account `metadataForms` support; a DataZone (V1) domain does not support it.
+
+Use cases: Dynamic domain config resolution; Decoupled domain/project deployments; cross-account SMUS/DataZone projects declaring metadataForms
 
 AWS: SSM Parameter Store for SageMaker domain configuration
 
-Validation: Optional; valid SSM parameter name; mutually exclusive with domainConfig
+Validation: Optional; valid SSM parameter name or ARN; mutually exclusive with domainConfig
 
 ## <a name="nag_suppressions"></a>3. Property `root > nag_suppressions`
 
@@ -8536,7 +8543,7 @@ Validation: Must be valid MdaaServiceCatalogProductConfig if provided; enables S
 | - [blueprintName](#sagemakerBlueprint_blueprintName )                 | No      | string          | No         | -                                                                                                         | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | - [description](#sagemakerBlueprint_description )                     | No      | string          | No         | -                                                                                                         | Q-ENHANCED-PROPERTY<br />Description for the SageMaker blueprint that will be visible to end users in the SageMaker console. Should be descriptive and user-friendly to facilitate blueprint discovery and selection.<br /><br />Use cases: Product identification; User-friendly naming; SageMaker console display<br /><br />AWS: AWS SageMaker blueprint name for user interface display<br /><br />Validation: Must be non-empty string suitable for SageMaker blueprint naming                                                                                                           |
 | - [domainBucketName](#sagemakerBlueprint_domainBucketName )           | No      | string          | No         | -                                                                                                         | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| - [domainConfig](#sagemakerBlueprint_domainConfig )                   | No      | object          | No         | Same as [domainConfig](#domainConfig )                                                                    | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| - [domainConfig](#sagemakerBlueprint_domainConfig )                   | No      | object          | No         | In #/definitions/DomainConfig                                                                             | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | - [domainConfigSSMParam](#sagemakerBlueprint_domainConfigSSMParam )   | No      | string          | No         | -                                                                                                         | Q-ENHANCED-PROPERTY<br />Optional SSM parameter reference for domain configuration enabling dynamic domain configuration management. Specifies the SSM parameter containing domain configuration data for flexible domain setup and configuration management.<br /><br />Use cases: Dynamic configuration; SSM parameter reference; Configuration management; Flexible setup<br /><br />AWS: AWS Systems Manager parameter for DataZone domain configuration reference<br /><br />Validation: Must be valid SSM parameter name if provided; parameter must contain valid domain configuration |
 | - [enabledRegions](#sagemakerBlueprint_enabledRegions )               | No      | array of string | No         | -                                                                                                         | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | - [parameters](#sagemakerBlueprint_parameters )                       | No      | object          | No         | -                                                                                                         | Q-ENHANCED-PROPERTY<br />Optional object containing named parameter configurations for the SageMaker blueprint. Enables parameterized blueprint deployment with validation rules and user input constraints.<br /><br />Use cases: Product parameterization; User input collection; Deployment customization<br /><br />AWS: AWS SageMaker blueprint parameters for user-configurable deployment options<br /><br />Validation: Must be object with string keys and valid MdaaServiceCatalogParameterConfig values if provided<br />  *                                                       |
@@ -9050,12 +9057,269 @@ Validation: Must be non-empty string suitable for SageMaker blueprint naming
 
 ### <a name="sagemakerBlueprint_domainConfig"></a>7.6. Property `root > sagemakerBlueprint > domainConfig`
 
-|                           |                               |
-| ------------------------- | ----------------------------- |
-| **Type**                  | `object`                      |
-| **Required**              | No                            |
-| **Additional properties** | Not allowed                   |
-| **Same definition as**    | [domainConfig](#domainConfig) |
+|                           |                            |
+| ------------------------- | -------------------------- |
+| **Type**                  | `object`                   |
+| **Required**              | No                         |
+| **Additional properties** | Not allowed                |
+| **Defined in**            | #/definitions/DomainConfig |
+
+| Property                                                                                       | Pattern | Type            | Deprecated | Definition                                                                                           | Title/Description |
+| ---------------------------------------------------------------------------------------------- | ------- | --------------- | ---------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| + [blueprintIds](#sagemakerBlueprint_domainConfig_blueprintIds )                               | No      | object          | No         | -                                                                                                    | -                 |
+| + [configParamArns](#sagemakerBlueprint_domainConfig_configParamArns )                         | No      | array of string | No         | -                                                                                                    | -                 |
+| + [customResourceRoleName](#sagemakerBlueprint_domainConfig_customResourceRoleName )           | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainArn](#sagemakerBlueprint_domainConfig_domainArn )                                     | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainBucketArn](#sagemakerBlueprint_domainConfig_domainBucketArn )                         | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainBucketUsagePolicyName](#sagemakerBlueprint_domainConfig_domainBucketUsagePolicyName ) | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainConfigCr](#sagemakerBlueprint_domainConfig_domainConfigCr )                           | No      | object          | No         | Same as [domainConfigCr](#domainConfig_domainConfigCr )                                              | -                 |
+| + [domainId](#sagemakerBlueprint_domainConfig_domainId )                                       | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainKmsKeyArn](#sagemakerBlueprint_domainConfig_domainKmsKeyArn )                         | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainKmsUsagePolicyName](#sagemakerBlueprint_domainConfig_domainKmsUsagePolicyName )       | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainName](#sagemakerBlueprint_domainConfig_domainName )                                   | No      | string          | No         | -                                                                                                    | -                 |
+| + [domainUnitIds](#sagemakerBlueprint_domainConfig_domainUnitIds )                             | No      | object          | No         | -                                                                                                    | -                 |
+| + [domainVersion](#sagemakerBlueprint_domainConfig_domainVersion )                             | No      | string          | No         | -                                                                                                    | -                 |
+| + [glueCatalogArns](#sagemakerBlueprint_domainConfig_glueCatalogArns )                         | No      | array of string | No         | -                                                                                                    | -                 |
+| + [glueCatalogKmsKeyArns](#sagemakerBlueprint_domainConfig_glueCatalogKmsKeyArns )             | No      | array of string | No         | -                                                                                                    | -                 |
+| + [node](#sagemakerBlueprint_domainConfig_node )                                               | No      | object          | No         | Same as [node](#domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_node ) | The tree node.    |
+| + [projectIds](#sagemakerBlueprint_domainConfig_projectIds )                                   | No      | object          | No         | -                                                                                                    | -                 |
+| + [props](#sagemakerBlueprint_domainConfig_props )                                             | No      | object          | No         | Same as [props](#domainConfig_props )                                                                | -                 |
+| + [ssmParamBase](#sagemakerBlueprint_domainConfig_ssmParamBase )                               | No      | string          | No         | -                                                                                                    | -                 |
+
+#### <a name="sagemakerBlueprint_domainConfig_blueprintIds"></a>7.6.1. Property `root > sagemakerBlueprint > domainConfig > blueprintIds`
+
+|                           |                                                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                                  |
+| **Required**              | Yes                                                                                                                       |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemakerBlueprint_domainConfig_blueprintIds_additionalProperties) |
+
+| Property                                                                  | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#sagemakerBlueprint_domainConfig_blueprintIds_additionalProperties ) | No      | string | No         | -          | -                 |
+
+##### <a name="sagemakerBlueprint_domainConfig_blueprintIds_additionalProperties"></a>7.6.1.1. Property `root > sagemakerBlueprint > domainConfig > blueprintIds > additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemakerBlueprint_domainConfig_configParamArns"></a>7.6.2. Property `root > sagemakerBlueprint > domainConfig > configParamArns`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+| **Default**  | `[]`              |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                 | Description |
+| ------------------------------------------------------------------------------- | ----------- |
+| [configParamArns items](#sagemakerBlueprint_domainConfig_configParamArns_items) | -           |
+
+##### <a name="sagemakerBlueprint_domainConfig_configParamArns_items"></a>7.6.2.1. root > sagemakerBlueprint > domainConfig > configParamArns > configParamArns items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemakerBlueprint_domainConfig_customResourceRoleName"></a>7.6.3. Property `root > sagemakerBlueprint > domainConfig > customResourceRoleName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainArn"></a>7.6.4. Property `root > sagemakerBlueprint > domainConfig > domainArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainBucketArn"></a>7.6.5. Property `root > sagemakerBlueprint > domainConfig > domainBucketArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainBucketUsagePolicyName"></a>7.6.6. Property `root > sagemakerBlueprint > domainConfig > domainBucketUsagePolicyName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainConfigCr"></a>7.6.7. Property `root > sagemakerBlueprint > domainConfig > domainConfigCr`
+
+|                           |                                                |
+| ------------------------- | ---------------------------------------------- |
+| **Type**                  | `object`                                       |
+| **Required**              | Yes                                            |
+| **Additional properties** | Not allowed                                    |
+| **Same definition as**    | [domainConfigCr](#domainConfig_domainConfigCr) |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainId"></a>7.6.8. Property `root > sagemakerBlueprint > domainConfig > domainId`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainKmsKeyArn"></a>7.6.9. Property `root > sagemakerBlueprint > domainConfig > domainKmsKeyArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainKmsUsagePolicyName"></a>7.6.10. Property `root > sagemakerBlueprint > domainConfig > domainKmsUsagePolicyName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainName"></a>7.6.11. Property `root > sagemakerBlueprint > domainConfig > domainName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainUnitIds"></a>7.6.12. Property `root > sagemakerBlueprint > domainConfig > domainUnitIds`
+
+|                           |                                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                                   |
+| **Required**              | Yes                                                                                                                        |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemakerBlueprint_domainConfig_domainUnitIds_additionalProperties) |
+
+| Property                                                                   | Pattern | Type   | Deprecated | Definition | Title/Description |
+| -------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#sagemakerBlueprint_domainConfig_domainUnitIds_additionalProperties ) | No      | string | No         | -          | -                 |
+
+##### <a name="sagemakerBlueprint_domainConfig_domainUnitIds_additionalProperties"></a>7.6.12.1. Property `root > sagemakerBlueprint > domainConfig > domainUnitIds > additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemakerBlueprint_domainConfig_domainVersion"></a>7.6.13. Property `root > sagemakerBlueprint > domainConfig > domainVersion`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+#### <a name="sagemakerBlueprint_domainConfig_glueCatalogArns"></a>7.6.14. Property `root > sagemakerBlueprint > domainConfig > glueCatalogArns`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                 | Description |
+| ------------------------------------------------------------------------------- | ----------- |
+| [glueCatalogArns items](#sagemakerBlueprint_domainConfig_glueCatalogArns_items) | -           |
+
+##### <a name="sagemakerBlueprint_domainConfig_glueCatalogArns_items"></a>7.6.14.1. root > sagemakerBlueprint > domainConfig > glueCatalogArns > glueCatalogArns items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemakerBlueprint_domainConfig_glueCatalogKmsKeyArns"></a>7.6.15. Property `root > sagemakerBlueprint > domainConfig > glueCatalogKmsKeyArns`
+
+|              |                   |
+| ------------ | ----------------- |
+| **Type**     | `array of string` |
+| **Required** | Yes               |
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                             | Description |
+| ------------------------------------------------------------------------------------------- | ----------- |
+| [glueCatalogKmsKeyArns items](#sagemakerBlueprint_domainConfig_glueCatalogKmsKeyArns_items) | -           |
+
+##### <a name="sagemakerBlueprint_domainConfig_glueCatalogKmsKeyArns_items"></a>7.6.15.1. root > sagemakerBlueprint > domainConfig > glueCatalogKmsKeyArns > glueCatalogKmsKeyArns items
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemakerBlueprint_domainConfig_node"></a>7.6.16. Property `root > sagemakerBlueprint > domainConfig > node`
+
+|                           |                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                    |
+| **Required**              | Yes                                                                                         |
+| **Additional properties** | Not allowed                                                                                 |
+| **Same definition as**    | [node](#domainConfig_domainConfigCr_handlerFunction__connections_securityGroups_items_node) |
+
+**Description:** The tree node.
+
+#### <a name="sagemakerBlueprint_domainConfig_projectIds"></a>7.6.17. Property `root > sagemakerBlueprint > domainConfig > projectIds`
+
+|                           |                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                                |
+| **Required**              | Yes                                                                                                                     |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemakerBlueprint_domainConfig_projectIds_additionalProperties) |
+
+| Property                                                                | Pattern | Type   | Deprecated | Definition | Title/Description |
+| ----------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
+| - [](#sagemakerBlueprint_domainConfig_projectIds_additionalProperties ) | No      | string | No         | -          | -                 |
+
+##### <a name="sagemakerBlueprint_domainConfig_projectIds_additionalProperties"></a>7.6.17.1. Property `root > sagemakerBlueprint > domainConfig > projectIds > additionalProperties`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+#### <a name="sagemakerBlueprint_domainConfig_props"></a>7.6.18. Property `root > sagemakerBlueprint > domainConfig > props`
+
+|                           |                              |
+| ------------------------- | ---------------------------- |
+| **Type**                  | `object`                     |
+| **Required**              | Yes                          |
+| **Additional properties** | Not allowed                  |
+| **Same definition as**    | [props](#domainConfig_props) |
+
+#### <a name="sagemakerBlueprint_domainConfig_ssmParamBase"></a>7.6.19. Property `root > sagemakerBlueprint > domainConfig > ssmParamBase`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
 
 ### <a name="sagemakerBlueprint_domainConfigSSMParam"></a>7.7. Property `root > sagemakerBlueprint > domainConfigSSMParam`
 

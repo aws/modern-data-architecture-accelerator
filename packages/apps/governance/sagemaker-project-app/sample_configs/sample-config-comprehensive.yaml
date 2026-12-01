@@ -12,6 +12,9 @@
 # Resolves domain ID, blueprint IDs, domain unit IDs from SSM and APIs.
 # Mutually exclusive with domainConfig.
 # Often created by the SageMaker module.
+# A full ARN reads the domain config from the account in the ARN and treats that account
+# as the domain's account; a plain parameter name (shown here) reads from this module's own
+# account. See the cross-account example in the smus_data_mesh starter kit for the ARN form.
 # Example SSM: ssm:/{{org}}/{{domain}}/<sagemaker_module_name>/domain/<domain_name>/config
 domainConfigSSMParam: /test-org/test-domain/test-module/domain/test-sus-domain/config
 

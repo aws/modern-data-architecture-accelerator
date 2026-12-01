@@ -41,6 +41,10 @@
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "arn:aws:ssm:test-region:111111111111:parameter/test-org/ent-data/smus-dom/domain/domain1/config/bucket_arn"
     },
+    "sagemakerprojectdomainconfigparserssmformtypebridgerolenamebaseParameterF94D357C": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "arn:aws:ssm:test-region:111111111111:parameter/test-org/ent-data/smus-dom/domain/domain1/config/form_type_bridge_role_name_base"
+    },
     "sagemakerprojectdomainconfigparserssmgluecatalogresourcearns2174ECBD": {
       "Type": "AWS::SSM::Parameter::Value<List<String>>",
       "Default": "arn:aws:ssm:test-region:111111111111:parameter/test-org/ent-data/smus-dom/domain/domain1/config/glue_catalog_resource_arns"
@@ -410,6 +414,72 @@
         "aws:cdk:path": "test-org-dev-team2-data-proj1/sagemaker-project/project-team2/project-team2-user-role-name/ssm/Resource"
       }
     },
+    "sagemakerprojectprojectteam2owneruserdomainaccountcrformtypeowner9372B3B7": {
+      "Type": "AWS::DataZone::ProjectMembership",
+      "Properties": {
+        "Designation": "PROJECT_OWNER",
+        "DomainIdentifier": {
+          "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1"
+        },
+        "Member": {
+          "UserIdentifier": {
+            "Fn::Join": [
+              "",
+              [
+                "arn:test-partition:iam::111111111111:role/",
+                {
+                  "Ref": "sagemakerprojectdomainconfigparserssmformtypebridgerolenamebaseParameterF94D357C"
+                },
+                "-333333333333"
+              ]
+            ]
+          }
+        },
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojectteam2project7D0E15EB",
+            "Id"
+          ]
+        }
+      },
+      "DependsOn": [
+        "sagemakerprojectprojectteam2userprofilemanagerdomainaccountcrformtypeowner3C6A6D73"
+      ],
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-team2-data-proj1/sagemaker-project/project-team2/owner-user-domain-account-cr-form-type-owner"
+      }
+    },
+    "sagemakerprojectprojectteam2userprofilemanagerdomainaccountcrformtypeowner3C6A6D73": {
+      "Type": "Custom::UserProfileManager",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "customUserProfileManagerproviderframeworkonEvent7063FDCB",
+            "Arn"
+          ]
+        },
+        "domain_id": {
+          "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1"
+        },
+        "user_identifier": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:test-partition:iam::111111111111:role/",
+              {
+                "Ref": "sagemakerprojectdomainconfigparserssmformtypebridgerolenamebaseParameterF94D357C"
+              },
+              "-333333333333"
+            ]
+          ]
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete",
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-team2-data-proj1/sagemaker-project/project-team2/user-profile-manager-domain-account-cr-form-type-owner/Default"
+      }
+    },
     "sagemakerprojectprojectteam2formTeam2CustomerFormformtypeEABA97B2": {
       "Type": "Custom::DataZoneFormType",
       "Properties": {
@@ -434,10 +504,23 @@
         "formName": "Team2CustomerForm",
         "modelStructure": "structure Team2CustomerForm {\n    @required\n    @amazon.datazone#searchable(modes:[\"TECHNICAL\"])\n    customerName: smithy.api#String\n    @amazon.datazone#searchable(modes:[\"LEXICAL\"])\n    tier: smithy.api#String\n    activeFlag: smithy.api#Boolean\n    recordCount: smithy.api#Integer\n}",
         "status": "ENABLED",
-        "description": "Customer governance metadata"
+        "description": "Customer governance metadata",
+        "assumeRoleArn": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:test-partition:iam::111111111111:role/",
+              {
+                "Ref": "sagemakerprojectdomainconfigparserssmformtypebridgerolenamebaseParameterF94D357C"
+              },
+              "-333333333333"
+            ]
+          ]
+        }
       },
       "DependsOn": [
-        "sagemakerprojectprojectteam2monitorcrprojectmembershipCF56575A"
+        "sagemakerprojectprojectteam2monitorcrprojectmembershipCF56575A",
+        "sagemakerprojectprojectteam2owneruserdomainaccountcrformtypeowner9372B3B7"
       ],
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete",
@@ -469,10 +552,23 @@
         "formName": "Team2RetiredForm",
         "modelStructure": "structure Team2RetiredForm {\n    note: smithy.api#String\n}",
         "status": "DISABLED",
-        "description": "Form retained but not attachable"
+        "description": "Form retained but not attachable",
+        "assumeRoleArn": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:test-partition:iam::111111111111:role/",
+              {
+                "Ref": "sagemakerprojectdomainconfigparserssmformtypebridgerolenamebaseParameterF94D357C"
+              },
+              "-333333333333"
+            ]
+          ]
+        }
       },
       "DependsOn": [
-        "sagemakerprojectprojectteam2monitorcrprojectmembershipCF56575A"
+        "sagemakerprojectprojectteam2monitorcrprojectmembershipCF56575A",
+        "sagemakerprojectprojectteam2owneruserdomainaccountcrformtypeowner9372B3B7"
       ],
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete",

@@ -120,6 +120,30 @@ export interface MdaaDatazoneFormTypeProps extends MdaaConstructProps {
    * (which MDAA already makes a project owner) satisfies this.
    */
   readonly handlerRole: IRole;
+  /**
+   * ARN of a role to assume (via STS) before calling the DataZone API, in the account that
+   * owns the domain. Set this when the domain lives in a different account than this
+   * construct's own stack.
+   *
+   * Why this is needed: `CreateFormType` requires the caller to be a project owner, but is
+   * not included in any AWS-managed RAM permission for cross-account DataZone domain
+   * sharing, so a caller in an account other than the domain's own gets 403 AccessDenied
+   * ("no resource-based policy allows the datazone:CreateFormType action") even when it has
+   * local IAM permission and DataZone-side project ownership. Routing the call through an
+   * assumed role in the domain's own account avoids that cross-account restriction entirely.
+   *
+   * `handlerRole` must be granted `sts:AssumeRole` on this ARN, and the target role must
+   * trust `handlerRole`. For the SageMaker project module's cross-account domain (a
+   * `domainConfigSSMParam` ARN naming an account other than this stack's own), the target is
+   * a narrowly-scoped, per-associated-account "form-type bridge" role in the domain account
+   * -- not the domain's own general-purpose custom-resource role -- so the cross-account hop
+   * is confined to this one account's own projects and to CreateFormType/GetFormType/
+   * DeleteFormType only. See `CommonDomainHelper.createFormTypeBridgeRoles` in
+   * `datazone-l3-construct` for how that role is created and trusted.
+   *
+   * @default - the DataZone API is called directly as handlerRole, no cross-account hop.
+   */
+  readonly assumeRoleArn?: string;
 }
 
 /**
@@ -153,6 +177,7 @@ export class MdaaDatazoneFormType extends Construct {
         modelStructure: modelStructure,
         status: props.status ?? 'ENABLED',
         ...(props.description ? { description: props.description } : {}),
+        ...(props.assumeRoleArn ? { assumeRoleArn: props.assumeRoleArn } : {}),
       },
       naming: props.naming,
       pascalCaseProperties: false,

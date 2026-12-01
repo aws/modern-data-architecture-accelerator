@@ -79,4 +79,35 @@ describe('MDAA Compliance Stack Tests', () => {
 
     console.log(JSON.stringify(template.toJSON(), null, '\t'));
   });
+
+  describe('SagemakerProject cross-account domain (domainConfigSSMParam as ARN)', () => {
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+
+    const constructProps: SagemakerProjectL3ConstructProps = {
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+      naming: testApp.naming,
+      domainConfigSSMParam: 'arn:aws:ssm:test-region:123456789012:parameter/test-param',
+      // No local projectProfiles: the profile is resolved by reading its id from the domain
+      // account's SSM parameter. Locally creating a project profile here would also try to
+      // publish its id under this cross-account ARN as a literal SSM parameter Name, which
+      // CloudFormation rejects -- a separate, pre-existing limitation unrelated to this test.
+      projects: {
+        'compliance-project': {
+          profileName: 'compliance-profile',
+          metadataForms: {
+            CustomerForm: {
+              description: 'Customer metadata',
+              fields: {
+                customerName: { type: 'String', required: true, searchable: ['TECHNICAL'] },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    new SagemakerProjectL3Construct(stack, 'teststack', constructProps);
+    testApp.checkCdkNagCompliance(testApp.testStack);
+  });
 });
