@@ -8,6 +8,7 @@ import { MdaaCustomResource, MdaaCustomResourceProps } from '@aws-mdaa/custom-co
 import {
   AuthorizationPolicy,
   DataZoneAuthorizationConstruct,
+  DataZoneAuthorizationConstructProps,
   DataZoneDomainUnitConstruct,
   DataZoneManagedBlueprintConfigConstruct,
   DomainConfig,
@@ -85,6 +86,24 @@ interface CreateCustomResourceRoleOptions {
    * of a cross-account trust statement; only the narrow bridge role is.
    */
   readonly assumableRoleArns?: string[];
+}
+// Profile constructs for userName/groupName/accountName authorizationPolicies principals, so
+// the resulting grant can be explicitly ordered after the profile it depends on.
+type AuthorizationProfiles = Pick<
+  DataZoneAuthorizationConstructProps,
+  'userProfiles' | 'groupProfiles' | 'accountProfiles'
+>;
+// Optional, infrequently-combined createAuthorizationPolicies/createDataZoneAuthorizationConstruct
+// arguments grouped into one object to keep those methods' parameter count down.
+interface AuthorizationPoliciesOptions {
+  readonly rootDomainUnitId?: string;
+  readonly profiles?: AuthorizationProfiles;
+}
+// Optional createDomainUsersGroupsOwners arguments grouped into one object to keep that
+// method's parameter count down.
+interface DomainUsersGroupsOwnersOptions {
+  readonly ownersCollector?: CfnOwner[];
+  readonly associatedAccountCdkUserProfiles?: { [name: string]: CfnUserProfile };
 }
 export interface CommonDomainHelperProps {
   readonly naming: IMdaaResourceNaming;
@@ -346,8 +365,9 @@ export class CommonDomainHelper {
     domainProps: BaseDomainProps,
     domain: CfnDomain,
     domainVersion: 'V1' | 'V2',
-    ownersCollector?: CfnOwner[],
+    options?: DomainUsersGroupsOwnersOptions,
   ): ProfileManagementConstruct {
+    const { ownersCollector, associatedAccountCdkUserProfiles } = options ?? {};
     // Map users to their identifiers (IAM role ARN or SSO ID)
     const users = Object.fromEntries(
       Object.entries(domainProps.users || {}).map(([userName, userProps]) => {
@@ -454,7 +474,14 @@ export class CommonDomainHelper {
         domain.attrRootDomainUnitId,
         rootAuthPolicies,
         domainProps,
-        domain.attrRootDomainUnitId,
+        {
+          rootDomainUnitId: domain.attrRootDomainUnitId,
+          profiles: {
+            userProfiles: profileManagement.userProfiles,
+            groupProfiles: profileManagement.groupProfiles,
+            accountProfiles: associatedAccountCdkUserProfiles,
+          },
+        },
       );
     }
 
@@ -1181,7 +1208,14 @@ export class CommonDomainHelper {
           domainUnit.construct.domainUnitId,
           authPolicies,
           domainProps,
-          rootDomainUnitId,
+          {
+            rootDomainUnitId,
+            profiles: {
+              userProfiles: userProfiles.domainUsers,
+              groupProfiles: userProfiles.domainGroups,
+              accountProfiles: userProfiles.associatedAccountCdkUserProfiles,
+            },
+          },
         );
       }
 
@@ -1206,7 +1240,7 @@ export class CommonDomainHelper {
     entityId: string,
     policies: Record<string, AuthorizationPolicy>,
     domainProps?: DataZoneDomainProps,
-    rootDomainUnitId?: string,
+    options?: AuthorizationPoliciesOptions,
   ): DataZoneAuthorizationConstruct {
     try {
       const authorizationConstruct = this.createDataZoneAuthorizationConstruct(
@@ -1216,7 +1250,7 @@ export class CommonDomainHelper {
         entityId,
         policies,
         domainProps,
-        rootDomainUnitId,
+        options,
       );
 
       return authorizationConstruct;
@@ -1237,7 +1271,7 @@ export class CommonDomainHelper {
     entityId: string,
     policies: Record<string, AuthorizationPolicy>,
     domainProps?: DataZoneDomainProps,
-    rootDomainUnitId?: string,
+    options?: AuthorizationPoliciesOptions,
   ): DataZoneAuthorizationConstruct {
     // Resolve user identifiers from IAM roles or SSO IDs
     const userIdentifiers: { [name: string]: string } = Object.fromEntries(
@@ -1276,7 +1310,10 @@ export class CommonDomainHelper {
         userIdentifiers: userIdentifiers,
         groupIdentifiers: groupIdentifiers,
         accountIdentifiers: accountIdentifiers,
-        rootDomainUnitId: rootDomainUnitId,
+        rootDomainUnitId: options?.rootDomainUnitId,
+        userProfiles: options?.profiles?.userProfiles,
+        groupProfiles: options?.profiles?.groupProfiles,
+        accountProfiles: options?.profiles?.accountProfiles,
       });
     } catch (error) {
       throw new Error(
@@ -1389,7 +1426,10 @@ export class CommonDomainHelper {
       domainProps,
       domain,
       domainVersion,
-      ownersCollector,
+      {
+        ownersCollector,
+        associatedAccountCdkUserProfiles,
+      },
     );
 
     // Build cfn-exec role principal — the service auto-creates this user profile,

@@ -85,7 +85,14 @@ interface TemplateResource {
   Type: string;
   Properties?: Record<string, unknown>;
   DependsOn?: string[];
+  Metadata?: Record<string, unknown>;
 }
+
+// Identifier fragments that distinguish the 'test-user' and 'acc1' profiles from the other
+// UserProfiles (data-admin, custom-resource role) present in these test stacks. See
+// assertPolicyGrantDependsOnProfile.
+const TEST_USER_PROFILE_IDENTIFIER = 'RoleRestestuser';
+const ACC1_PROFILE_IDENTIFIER = 'cdk-hnb659fds-cfn-exec-role-123456789012';
 
 /**
  * Asserts each IAM-role user profile adoption custom resource is wired to a native
@@ -118,6 +125,44 @@ function assertUserProfileAdoptionWiring(template: Template, expectedCount: numb
       }),
     });
   }
+}
+
+interface ExpectedProfileDependency {
+  readonly principalName: string;
+  readonly profileType: 'AWS::DataZone::UserProfile' | 'AWS::DataZone::GroupProfile';
+  readonly expectedIdentifierSubstring: string;
+}
+
+/**
+ * Asserts every `AWS::DataZone::PolicyGrant` whose `PrincipalName` metadata matches
+ * `expected.principalName` depends on the one profile resource of `expected.profileType` that
+ * belongs to that principal (identified by `expected.expectedIdentifierSubstring`, a fragment
+ * of its UserIdentifier/GroupIdentifier property unique to this principal). A userName/
+ * groupName/accountName principal resolves to a plain identifier string (an IAM role ARN or
+ * SSO ID), not a CFN reference to the profile, so without an explicit DependsOn CloudFormation
+ * could create the grant before the profile exists and DataZone would reject it with
+ * "Principal provided is not valid".
+ *
+ * Matching the expected profile by identifier (rather than asserting DependsOn against every
+ * profile of `profileType` in the stack) matters whenever more than one profile of that type
+ * exists - an unanchored match against all of them would also pass if the grant depended on
+ * the wrong profile.
+ */
+function assertPolicyGrantDependsOnProfile(template: Template, expected: ExpectedProfileDependency): void {
+  const { principalName, profileType, expectedIdentifierSubstring } = expected;
+  const resources = (template.toJSON() as { Resources: Record<string, TemplateResource> }).Resources;
+  const grants = Object.values(resources).filter(
+    res => res.Type === 'AWS::DataZone::PolicyGrant' && res.Metadata?.['PrincipalName'] === principalName,
+  );
+  expect(grants.length).toBeGreaterThan(0);
+  const idProp = profileType === 'AWS::DataZone::UserProfile' ? 'UserIdentifier' : 'GroupIdentifier';
+  const matchingProfiles = Object.entries(resources).filter(
+    ([, res]) =>
+      res.Type === profileType && JSON.stringify(res.Properties?.[idProp]).includes(expectedIdentifierSubstring),
+  );
+  expect(matchingProfiles).toHaveLength(1);
+  const [expectedProfileId] = matchingProfiles[0];
+  grants.forEach(grant => expect(grant.DependsOn).toContain(expectedProfileId));
 }
 
 describe('DataZone L3 Construct Tests', () => {
@@ -770,6 +815,14 @@ describe('DataZone L3 Construct Tests', () => {
       template.hasResourceProperties('AWS::DataZone::PolicyGrant', {
         PolicyType: 'CREATE_PROJECT',
       });
+
+      // The grant for the explicit userName principal must depend on the user's profile, or a
+      // fresh-domain deploy can create the grant before the profile exists.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
+      });
     });
 
     test('should handle owner account errors', () => {
@@ -836,10 +889,16 @@ describe('DataZone L3 Construct Tests', () => {
     });
 
     test('should handle nested domain units with authorization policies', () => {
+      const crossAccountStack = new Stack(testApp, 'nested-auth-cross-account-stack', {
+        env: { account: '123456789012' },
+      });
       const props: DataZoneL3ConstructProps = {
         roleHelper,
         naming: testApp.naming,
         lakeformationManageAccessRole: { arn: 'arn:test-partition:iam::123456789012:role/test-role' },
+        crossAccountStacks: {
+          '123456789012': { 'test-region': crossAccountStack },
+        },
         dataZoneDomains: {
           'test-domain': {
             description: 'Test domain with nested authorization policies',
@@ -850,6 +909,13 @@ describe('DataZone L3 Construct Tests', () => {
             users: {
               'test-user': {
                 iamRole: { name: 'test-user-role' },
+              },
+            },
+            associatedAccounts: {
+              acc1: {
+                account: '123456789012',
+                createCdkUser: true,
+                glueCatalogKmsKeyArn: 'arn:test-partition:kms:test-region:123456789012:key/test-key',
               },
             },
             domainUnits: {
@@ -863,6 +929,11 @@ describe('DataZone L3 Construct Tests', () => {
                         policyType: 'CREATE_ASSET_TYPE',
                         principals: [{ userName: 'test-user' }],
                         description: 'Allow user to create asset types',
+                      },
+                      'create-project-policy-account': {
+                        policyType: 'CREATE_PROJECT',
+                        principals: [{ accountName: 'acc1' }],
+                        description: 'Allow associated account to create projects',
                       },
                     },
                   },
@@ -878,10 +949,28 @@ describe('DataZone L3 Construct Tests', () => {
       expect(template).toBeDefined();
 
       // Verify that nested authorization policies are created
-      // 2 from the child domain unit policy + 3 from cfn-exec (1) and data-admin (2) root auths + 1 custom-resource-role-create-form-type + 1 custom-resource-role-create-glossary
-      template.resourceCountIs('AWS::DataZone::PolicyGrant', 7);
+      // 1 from the child domain unit userName policy + 1 from the child domain unit accountName
+      // policy + 1 cfn-exec + 2 data-admin root auths + 1 custom-resource-role-auth + 1
+      // custom-resource-role-create-form-type + 1 custom-resource-role-create-glossary
+      template.resourceCountIs('AWS::DataZone::PolicyGrant', 8);
       template.hasResourceProperties('AWS::DataZone::PolicyGrant', {
         PolicyType: 'CREATE_ASSET_TYPE',
+      });
+
+      // Profiles thread through to nested domain units' authorizationPolicies too, for both a
+      // userName principal and an accountName principal. assertPolicyGrantDependsOnProfile
+      // itself asserts a grant with this PrincipalName exists, which - combined with the exact
+      // resourceCountIs above - proves the nested accountName grant specifically, rather than
+      // the root cfn-exec grant that also has PolicyType CREATE_PROJECT.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
+      });
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'acc1',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: ACC1_PROFILE_IDENTIFIER,
       });
     });
 
@@ -989,6 +1078,92 @@ describe('DataZone L3 Construct Tests', () => {
       template.resourceCountIs('AWS::DataZone::GroupProfile', 1);
       // 2 from the domain unit policy + 3 from cfn-exec (1) and data-admin (2) root auths + 1 custom-resource-role-create-form-type + 1 custom-resource-role-create-glossary
       template.resourceCountIs('AWS::DataZone::PolicyGrant', 7);
+
+      // The grant for the explicit groupName principal must depend on the group's profile, or a
+      // fresh-domain deploy can create the grant before the profile exists.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-group',
+        profileType: 'AWS::DataZone::GroupProfile',
+        expectedIdentifierSubstring: 'group-123',
+      });
+    });
+
+    test('should depend on the profile for root-level authorizationPolicies principals', () => {
+      const crossAccountStack = new Stack(testApp, 'root-auth-cross-account-stack', {
+        env: { account: '123456789012' },
+      });
+      const props: DataZoneL3ConstructProps = {
+        roleHelper,
+        naming: testApp.naming,
+        lakeformationManageAccessRole: { arn: 'arn:test-partition:iam::123456789012:role/test-role' },
+        crossAccountStacks: {
+          '123456789012': { 'test-region': crossAccountStack },
+        },
+        dataZoneDomains: {
+          'test-domain': {
+            description: 'Test domain with root-level authorization policies',
+            dataAdminRole: { name: 'admin' },
+            singleSignOnType: 'DISABLED',
+            userAssignment: 'MANUAL',
+
+            users: {
+              'test-user': {
+                iamRole: { name: 'test-user-role' },
+              },
+            },
+            groups: {
+              'test-group': {
+                ssoId: 'group-123',
+              },
+            },
+            associatedAccounts: {
+              acc1: {
+                account: '123456789012',
+                createCdkUser: true,
+                glueCatalogKmsKeyArn: 'arn:test-partition:kms:test-region:123456789012:key/test-key',
+              },
+            },
+            authorizationPolicies: {
+              'create-project-policy': {
+                policyType: 'CREATE_PROJECT',
+                principals: [{ userName: 'test-user' }, { accountName: 'acc1' }],
+              },
+              'create-domain-unit-policy-group': {
+                policyType: 'CREATE_DOMAIN_UNIT',
+                principals: [{ groupName: 'test-group' }],
+              },
+            },
+          },
+        },
+      };
+
+      new DataZoneL3Construct(stack, 'test', props);
+      const template = Template.fromStack(stack);
+      expect(template).toBeDefined();
+
+      // 2 from create-project-policy (userName + accountName principals) + 1 from
+      // create-domain-unit-policy-group (groupName principal) + 1 cfn-exec + 2 data-admin root
+      // auths + 1 custom-resource-role-auth + 1 custom-resource-role-create-form-type + 1
+      // custom-resource-role-create-glossary
+      template.resourceCountIs('AWS::DataZone::PolicyGrant', 9);
+
+      // Covers all three named-principal types at the root domain unit; see
+      // assertPolicyGrantDependsOnProfile above for why the DependsOn is needed.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
+      });
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'acc1',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: ACC1_PROFILE_IDENTIFIER,
+      });
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-group',
+        profileType: 'AWS::DataZone::GroupProfile',
+        expectedIdentifierSubstring: 'group-123',
+      });
     });
 
     test('should create associated account CDK users and owners', () => {
@@ -1243,6 +1418,13 @@ describe('DataZone L3 Construct Tests', () => {
       // V1 domains should get CREATE_PROJECT, not CREATE_PROJECT_FROM_PROJECT_PROFILE
       template.hasResourceProperties('AWS::DataZone::PolicyGrant', {
         PolicyType: 'CREATE_PROJECT',
+      });
+
+      // Shorthand `users` resolve to userName principals, so the grant must depend on the profile.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
       });
     });
 
@@ -1582,6 +1764,53 @@ describe('DataZone L3 Construct Tests', () => {
 
       template.hasResourceProperties('AWS::DataZone::PolicyGrant', { PolicyType: 'CREATE_PROJECT' });
       template.hasResourceProperties('AWS::DataZone::PolicyGrant', { PolicyType: 'ADD_TO_PROJECT_MEMBER_POOL' });
+
+      // Shorthand `users` resolve to userName principals, so the grant must depend on the profile.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
+      });
+    });
+
+    test('legacy allowedUsers/allowedGroups grants depend on their user and group profiles', () => {
+      const props: DataZoneL3ConstructProps = {
+        roleHelper,
+        naming: testApp.naming,
+        lakeformationManageAccessRole: { arn: 'arn:test-partition:iam::123456789012:role/test-role' },
+        dataZoneDomains: {
+          'test-domain': {
+            description: 'Domain with legacy allowedUsers/allowedGroups',
+            dataAdminRole: { name: 'admin' },
+            singleSignOnType: 'DISABLED',
+            userAssignment: 'MANUAL',
+            users: { 'test-user': { iamRole: { name: 'test-user-role' } } },
+            groups: { 'test-group': { ssoId: 'group-123' } },
+            domainUnits: {
+              unit1: {
+                description: 'Unit with legacy allowed lists',
+                allowedUsers: ['test-user'],
+                allowedGroups: ['test-group'],
+              },
+            },
+          },
+        },
+      };
+
+      new DataZoneL3Construct(stack, 'test', props);
+      const template = Template.fromStack(stack);
+
+      template.hasResourceProperties('AWS::DataZone::PolicyGrant', { PolicyType: 'ADD_TO_PROJECT_MEMBER_POOL' });
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
+      });
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-group',
+        profileType: 'AWS::DataZone::GroupProfile',
+        expectedIdentifierSubstring: 'group-123',
+      });
     });
 
     test('authorizations on nested domain unit creates policies', () => {
@@ -1620,6 +1849,13 @@ describe('DataZone L3 Construct Tests', () => {
       // CREATE_FORM_TYPE), so this single grant can only come from the nested unit's
       // domainUnitCreators setting, confirming nested domain-unit authorization wiring works.
       template.resourcePropertiesCountIs('AWS::DataZone::PolicyGrant', { PolicyType: 'CREATE_DOMAIN_UNIT' }, 1);
+
+      // Shorthand `users` resolve to userName principals, so the grant must depend on the profile.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
+      });
     });
 
     test('empty authorizations object does not create extra policies', () => {
@@ -3276,6 +3512,13 @@ describe('DataZone L3 Construct Tests', () => {
       // V2 domains should get CREATE_PROJECT_FROM_PROJECT_PROFILE, not CREATE_PROJECT
       template.hasResourceProperties('AWS::DataZone::PolicyGrant', {
         PolicyType: 'CREATE_PROJECT_FROM_PROJECT_PROFILE',
+      });
+
+      // Shorthand `users` resolve to userName principals, so the grant must depend on the profile.
+      assertPolicyGrantDependsOnProfile(template, {
+        principalName: 'test-user',
+        profileType: 'AWS::DataZone::UserProfile',
+        expectedIdentifierSubstring: TEST_USER_PROFILE_IDENTIFIER,
       });
     });
 

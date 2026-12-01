@@ -4,8 +4,9 @@
  */
 
 import { MdaaConstructProps } from '@aws-mdaa/construct';
+import { Token } from 'aws-cdk-lib';
 import { CfnPolicyGrant } from 'aws-cdk-lib/aws-datazone';
-import { Construct } from 'constructs';
+import { Construct, IDependable } from 'constructs';
 import { validatePrincipal } from './utils';
 
 export type PolicyType =
@@ -150,6 +151,27 @@ export interface DataZoneAuthorizationConstructProps extends MdaaConstructProps 
    * '/root' (the default), which is a path alias rather than a value DataZone accepts.
    */
   readonly rootDomainUnitId?: string;
+  /**
+   * User profile constructs keyed by name, used to order a `userName` principal's grant after
+   * the profile it depends on (see `addProfileDependency`). A key must match the corresponding
+   * `userName` on the principal and the key `userIdentifiers` resolves it from; a mismatch
+   * silently skips the dependency rather than failing synth.
+   */
+  readonly userProfiles?: { [name: string]: IDependable };
+  /**
+   * Group profile constructs keyed by name, used to order a `groupName` principal's grant
+   * after the profile it depends on (see `addProfileDependency`). A key must match the
+   * corresponding `groupName` on the principal and the key `groupIdentifiers` resolves it
+   * from; a mismatch silently skips the dependency rather than failing synth.
+   */
+  readonly groupProfiles?: { [name: string]: IDependable };
+  /**
+   * Associated-account user profile constructs keyed by name, used to order an `accountName`
+   * principal's grant after the profile it depends on (see `addProfileDependency`). A key must
+   * match the corresponding `accountName` on the principal and the key `accountIdentifiers`
+   * resolves it from; a mismatch silently skips the dependency rather than failing synth.
+   */
+  readonly accountProfiles?: { [name: string]: IDependable };
 }
 
 export class PrincipalResolver {
@@ -283,12 +305,62 @@ export class DataZoneAuthorizationConstruct extends Construct {
             detail: detail,
           });
           this.configureGrant(grant, policy, policyName, resolvedPrincipalName);
+          this.addProfileDependency(grant, principal, props);
           grants.push(grant);
         });
       }
     });
 
     return grants;
+  }
+
+  /**
+   * Adds an explicit DependsOn from a grant to the profile it depends on, since a resolved
+   * principal that is a plain identifier string carries no CFN reference back to the profile
+   * that must exist first. Covers:
+   * - `userName`/`groupName`/`accountName` principals, matched by name.
+   * - `userIdentifier`/`groupIdentifier` principals carrying a literal identifier (e.g. from
+   *   `authorizations.*.userIdentifiers`), matched by identifier value against the managed
+   *   `userIdentifiers`/`groupIdentifiers`/`accountIdentifiers`. Matching on the identifier,
+   *   not the principal's `name`, avoids depending on an unrelated profile.
+   * Identifiers that are CFN tokens (a profile's `attrId`) already order via GetAtt and never
+   * equal a literal, so they are left alone. An identifier that matches no managed profile
+   * (an external user or group) gets no dependency.
+   */
+  private addProfileDependency(
+    grant: CfnPolicyGrant,
+    principal: PolicyPrincipal,
+    props: DataZoneAuthorizationConstructProps,
+  ): void {
+    let profile: IDependable | undefined;
+    if (principal.userName) {
+      profile = props.userProfiles?.[principal.userName];
+    } else if (principal.groupName) {
+      profile = props.groupProfiles?.[principal.groupName];
+    } else if (principal.accountName) {
+      profile = props.accountProfiles?.[principal.accountName];
+    } else if (principal.userIdentifier && !Token.isUnresolved(principal.userIdentifier.identifier)) {
+      const id = principal.userIdentifier.identifier;
+      profile =
+        DataZoneAuthorizationConstruct.profileByIdentifier(props.userIdentifiers, props.userProfiles, id) ??
+        DataZoneAuthorizationConstruct.profileByIdentifier(props.accountIdentifiers, props.accountProfiles, id);
+    } else if (principal.groupIdentifier && !Token.isUnresolved(principal.groupIdentifier.identifier)) {
+      profile = DataZoneAuthorizationConstruct.profileByIdentifier(
+        props.groupIdentifiers,
+        props.groupProfiles,
+        principal.groupIdentifier.identifier,
+      );
+    }
+    if (profile) grant.node.addDependency(profile);
+  }
+
+  private static profileByIdentifier<T>(
+    identifiers: { [name: string]: string } | undefined,
+    profiles: { [name: string]: T } | undefined,
+    identifier: string,
+  ): T | undefined {
+    const name = Object.keys(identifiers ?? {}).find(n => identifiers?.[n] === identifier && profiles?.[n]);
+    return name === undefined ? undefined : profiles?.[name];
   }
 
   private resolvePrincipalName(policyName: string, principal: PolicyPrincipal): string {

@@ -13,6 +13,7 @@ import {
 } from '../lib/authorization';
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Template } from 'aws-cdk-lib/assertions';
+import { CfnGroupProfile, CfnUserProfile } from 'aws-cdk-lib/aws-datazone';
 
 describe('PrincipalResolver', () => {
   let resolver: PrincipalResolver;
@@ -735,5 +736,273 @@ describe('DataZoneAuthorizationConstruct', () => {
     expect(resourceKeys.length).toBeGreaterThan(0);
     const resource = resources[resourceKeys[0]];
     expect(resource.Metadata?.Description).toBe('Test policy description');
+  });
+
+  describe('profile dependency wiring', () => {
+    // See addProfileDependency in authorization.ts for why this DependsOn is needed.
+    const findGrant = (template: Template) => {
+      const resources = template.findResources('AWS::DataZone::PolicyGrant');
+      const keys = Object.keys(resources);
+      expect(keys).toHaveLength(1);
+      return resources[keys[0]];
+    };
+
+    it('adds DependsOn the user profile for a userName principal', () => {
+      const userProfile = new CfnUserProfile(testApp.testStack, 'test-user-profile', {
+        domainIdentifier: 'test-domain-id',
+        userIdentifier: 'arn:aws:iam::123456789012:role/test-user-role',
+        userType: 'IAM_ROLE',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-user-dep', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ userName: 'test-user' }],
+          },
+        },
+        userIdentifiers: { 'test-user': 'arn:aws:iam::123456789012:role/test-user-role' },
+        userProfiles: { 'test-user': userProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toEqual(expect.arrayContaining([testApp.testStack.getLogicalId(userProfile)]));
+    });
+
+    it('adds DependsOn the group profile for a groupName principal', () => {
+      const groupProfile = new CfnGroupProfile(testApp.testStack, 'test-group-profile', {
+        domainIdentifier: 'test-domain-id',
+        groupIdentifier: 'group-456',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-group-dep', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ groupName: 'test-group' }],
+          },
+        },
+        groupIdentifiers: { 'test-group': 'group-456' },
+        groupProfiles: { 'test-group': groupProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toEqual(expect.arrayContaining([testApp.testStack.getLogicalId(groupProfile)]));
+    });
+
+    it('adds DependsOn the account profile for an accountName principal', () => {
+      // Keyed by the associated-account config name (e.g. 'acc1'), matching how the real
+      // caller (common-domain-helper.ts) keys accountIdentifiers/accountProfiles - not by the
+      // AWS account number.
+      const accountProfile = new CfnUserProfile(testApp.testStack, 'test-account-profile', {
+        domainIdentifier: 'test-domain-id',
+        userIdentifier: 'arn:aws:iam::123456789012:role/account-role',
+        userType: 'IAM_ROLE',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-account-dep', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ accountName: 'acc1' }],
+          },
+        },
+        accountIdentifiers: { acc1: 'arn:aws:iam::123456789012:role/account-role' },
+        accountProfiles: { acc1: accountProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toEqual(expect.arrayContaining([testApp.testStack.getLogicalId(accountProfile)]));
+    });
+
+    it('does not add DependsOn when no matching profile is provided', () => {
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-no-profile', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ userName: 'test-user' }],
+          },
+        },
+        userIdentifiers: { 'test-user': 'arn:aws:iam::123456789012:role/test-user-role' },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toBeUndefined();
+    });
+
+    it('does not add DependsOn for an already-ordered userIdentifier principal', () => {
+      // userIdentifier carries an explicit identifier (typically a profile's attrId, a GetAtt
+      // token) rather than a userName lookup, so no profiles map is consulted or needed here.
+      const userProfile = new CfnUserProfile(testApp.testStack, 'test-owner-profile', {
+        domainIdentifier: 'test-domain-id',
+        userIdentifier: 'arn:aws:iam::123456789012:role/owner-role',
+        userType: 'IAM_ROLE',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-useridentifier', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'owner-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ userIdentifier: { name: 'owner', identifier: userProfile.attrId } }],
+          },
+        },
+        userProfiles: { owner: userProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toBeUndefined();
+    });
+
+    it('adds DependsOn the user profile for a literal userIdentifier matching a managed user', () => {
+      const arn = 'arn:aws:iam::123456789012:role/test-user-role';
+      const userProfile = new CfnUserProfile(testApp.testStack, 'lit-user-profile', {
+        domainIdentifier: 'test-domain-id',
+        userIdentifier: arn,
+        userType: 'IAM_ROLE',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-literal-user', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            // The principal's name deliberately differs from the managed user's key: matching is by identifier.
+            principals: [{ userIdentifier: { name: 'direct-user', identifier: arn } }],
+          },
+        },
+        userIdentifiers: { 'test-user': arn },
+        userProfiles: { 'test-user': userProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toEqual(expect.arrayContaining([testApp.testStack.getLogicalId(userProfile)]));
+    });
+
+    it('adds DependsOn the group profile for a literal groupIdentifier matching a managed group', () => {
+      const groupProfile = new CfnGroupProfile(testApp.testStack, 'lit-group-profile', {
+        domainIdentifier: 'test-domain-id',
+        groupIdentifier: 'group-456',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-literal-group', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ groupIdentifier: { name: 'direct-group', identifier: 'group-456' } }],
+          },
+        },
+        groupIdentifiers: { team1: 'group-456' },
+        groupProfiles: { team1: groupProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toEqual(expect.arrayContaining([testApp.testStack.getLogicalId(groupProfile)]));
+    });
+
+    it('adds DependsOn the account profile for a literal userIdentifier matching a managed account', () => {
+      const arn = 'arn:aws:iam::123456789012:role/account-role';
+      const accountProfile = new CfnUserProfile(testApp.testStack, 'lit-account-profile', {
+        domainIdentifier: 'test-domain-id',
+        userIdentifier: arn,
+        userType: 'IAM_ROLE',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-literal-account', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ userIdentifier: { name: 'direct-account', identifier: arn } }],
+          },
+        },
+        accountIdentifiers: { acc1: arn },
+        accountProfiles: { acc1: accountProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toEqual(expect.arrayContaining([testApp.testStack.getLogicalId(accountProfile)]));
+    });
+
+    it('does not add DependsOn for an already-ordered groupIdentifier principal', () => {
+      // A groupIdentifier built from a profile's attrId is a CFN token that already orders via GetAtt.
+      const groupProfile = new CfnGroupProfile(testApp.testStack, 'owner-group-profile', {
+        domainIdentifier: 'test-domain-id',
+        groupIdentifier: 'group-owner',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-groupidentifier-token', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'owner-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ groupIdentifier: { name: 'owner', identifier: groupProfile.attrId } }],
+          },
+        },
+        groupIdentifiers: { owner: 'group-owner' },
+        groupProfiles: { owner: groupProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toBeUndefined();
+    });
+
+    it('does not add DependsOn for a literal identifier matching no managed profile', () => {
+      const userProfile = new CfnUserProfile(testApp.testStack, 'other-user-profile', {
+        domainIdentifier: 'test-domain-id',
+        userIdentifier: 'arn:aws:iam::123456789012:role/managed',
+        userType: 'IAM_ROLE',
+      });
+
+      new DataZoneAuthorizationConstruct(testApp.testStack, 'test-auth-literal-external', {
+        naming: testApp.naming,
+        domainId: 'test-domain-id',
+        entityId: 'test-entity-id',
+        entityType: EntityType.DOMAIN_UNIT,
+        policies: {
+          'create-project-policy': {
+            policyType: 'CREATE_PROJECT',
+            principals: [{ userIdentifier: { name: 'ext', identifier: 'arn:aws:iam::123456789012:role/external' } }],
+          },
+        },
+        userIdentifiers: { managed: 'arn:aws:iam::123456789012:role/managed' },
+        userProfiles: { managed: userProfile },
+      });
+
+      const grant = findGrant(Template.fromStack(testApp.testStack));
+      expect(grant.DependsOn).toBeUndefined();
+    });
   });
 });

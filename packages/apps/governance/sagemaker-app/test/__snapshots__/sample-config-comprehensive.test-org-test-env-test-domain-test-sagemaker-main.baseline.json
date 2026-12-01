@@ -3183,6 +3183,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT_FROM_PROJECT_PROFILE",
         "PolicyName": "simple-create-project",
@@ -3261,6 +3264,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT_FROM_PROJECT_PROFILE",
         "PolicyName": "simple-create-project",
@@ -3339,6 +3345,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuseriamusername5CC9F7D9"
+      ],
       "Metadata": {
         "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
         "PolicyName": "simple-project-membership",
@@ -3417,6 +3426,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup28DFAFDE1"
+      ],
       "Metadata": {
         "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
         "PolicyName": "simple-project-membership",
@@ -3495,6 +3507,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_DOMAIN_UNIT",
         "PolicyName": "simple-create-domain-unit",
@@ -3573,6 +3588,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_ENVIRONMENT",
         "PolicyName": "simple-create-environment",
@@ -3651,6 +3669,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuseriamusername5CC9F7D9"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT",
         "PolicyName": "root-create-project-policy",
@@ -3729,6 +3750,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT",
         "PolicyName": "root-create-project-policy",
@@ -3807,6 +3831,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_DOMAIN_UNIT",
         "PolicyName": "root-create-domain-unit-policy",
@@ -4726,6 +4753,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
         "PolicyName": "allowed-users-groups",
@@ -4804,6 +4834,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
         "PolicyName": "allowed-users-groups",
@@ -4882,6 +4915,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
         "PolicyName": "simple-project-membership",
@@ -4960,6 +4996,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
         "PolicyName": "simple-project-membership",
@@ -5038,6 +5077,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_ENVIRONMENT",
         "PolicyName": "simple-create-environment",
@@ -5693,6 +5735,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT_FROM_PROJECT_PROFILE",
         "PolicyName": "simple-create-project",
@@ -5771,6 +5816,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT_FROM_PROJECT_PROFILE",
         "PolicyName": "simple-create-project",
@@ -5927,6 +5975,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_DOMAIN_UNIT",
         "PolicyName": "simple-create-domain-unit",
@@ -6005,6 +6056,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_DOMAIN_UNIT",
         "PolicyName": "create-domain-unit-policy",
@@ -6084,6 +6138,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainassociatedaccountname1cdkuserprofile1F4DE3D5"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_DOMAIN_UNIT",
         "PolicyName": "create-domain-unit-policy",
@@ -6163,6 +6220,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuseriamusername5CC9F7D9"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT",
         "PolicyName": "create-project-policy",
@@ -6241,6 +6301,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT",
         "PolicyName": "create-project-policy",
@@ -6397,6 +6460,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_ENVIRONMENT",
         "PolicyName": "create-environment-policy",
@@ -6476,6 +6542,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_ENVIRONMENT_FROM_BLUEPRINT",
         "PolicyName": "create-env-from-bp-policy",
@@ -6552,6 +6621,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuseriamusername5CC9F7D9"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_ENVIRONMENT_PROFILE",
         "PolicyName": "create-env-profile-policy",
@@ -6630,6 +6702,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_ASSET_TYPE",
         "PolicyName": "create-asset-type-policy",
@@ -6708,6 +6783,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup28DFAFDE1"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_FORM_TYPE",
         "PolicyName": "create-form-type-policy",
@@ -6786,6 +6864,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuseriamusername5CC9F7D9"
+      ],
       "Metadata": {
         "PolicyType": "ADD_TO_PROJECT_MEMBER_POOL",
         "PolicyName": "add-to-member-pool-policy",
@@ -6864,6 +6945,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "CREATE_PROJECT_FROM_PROJECT_PROFILE",
         "PolicyName": "create-project-from-profile-policy",
@@ -6942,6 +7026,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup11C04C2A8"
+      ],
       "Metadata": {
         "PolicyType": "DELEGATE_CREATE_ENVIRONMENT_PROFILE",
         "PolicyName": "delegate-env-profile-policy",
@@ -7020,6 +7107,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesuserssousername6758829C"
+      ],
       "Metadata": {
         "PolicyType": "OVERRIDE_DOMAIN_UNIT_OWNERS",
         "PolicyName": "override-du-owners-policy",
@@ -7098,6 +7188,9 @@
           }
         }
       },
+      "DependsOn": [
+        "datazonetestdomainprofilesgrouptestssogroup28DFAFDE1"
+      ],
       "Metadata": {
         "PolicyType": "OVERRIDE_PROJECT_OWNERS",
         "PolicyName": "override-project-owners-policy",
