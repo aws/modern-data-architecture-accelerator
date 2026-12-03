@@ -192,12 +192,15 @@ describe('BedrockBuilderL3Construct AgentCore gateway wiring', () => {
             Effect: 'Allow',
             Principal: { Service: 'delivery.logs.amazonaws.com' },
             Action: ['kms:GenerateDataKey', 'kms:Decrypt'],
-            Condition: {
-              StringEquals: {
+            // objectEquals, so a SourceArn key added back under StringEquals (which fails closed) fails this.
+            Condition: Match.objectEquals({
+              ArnLike: {
                 'kms:EncryptionContext:SourceArn': logSourceArn,
+              },
+              StringEquals: {
                 'aws:SourceAccount': 'test-account',
               },
-            },
+            }),
           }),
         ]),
       },

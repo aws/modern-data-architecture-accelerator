@@ -62,8 +62,9 @@ const knowledgeBase = new BedrockKnowledgeBaseL3Construct(this, 'MyKB', {
 ### S3 Data Source Options
 - `bucketName`: S3 bucket name (required)
 - `prefix`: Optional S3 prefix filter
-- `enableSync`: Enable automatic sync on S3 changes limiting only one file at a time
-- `enableMultiSync`: Enable automatic sync on S3 bucket changes processing multiple file changes at the same time
+- `enableSync`: Enable automatic sync on S3 changes limiting only one file at a time. The sync Lambda runs as its own role, which can only start ingestion jobs on this knowledge base, use the module key for its environment and dead-letter queue, and write its logs. Takes precedence over `enableMultiSync`
+- `enableMultiSync`: Enable automatic sync on S3 bucket changes processing multiple file changes at the same time. Ignored when `enableSync` is set
+- `syncLambdaRoleArn`: Execution role for the `enableMultiSync` batch sync Lambda, required there. It must trust `lambda.amazonaws.com`. Ignored, with a synth warning, when `enableSync` is set
 - `vectorIngestionConfiguration`: Advanced parsing and chunking options
 
 ### Vector Ingestion Configuration
@@ -85,6 +86,8 @@ The construct automatically creates IAM policies with permissions for:
 - KMS key usage
 - Data source synchronization
 - CloudWatch logging
+
+Each `enableSync` data source also gets its own sync Lambda execution role and managed policy: `bedrock:StartIngestionJob` on its knowledge base, `kms:Decrypt` and `kms:GenerateDataKey` on the module key, and writes to the function's log group.
 
 ## Dependencies
 

@@ -1,6 +1,7 @@
 """
 Custom Resource handler for AgentCore Runtime log group protection.
-Discovers service-created log groups by runtime ID and applies:
+Discovers service-created log groups by runtime ID, creates any expected qualifier group the
+service has not created yet, and applies:
 - KMS encryption via associate-kms-key
 - Retention policy via put-retention-policy
 - Data protection policy via put-data-protection-policy
@@ -11,6 +12,7 @@ import logging
 import time
 
 import boto3
+from botocore.exceptions import ClientError
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -54,6 +56,8 @@ def handle_create_update(resource_config):
             f"after {MAX_DISCOVERY_ATTEMPTS} attempts"
         )
 
+    log_groups = log_groups + create_missing_log_groups(runtime_id, log_groups, resource_config)
+
     apply_protections(log_groups, resource_config)
 
     return {
@@ -63,6 +67,47 @@ def handle_create_update(resource_config):
             "RuntimeId": runtime_id,
         },
     }
+
+
+def parse_expected_qualifiers(resource_config: dict) -> list[str]:
+    """Return the qualifiers (DEFAULT and endpoint names) that must have a protected log group.
+
+    Accepts a JSON array string or a list, keeps the first of any duplicates, and drops empty or
+    non-string entries.
+    """
+    raw = resource_config.get("expectedQualifiers")
+    if not raw:
+        return []
+    qualifiers = json.loads(raw) if isinstance(raw, str) else raw
+    return list(dict.fromkeys(q for q in qualifiers if isinstance(q, str) and q))
+
+
+def create_missing_log_groups(runtime_id: str, discovered: list[str], resource_config: dict) -> list[str]:
+    """Create the expected qualifier log groups that do not exist yet.
+
+    The service creates a named endpoint's log group only when that endpoint is first invoked, so
+    waiting for it would block the deployment. Creating it here, CMK-encrypted, means it is
+    protected before it receives any events. The groups are kept when the stack is deleted, like
+    the ones the service creates. Returns the names of the groups created.
+    """
+    kms_key_arn = resource_config.get("kmsKeyArn")
+    created = []
+    for qualifier in parse_expected_qualifiers(resource_config):
+        log_group_name = f"{LOG_GROUP_PREFIX}{runtime_id}-{qualifier}"
+        if log_group_name in discovered:
+            continue
+        logger.info("Creating log group %s ahead of the service", log_group_name)
+        create_args = {"logGroupName": log_group_name}
+        if kms_key_arn:
+            create_args["kmsKeyId"] = kms_key_arn
+        try:
+            logs_client.create_log_group(**create_args)
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ResourceAlreadyExistsException":
+                raise
+            logger.info("Log group %s was created concurrently", log_group_name)
+        created.append(log_group_name)
+    return created
 
 
 def handle_delete(resource_config):

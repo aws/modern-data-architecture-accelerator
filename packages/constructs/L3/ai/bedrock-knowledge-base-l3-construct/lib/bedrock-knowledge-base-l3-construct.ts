@@ -8,6 +8,8 @@ import {
   MdaaBoto3LayerVersion,
   MdaaAwsAuthLayerVersion,
   MdaaOpensearchPyLayerVersion,
+  MdaaLambdaFunction,
+  MdaaLambdaRole,
 } from '@aws-mdaa/lambda-constructs';
 import { Code, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { FunctionProps, LambdaFunctionL3Construct } from '@aws-mdaa/dataops-lambda-l3-construct';
@@ -27,6 +29,7 @@ import {
   aws_bedrock as bedrock,
   aws_s3 as s3,
   aws_s3_notifications as s3n,
+  Annotations,
   CfnResource,
   Duration,
   Stack,
@@ -37,7 +40,7 @@ import { IKey } from 'aws-cdk-lib/aws-kms';
 import { AuroraCapacityUnit } from 'aws-cdk-lib/aws-rds';
 import { RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
-import { Construct } from 'constructs';
+import { Construct, IConstruct } from 'constructs';
 import { join } from 'path';
 import { MdaaNagSuppressions, MdaaParamAndOutput } from '@aws-mdaa/construct';
 import { resolveModelArn } from '@aws-mdaa/ai-helper';
@@ -151,15 +154,28 @@ export interface S3DataSource {
   readonly prefix?: string;
   /** Vector ingestion configuration for document processing */
   readonly vectorIngestionConfiguration?: VectorIngestionConfiguration;
-  /** Enable single-object automatic synchronization
+  /**
+   * Enable single-object automatic synchronization. The sync Lambda runs as a role the construct
+   * creates, limited to starting ingestion jobs on this knowledge base, using the module key and
+   * writing the function's logs. Takes precedence over `enableMultiSync`.
    * @default false
    */
   readonly enableSync?: boolean;
-  /** Enable multi-event batch synchronization
+  /** Enable multi-event batch synchronization. Ignored when `enableSync` is set.
    * @default false
    */
   readonly enableMultiSync?: boolean;
-  /** IAM role ARN for batch sync Lambda execution */
+  /**
+   * IAM role ARN the batch sync Lambda runs as.
+   *
+   * Use cases: Run the `enableMultiSync` batch sync Lambda as an operator-managed role
+   *
+   * AWS: The execution role of the batch sync Lambda function; it must trust `lambda.amazonaws.com`
+   *
+   * Validation: Required when `enableMultiSync` is set and `enableSync` is not. Ignored, with a
+   * synth warning, when `enableSync` is set, because that sync Lambda always runs as a role the
+   * construct creates.
+   */
   readonly syncLambdaRoleArn?: string;
 }
 
@@ -292,6 +308,17 @@ export interface BedrockKnowledgeBaseL3ConstructProps extends MdaaL3ConstructPro
 // ---------------------------------------------
 // Bedrock Knowledge Bases L3 Construct
 // ---------------------------------------------
+
+/** Inputs for the auto-sync Lambda's execution role. */
+interface SyncLambdaRoleProps {
+  readonly kbName: string;
+  readonly dsName: string;
+  readonly knowledgeBaseId: string;
+  /** The `functionName` the sync Lambda is created with. */
+  readonly functionName: string;
+  /** The module key the function's environment and dead-letter queue are encrypted with. */
+  readonly kmsKey: IKey;
+}
 
 export class BedrockKnowledgeBaseL3Construct extends MdaaL3Construct {
   public readonly knowledgeBase: bedrock.CfnKnowledgeBase;
@@ -1053,16 +1080,25 @@ export class BedrockKnowledgeBaseL3Construct extends MdaaL3Construct {
     knowledgeBaseId: string,
     dataSourceId: string,
     dsProps: S3DataSource,
-    roleArn: string,
     kmsKey: IKey,
   ): void {
+    const functionName = `${kbName}-${dsName}-sync`;
+    if (dsProps.syncLambdaRoleArn) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/bedrock-knowledge-base:syncLambdaRoleArnIgnored',
+        `syncLambdaRoleArn on data source '${dsName}' of knowledge base '${kbName}' is ignored with enableSync; ` +
+          'its sync Lambda runs as a role the construct creates. syncLambdaRoleArn applies only to enableMultiSync.',
+      );
+    }
+    const syncRole = this.createS3DataSourceSyncLambdaRole({ kbName, dsName, knowledgeBaseId, functionName, kmsKey });
+
     const syncFunctionProps: FunctionProps = {
-      functionName: `${kbName}-${dsName}-sync`,
+      functionName,
       description: `Auto-sync data source ${dsName} for knowledge base ${kbName}`,
       srcDir: join(__dirname, 'lambda-functions/datasource'),
       handler: 'datasource_sync.lambda_handler',
       runtime: 'python3.14',
-      roleArn: roleArn,
+      roleArn: syncRole.role.roleArn,
       timeoutSeconds: BedrockKnowledgeBaseL3Construct.LAMBDA_TIMEOUT.DEFAULT,
       environment: {
         KNOWLEDGE_BASE_ID: knowledgeBaseId,
@@ -1080,13 +1116,63 @@ export class BedrockKnowledgeBaseL3Construct extends MdaaL3Construct {
       },
     };
 
-    new LambdaFunctionL3Construct(this, `${kbName}-${dsName}-sync-lambda`, {
+    const syncLambda = new LambdaFunctionL3Construct(this, `${kbName}-${dsName}-sync-lambda`, {
       kmsArn: kmsKey.keyArn,
       roleHelper: this.props.roleHelper,
       naming: this.props.naming,
       functions: [syncFunctionProps],
       overrideScope: true,
     });
+    // The function gets the role by ARN, so it has no dependency on the role's policies. Without one,
+    // an update could switch the function to the role before they attach, and a sync in that window
+    // would be denied.
+    syncLambda.functionsMap[functionName].node.addDependency(...syncRole.policies);
+  }
+
+  /**
+   * Creates the auto-sync Lambda's execution role: `bedrock:StartIngestionJob` on this knowledge
+   * base, writes to the function's own log group, and the module CMK actions Lambda needs to decrypt
+   * the function's environment and write to its encrypted dead-letter queue. Returns the role and the
+   * IAM policy resources attached to it.
+   */
+  private createS3DataSourceSyncLambdaRole(props: SyncLambdaRoleProps): {
+    role: MdaaLambdaRole;
+    policies: IConstruct[];
+  } {
+    const { kbName, dsName, knowledgeBaseId, functionName, kmsKey } = props;
+    const roleScope = new Construct(this, `${kbName}-${dsName}-sync-role`);
+    const role = new MdaaLambdaRole(roleScope, 'role', {
+      naming: this.props.naming,
+      roleName: functionName,
+      logGroupNames: [MdaaLambdaFunction.resolveFunctionName(this.props.naming, functionName)],
+      description: `Auto-sync Lambda execution role for data source ${dsName} of knowledge base ${kbName}`,
+    });
+    const knowledgeBaseArn = `arn:${this.partition}:bedrock:${this.region}:${this.account}:knowledge-base/${knowledgeBaseId}`;
+    const managedPolicy = new MdaaManagedPolicy(roleScope, 'policy', {
+      naming: this.props.naming,
+      managedPolicyName: functionName,
+      roles: [role],
+      statements: [
+        // StartIngestionJob authorizes against the knowledge-base resource type only.
+        new PolicyStatement({
+          sid: 'StartIngestionJob',
+          effect: Effect.ALLOW,
+          actions: ['bedrock:StartIngestionJob'],
+          resources: [knowledgeBaseArn],
+        }),
+        new PolicyStatement({
+          sid: 'SyncLambdaKms',
+          effect: Effect.ALLOW,
+          actions: ['kms:Decrypt', 'kms:GenerateDataKey'],
+          resources: [kmsKey.keyArn],
+        }),
+      ],
+    });
+    // The managed policy above, and the default policy holding the role's log-write grants.
+    const policies = [managedPolicy.node.defaultChild, role.node.tryFindChild('DefaultPolicy')].filter(
+      (policy): policy is IConstruct => policy !== undefined,
+    );
+    return { role, policies };
   }
 
   private createVectorIngestionConfiguration(
@@ -1141,7 +1227,6 @@ export class BedrockKnowledgeBaseL3Construct extends MdaaL3Construct {
           knowledgeBase.attrKnowledgeBaseId,
           dataSource.attrDataSourceId,
           dsProps,
-          this.kbRole.roleArn,
           kmsKey,
         );
       } else if (dsProps.enableMultiSync) {

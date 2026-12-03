@@ -2428,6 +2428,71 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
     });
   });
 
+  describe('Span Destination', () => {
+    const baseProps = (): BedrockAgentcoreHarnessL3ConstructProps => ({
+      harnessName: 'span-harness',
+      modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+      systemPrompt: 'Be concise.',
+      networkConfiguration: NET,
+      kmsKey,
+      naming: testApp.naming,
+      roleHelper,
+    });
+
+    const harnessEnvironmentVariables = (template: Template): Record<string, string> =>
+      Object.values(template.findResources('AWS::BedrockAgentCore::Harness'))[0].Properties.EnvironmentVariables;
+
+    test('defaults UNIFIED_TRACES_DESTINATION_ENABLED to true', () => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'span-default-construct', baseProps());
+      const template = Template.fromStack(testApp.testStack);
+
+      expect(harnessEnvironmentVariables(template)).toEqual({ UNIFIED_TRACES_DESTINATION_ENABLED: 'true' });
+      expect(
+        Annotations.fromStack(testApp.testStack).findWarning('*', Match.stringLikeRegexp('aws/spans')),
+      ).toHaveLength(0);
+    });
+
+    test('merges the default beneath configured variables', () => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'span-merge-construct', {
+        ...baseProps(),
+        environmentVariables: { LOG_LEVEL: 'DEBUG' },
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      expect(harnessEnvironmentVariables(template)).toEqual({
+        UNIFIED_TRACES_DESTINATION_ENABLED: 'true',
+        LOG_LEVEL: 'DEBUG',
+      });
+    });
+
+    test('honours an explicit opt-out and warns', () => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'span-optout-construct', {
+        ...baseProps(),
+        environmentVariables: { UNIFIED_TRACES_DESTINATION_ENABLED: 'false' },
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      expect(harnessEnvironmentVariables(template)).toEqual({ UNIFIED_TRACES_DESTINATION_ENABLED: 'false' });
+      expect(
+        Annotations.fromStack(testApp.testStack).findWarning('*', Match.stringLikeRegexp('aws/spans')),
+      ).toHaveLength(1);
+    });
+
+    test.each(['False', '0'])('warns for %p, whose meaning to the service is unclear', value => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'span-unclear-construct', {
+        ...baseProps(),
+        environmentVariables: { UNIFIED_TRACES_DESTINATION_ENABLED: value },
+      });
+
+      expect(
+        Annotations.fromStack(testApp.testStack).findWarning(
+          '*',
+          Match.stringLikeRegexp(`is '${value}', not 'true'.*aws/spans`),
+        ),
+      ).toHaveLength(1);
+    });
+  });
+
   describe('Cost Controls', () => {
     test('should render the top-level MaxTokens cap', () => {
       const constructProps: BedrockAgentcoreHarnessL3ConstructProps = {
@@ -2545,6 +2610,43 @@ describe('BedrockAgentcoreHarnessL3Construct Unit Tests', () => {
       const params = template.findResources('AWS::SSM::Parameter');
       const paramNames = Object.values(params).map(p => p.Properties.Name as string);
       expect(paramNames.some(n => n.endsWith('/harnessendpoint/ep-harness/id'))).toBe(true);
+    });
+
+    test('should expect the endpoint log group alongside DEFAULT in log protection', () => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'ep-logs-harness-construct', {
+        harnessName: 'ep-logs-harness',
+        modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+        systemPrompt: 'Be concise.',
+        endpoint: { name: 'prod' },
+        networkConfiguration: NET,
+        kmsKey,
+        naming: testApp.naming,
+        roleHelper,
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      const endpointName = Object.values(template.findResources('AWS::BedrockAgentCore::HarnessEndpoint'))[0].Properties
+        .EndpointName;
+      template.hasResourceProperties('Custom::AgentCoreLogProtection', {
+        expectedQualifiers: JSON.stringify(['DEFAULT', endpointName]),
+      });
+    });
+
+    test('should expect only the DEFAULT log group when no endpoint is configured', () => {
+      new BedrockAgentcoreHarnessL3Construct(testApp.testStack, 'no-ep-logs-harness-construct', {
+        harnessName: 'no-ep-logs-harness',
+        modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+        systemPrompt: 'Be concise.',
+        networkConfiguration: NET,
+        kmsKey,
+        naming: testApp.naming,
+        roleHelper,
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      template.hasResourceProperties('Custom::AgentCoreLogProtection', {
+        expectedQualifiers: JSON.stringify(['DEFAULT']),
+      });
     });
 
     test('should default TargetVersion to the harness current version when not pinned', () => {

@@ -2430,7 +2430,7 @@
                     "additionalProperties": {
                         "type": "string"
                     },
-                    "description": "Key-value environment variables passed to the harness runtime environment.\n\nUse cases: runtime configuration, environment customization\n\nAWS: `EnvironmentVariables`\n\nValidation: Optional; Record<string, string>",
+                    "description": "Key-value environment variables passed to the harness runtime environment.\n\nThe construct adds `UNIFIED_TRACES_DESTINATION_ENABLED: 'true'` underneath these,\nrouting agent spans to the harness's own log group, which carries the construct's CMK\nencryption, retention, and PII masking. A value supplied here takes precedence: `'false'`\nsends spans to the account-shared `aws/spans` group instead, which has none of those\nprotections, and raises a synth warning. Spans reach any log group only when X-Ray Transaction\nSearch is on in the account and Region, which this construct does not turn on.\n\nUse cases: runtime configuration, environment customization\n\nAWS: `EnvironmentVariables`\n\nValidation: Optional; Record<string, string>",
                     "type": "object"
                 },
                 "guardrail": {
@@ -5307,12 +5307,12 @@
                 },
                 "enableMultiSync": {
                     "default": false,
-                    "description": "Enable multi-event batch synchronization",
+                    "description": "Enable multi-event batch synchronization. Ignored when `enableSync` is set.",
                     "type": "boolean"
                 },
                 "enableSync": {
                     "default": false,
-                    "description": "Enable single-object automatic synchronization",
+                    "description": "Enable single-object automatic synchronization. The sync Lambda runs as a role the construct\ncreates, limited to starting ingestion jobs on this knowledge base, using the module key and\nwriting the function's logs. Takes precedence over `enableMultiSync`.",
                     "type": "boolean"
                 },
                 "prefix": {
@@ -5320,7 +5320,7 @@
                     "type": "string"
                 },
                 "syncLambdaRoleArn": {
-                    "description": "IAM role ARN for batch sync Lambda execution",
+                    "description": "IAM role ARN the batch sync Lambda runs as.\n\nUse cases: Run the `enableMultiSync` batch sync Lambda as an operator-managed role\n\nAWS: The execution role of the batch sync Lambda function; it must trust `lambda.amazonaws.com`\n\nValidation: Required when `enableMultiSync` is set and `enableSync` is not. Ignored, with a\nsynth warning, when `enableSync` is set, because that sync Lambda always runs as a role the\nconstruct creates.",
                     "type": "string"
                 },
                 "vectorIngestionConfiguration": {

@@ -17,6 +17,7 @@ The Bedrock Builder CDK L3 construct is used to configure and deploy a secure Be
   _Policies are consolidated per role - multiple KBs sharing the same role share the same 3 policies to avoid hitting the AWS limit of 10 managed policies per role._
 
 - **Bedrock Execution Role**: Execution policies are attached to the KB execution role. This role should have Bedrock Service as a Trusted Principal.
+- **Data Source Sync Lambda Roles**: Each S3 data source with `enableSync` gets a sync Lambda with its own execution role and managed policy: `bedrock:StartIngestionJob` on its knowledge base, `kms:Decrypt` and `kms:GenerateDataKey` on the module key, and log writes to its own log group. `syncLambdaRoleArn` applies only to `enableMultiSync`.
 - **Bedrock KMS Key**: Encrypt Bedrock resources with the KMS Key. One will be generated if a KMS key is not provided as part of Configuration
 - **Lambdas**: (Optional) Allows you to generate Lambda Layer, Lambda Function or both, which gateway targets, gateway interceptors, and knowledge base custom transformations reference with the `generated-function:<name>` prefix. (_Refer: [MDAA DataOps-LambdaFunctions](../../dataops/dataops-lambda-l3-construct/README.md)_)
   - **Lambda Layers** - Lambda layers which can be used in Lambda functions (inside or outside of this config).

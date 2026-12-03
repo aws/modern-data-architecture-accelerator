@@ -6,6 +6,7 @@
 import { GUARDRAIL_DRAFT_VERSION, inferenceProfileFoundationModelArns, resolveModelArn } from '@aws-mdaa/ai-helper';
 import {
   AgentcoreAuthorizerConfigProperty,
+  buildAgentCoreEnvironmentVariables,
   buildDataProtectionPolicy,
   buildGuardrailEnforcementStatement,
   buildGuardrailUseStatements,
@@ -14,6 +15,7 @@ import {
   DataProtectionProperty,
   parseEcrRepositoryArn,
   sanitizeBedrockAgentcoreName,
+  warnOnSpanDestinationOptOut,
 } from '@aws-mdaa/agentcore-shared';
 import { isUnresolvedAtSynth, MdaaNagSuppressions, MdaaParamAndOutput } from '@aws-mdaa/construct';
 import { MdaaManagedPolicy, MdaaRole } from '@aws-mdaa/iam-constructs';
@@ -809,6 +811,13 @@ export interface HarnessConfigProps {
   /**
    * Key-value environment variables passed to the harness runtime environment.
    *
+   * The construct adds `UNIFIED_TRACES_DESTINATION_ENABLED: 'true'` underneath these,
+   * routing agent spans to the harness's own log group, which carries the construct's CMK
+   * encryption, retention, and PII masking. A value supplied here takes precedence: `'false'`
+   * sends spans to the account-shared `aws/spans` group instead, which has none of those
+   * protections, and raises a synth warning. Spans reach any log group only when X-Ray Transaction
+   * Search is on in the account and Region, which this construct does not turn on.
+   *
    * Use cases: runtime configuration, environment customization
    *
    * AWS: `EnvironmentVariables`
@@ -1004,6 +1013,8 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
   public readonly harnessEndpoint?: CfnResource;
   public readonly harnessRole: IRole;
   protected readonly props: BedrockAgentcoreHarnessL3ConstructProps;
+  /** Sanitized endpoint name, which is also the qualifier suffix of the endpoint's log group. */
+  private sanitizedEndpointName?: string;
 
   constructor(scope: Construct, id: string, props: BedrockAgentcoreHarnessL3ConstructProps) {
     super(scope, id, props);
@@ -1042,6 +1053,12 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
     this.harnessRole = harnessRole;
     const roleArn = this.harnessRole.roleArn;
 
+    warnOnSpanDestinationOptOut(
+      this,
+      '@aws-mdaa/bedrock-agentcore-harness:spanDestinationOptOut',
+      props.environmentVariables,
+    );
+
     const harnessProps: bedrockagentcore.CfnHarnessProps = {
       harnessName: harnessResourceName,
       executionRoleArn: roleArn,
@@ -1064,7 +1081,7 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
       timeoutSeconds: props.timeoutSeconds,
       environment: buildEnvironment(props, endpointAccess?.securityGroupId),
       environmentArtifact: buildEnvironmentArtifact(props.container),
-      environmentVariables: props.environmentVariables,
+      environmentVariables: buildAgentCoreEnvironmentVariables(props.environmentVariables),
       authorizerConfiguration: buildAuthorizerConfiguration(props.authorizerConfiguration),
       allowedTools: props.allowedTools && props.allowedTools.length > 0 ? props.allowedTools : undefined,
       skills: buildSkills(props.skills),
@@ -1785,6 +1802,7 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
       retentionDays: props.logRetentionDays,
       dataProtectionPolicy,
       naming: this.props.naming,
+      expectedEndpointNames: this.sanitizedEndpointName ? [this.sanitizedEndpointName] : undefined,
     });
 
     logProtection.node.addDependency(this.harness);
@@ -1815,6 +1833,7 @@ export class BedrockAgentcoreHarnessL3Construct extends MdaaL3Construct {
       'endpoint_',
       MAX_HARNESS_ENDPOINT_NAME_LENGTH,
     );
+    this.sanitizedEndpointName = endpointName;
 
     const endpoint = new CfnResource(this, 'HarnessEndpoint', {
       type: HARNESS_ENDPOINT_CFN_TYPE,

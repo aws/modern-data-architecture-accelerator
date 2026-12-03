@@ -18,6 +18,13 @@ export interface LogProtectionProps {
   readonly retentionDays?: number;
   readonly dataProtectionPolicy?: Record<string, unknown>;
   readonly naming: MdaaConstructProps['naming'];
+  /**
+   * Sanitized names of the runtime's named endpoints. Each endpoint's log group
+   * (`/aws/bedrock-agentcore/runtimes/{runtimeId}-{name}`) is created if missing and protected, as
+   * is the `DEFAULT` group. The list is part of the resource properties, so changing the endpoints
+   * re-runs the handler.
+   */
+  readonly expectedEndpointNames?: string[];
 }
 
 /**
@@ -28,7 +35,9 @@ export interface LogProtectionProps {
  * The AgentCore service auto-creates log groups using the pattern
  * /aws/bedrock-agentcore/runtimes/{AgentRuntimeId}-{Qualifier}.
  * This Custom Resource runs after the runtime is created and applies
- * protections to all matching log groups.
+ * protections to all matching log groups. A named endpoint's group is created
+ * by the service only on its first invocation, so the handler creates any
+ * expected qualifier group that is still missing.
  */
 export function createAgentCoreLogProtection(
   scope: Construct,
@@ -47,6 +56,7 @@ export function createAgentCoreLogProtection(
     new PolicyStatement({
       effect: Effect.ALLOW,
       actions: [
+        'logs:CreateLogGroup',
         'logs:AssociateKmsKey',
         'logs:DisassociateKmsKey',
         'logs:PutRetentionPolicy',
@@ -88,6 +98,9 @@ export function createAgentCoreLogProtection(
     handlerProps.dataProtectionPolicy = JSON.stringify(props.dataProtectionPolicy);
   }
 
+  const expectedQualifiers = ['DEFAULT', ...(props.expectedEndpointNames ?? [])];
+  handlerProps.expectedQualifiers = JSON.stringify(expectedQualifiers);
+
   const crProps: MdaaCustomResourceProps = {
     resourceType: 'AgentCoreLogProtection',
     code: Code.fromAsset(`${__dirname}/../src/lambda/log_protection`),
@@ -100,8 +113,10 @@ export function createAgentCoreLogProtection(
         reason:
           'logs:DescribeLogGroups does not support resource-level permissions ' +
           '(https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html). ' +
-          'Log group mutation actions are scoped to the deployment account/region and runtime-specific prefix pattern ' +
-          '(/aws/bedrock-agentcore/runtimes/{runtimeId}-*).',
+          'logs:CreateLogGroup, logs:AssociateKmsKey, logs:DisassociateKmsKey, logs:PutRetentionPolicy and ' +
+          'logs:PutDataProtectionPolicy are scoped to this runtime or harness in the deployment account and region ' +
+          '(/aws/bedrock-agentcore/runtimes/{runtimeId}-*). The wildcard is needed because the service names its log ' +
+          'groups by endpoint qualifier, and those groups are not known at synth.',
       },
     ],
     handlerProps: handlerProps,

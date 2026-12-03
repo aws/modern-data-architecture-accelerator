@@ -445,8 +445,6 @@ knowledgeBases:
         enableSync: true
         # (Optional) Enable multi-account sync (default: false)
         enableMultiSync: true
-        # (Optional) IAM role ARN for sync Lambda
-        syncLambdaRoleArn: 'arn:{{partition}}:iam::{{account}}:role/test-sync-role'
 
       test-ds-bda-parsing:
         bucketName: 'customer-docs-bucket'

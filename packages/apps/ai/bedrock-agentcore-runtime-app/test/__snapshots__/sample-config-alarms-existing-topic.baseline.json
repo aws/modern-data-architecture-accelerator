@@ -494,7 +494,8 @@
             "Arn"
           ]
         },
-        "dataProtectionPolicy": "{\"Name\":\"agentcore-runtime-data-protection\",\"Version\":\"2021-06-01\",\"Statement\":[{\"Sid\":\"audit-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Audit\":{\"FindingsDestination\":{}}}},{\"Sid\":\"redact-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Deidentify\":{\"MaskConfig\":{}}}}]}"
+        "dataProtectionPolicy": "{\"Name\":\"agentcore-runtime-data-protection\",\"Version\":\"2021-06-01\",\"Statement\":[{\"Sid\":\"audit-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Audit\":{\"FindingsDestination\":{}}}},{\"Sid\":\"redact-policy\",\"DataIdentifier\":[\"arn:aws:dataprotection::aws:data-identifier/EmailAddress\",\"arn:aws:dataprotection::aws:data-identifier/CreditCardNumber\",\"arn:aws:dataprotection::aws:data-identifier/Ssn-US\",\"arn:aws:dataprotection::aws:data-identifier/Name\",\"arn:aws:dataprotection::aws:data-identifier/Address\",\"arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US\",\"arn:aws:dataprotection::aws:data-identifier/IpAddress\"],\"Operation\":{\"Deidentify\":{\"MaskConfig\":{}}}}]}",
+        "expectedQualifiers": "[\"DEFAULT\"]"
       },
       "DependsOn": [
         "bedrockagentcoreruntimeRuntime84537D71"
@@ -2571,6 +2572,7 @@
             },
             {
               "Action": [
+                "logs:CreateLogGroup",
                 "logs:AssociateKmsKey",
                 "logs:DisassociateKmsKey",
                 "logs:PutRetentionPolicy",
@@ -2629,7 +2631,7 @@
               "id": "PCI.DSS.321-IAMNoInlinePolicy"
             },
             {
-              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] logs:DescribeLogGroups does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html). Log group mutation actions are scoped to the deployment account/region and runtime-specific prefix pattern (/aws/bedrock-agentcore/runtimes/{runtimeId}-*).",
+              "reason": "[MDAA:@aws-mdaa/custom-constructs/lib/custom.ts] logs:DescribeLogGroups does not support resource-level permissions (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatchlogs.html). logs:CreateLogGroup, logs:AssociateKmsKey, logs:DisassociateKmsKey, logs:PutRetentionPolicy and logs:PutDataProtectionPolicy are scoped to this runtime or harness in the deployment account and region (/aws/bedrock-agentcore/runtimes/{runtimeId}-*). The wildcard is needed because the service names its log groups by endpoint qualifier, and those groups are not known at synth.",
               "id": "AwsSolutions-IAM5"
             }
           ]

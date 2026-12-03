@@ -14,6 +14,7 @@ This module deploys and integrates the following resources:
 - **Lambda Functions** (Optional) — Functions for gateway tools, gateway interceptors, and Knowledge Base custom transformations, referenced via `generated-function:`. May be VPC-bound with configurable security groups.
 - **Lambda Layers** (Optional) — Shared code layers for Lambda functions.
 - **Knowledge Base(s)** (Optional) — Bedrock Knowledge Bases with S3 and SharePoint data sources, multiple parsing strategies (default, BDA, Foundation Model, custom), and chunking configurations.
+- **Data Source Sync Lambda(s)** (Optional) — For each S3 data source with `enableSync`, a Lambda that starts an ingestion job when an object changes, with its own execution role and managed policy and a KMS-encrypted dead-letter queue.
 - **Vector Store(s)** (Optional) — OpenSearch Serverless collections or Aurora Serverless clusters for Knowledge Base vector storage.
 - **Bedrock Guardrail** (Optional) — Content filters, denied topics, word filters, contextual grounding, PII entity detection, and regex-based sensitive information filtering, with optional immutable numbered versions. See [Guardrail versions](#guardrail-versions).
 - **Guardrail Intervention Alarms** (Optional) — CloudWatch alarms on the interventions of each guardrail that sets `interventionAlarm`, notifying an existing SNS topic or a module-created one, with SSM parameters for each alarm's name and ARN. See [Guardrail intervention alarms](#guardrail-intervention-alarms).
@@ -45,7 +46,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - Bedrock resources encrypted with customer-managed KMS keys (auto-generated if not provided)
   - OpenSearch Serverless collections use encryption-at-rest security policies
   - Aurora Serverless clusters encrypted with KMS
-  - AgentCore Harness log groups encrypted with a customer-managed KMS key
+  - AgentCore Harness log groups encrypted with a customer-managed KMS key, including a named `endpoint`'s log group, which the module creates at deploy time because the service creates it only on the endpoint's first invocation
   - Knowledge base gateway connector environments and log groups encrypted with the module KMS key
   - A module-created guardrail alarm topic is encrypted with the module KMS key
   - AgentCore memories and their log groups encrypted with the module KMS key; a memory has no configuration that leaves it on an AWS-owned key
@@ -57,6 +58,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - OpenSearch Serverless uses data access policies for fine-grained control
   - AgentCore Harness execution role scoped to its resolved model, guardrail, gateway, and image grants, with an `sts:AssumeRole` deny and a configurable tool allowlist
   - Each knowledge base gateway connector has its own role, allowed only `bedrock:Retrieve` on one knowledge base and log writes to its own log group
+  - Each `enableSync` data source's sync Lambda has its own role, allowed only `bedrock:StartIngestionJob` on its knowledge base, `kms:Decrypt` and `kms:GenerateDataKey` on the module KMS key, and log writes to its own log group; `syncLambdaRoleArn` is ignored with `enableSync`, with a synth warning
   - `lambda:InvokeFunction` on a knowledge base gateway connector is granted to the gateway role only
   - A VPC-bound knowledge base gateway connector's role also gets the EC2 network interface actions Lambda needs to attach it, denied to the function's own code
   - A gateway's `policyEngine` attachment grants its execution role `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped to the attached policy engine and this gateway only, plus `kms:Decrypt` on the policy engine's own CMK (`policyEngine.kmsKeyArn`, required) scoped via `kms:ViaService`; the dedicated role is MDAA-created, so `role` cannot be combined with `policyEngine`; omitted entirely when no `policyEngine` is set
@@ -81,6 +83,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - PII entity detection and regex-based sensitive information filtering, with separate block or mask actions for prompts and responses. Each PII entry still needs `action` when `inputAction` and `outputAction` are set. `ANONYMIZE` on input forwards the prompt to the model with the PII masked rather than rejecting it. Entity types use the Bedrock names, for example `NAME`, `EMAIL` and `US_SOCIAL_SECURITY_NUMBER`
   - Content filters, denied topics and word filters support a detect-only `NONE` action for tuning before enforcement. See the [Bedrock Guardrail construct README](../../../constructs/L3/ai/bedrock-guardrail-l3-construct/README.md)
   - AgentCore Harness log groups apply an always-on PII masking floor, extensible via config
+  - AgentCore Harness agent spans, which carry prompts, model I/O and tool arguments, go to the harness's own CMK-encrypted, PII-masked log group by default, not the account-shared `aws/spans` group. `environmentVariables.UNIFIED_TRACES_DESTINATION_ENABLED: 'false'` opts out, and synth warns on any value other than `'true'`. Spans reach a log group only when X-Ray Transaction Search is on in the account and Region; the module does not turn it on
   - AgentCore Gateway audit log groups apply the same always-on PII masking floor, extensible via `logDelivery.dataProtection.additionalIdentifiers` - the gateway's log can carry tool call arguments (Cedar policy decisions do not appear in this log group - they reach the shared `aws/spans` log group when Gateway tracing is enabled)
   - Optional intervention count and rate alarms on each guardrail notify one SNS topic, such as a security team's
   - A harness guardrail is mandatory by default: the harness execution role is denied any model call that does not name the guardrail (see [Mandatory harness guardrail](#mandatory-harness-guardrail))

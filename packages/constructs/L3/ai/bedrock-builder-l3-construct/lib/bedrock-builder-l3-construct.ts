@@ -824,6 +824,8 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
    * gateway-encryption.html). Two AND-ed conditions, both verified against the live service to be
    * present on the request and to permit delivery:
    * - `kms:EncryptionContext:SourceArn` — the request's log-source ARN, scoped to this account/region.
+   *   Matched with `ArnLike`, which accepts both the literal `arn:<partition>:logs:<region>:<account>:*`
+   *   value in AWS's example and any concrete log ARN in this account and Region.
    *   This is the encryption-context key `delivery.logs.amazonaws.com` actually sends; conditioning on
    *   `aws:logs:arn` instead (the key used by the CloudWatch Logs at-rest principal
    *   `logs.<region>.amazonaws.com`) was verified to fail closed — the entry is absent, so KMS silently
@@ -846,8 +848,10 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
         actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
         resources: ['*'],
         conditions: {
-          StringEquals: {
+          ArnLike: {
             'kms:EncryptionContext:SourceArn': logSourceArnPattern,
+          },
+          StringEquals: {
             'aws:SourceAccount': this.account,
           },
         },

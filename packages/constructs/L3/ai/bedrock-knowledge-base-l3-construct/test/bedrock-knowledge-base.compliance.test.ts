@@ -5,7 +5,7 @@
 
 import { MdaaRoleHelper, MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
-import { Match, Template } from 'aws-cdk-lib/assertions';
+import { Annotations, Match, Template } from 'aws-cdk-lib/assertions';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { AuroraCapacityUnit } from 'aws-cdk-lib/aws-rds';
 import {
@@ -26,6 +26,12 @@ jest.mock('@aws-mdaa/ai-helper', () => ({
         : `arn:${partition}:bedrock:${region}::foundation-model/${modelIdentifier}`,
   ),
 }));
+
+/** Handler of the `enableSync` data-source sync Lambda. */
+const SYNC_HANDLER = 'datasource_sync.lambda_handler';
+
+/** Narrows a policy statement read from a synthesized template. */
+const isStatement = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 describe('Bedrock Knowledge Base L3 Construct Tests', () => {
   beforeEach(() => {
@@ -224,8 +230,107 @@ describe('Bedrock Knowledge Base L3 Construct Tests', () => {
     const template = Template.fromStack(testApp.testStack);
 
     template.hasResourceProperties('AWS::Lambda::Function', {
-      Handler: 'datasource_sync.lambda_handler',
+      Handler: SYNC_HANDLER,
       Runtime: 'python3.14',
+    });
+  });
+
+  describe('Sync Lambda execution role', () => {
+    const synthSyncKb = (syncLambdaRoleArn?: string): { template: Template; annotations: Annotations } => {
+      const testApp = new MdaaTestApp();
+      const roleHelper = new MdaaRoleHelper(testApp.testStack, testApp.naming);
+      const kmsKey = new Key(testApp.testStack, 'TestKey');
+      new BedrockKnowledgeBaseL3Construct(testApp.testStack, 'test-kb-sync-role-construct', {
+        kbName: 'test-kb-sync',
+        kbConfig: {
+          ...basicKnowledgeBase,
+          s3DataSources: {
+            testSync: { bucketName: 'test-docs-bucket', enableSync: true, syncLambdaRoleArn },
+          },
+        },
+        vectorStoreConfig,
+        kmsKey,
+        roleHelper,
+        naming: testApp.naming,
+      });
+      return { template: Template.fromStack(testApp.testStack), annotations: Annotations.fromStack(testApp.testStack) };
+    };
+
+    const syncFunction = (template: Template) =>
+      Object.values(template.findResources('AWS::Lambda::Function')).find(fn => fn.Properties.Handler === SYNC_HANDLER);
+
+    test('does not run as the knowledge base role', () => {
+      const { template } = synthSyncKb();
+
+      expect(syncFunction(template)?.Properties.Role).toEqual({
+        'Fn::GetAtt': [expect.stringMatching(/syncrole/), 'Arn'],
+      });
+    });
+
+    test('grants only StartIngestionJob on the knowledge base and the CMK actions Lambda needs', () => {
+      const { template } = synthSyncKb();
+
+      const policies = Object.values(template.findResources('AWS::IAM::ManagedPolicy')).filter(p =>
+        JSON.stringify(p.Properties.Roles).includes('sync'),
+      );
+      expect(policies).toHaveLength(1);
+      const statements = policies[0].Properties.PolicyDocument.Statement;
+      const kbIdAttr = expect.objectContaining({ 'Fn::GetAtt': [expect.any(String), 'KnowledgeBaseId'] });
+      const kbArnPrefix = 'arn:test-partition:bedrock:test-region:test-account:knowledge-base/';
+      expect(statements).toEqual([
+        expect.objectContaining({
+          Sid: 'StartIngestionJob',
+          Action: 'bedrock:StartIngestionJob',
+          Resource: { 'Fn::Join': ['', [kbArnPrefix, kbIdAttr]] },
+        }),
+        expect.objectContaining({
+          Sid: 'SyncLambdaKms',
+          Action: ['kms:Decrypt', 'kms:GenerateDataKey'],
+          Resource: { 'Fn::GetAtt': [expect.stringMatching(/^TestKey/), 'Arn'] },
+        }),
+      ]);
+    });
+
+    test("scopes the role's log writes to the sync function's own log group", () => {
+      const { template } = synthSyncKb();
+
+      const functionName = syncFunction(template)?.Properties.FunctionName;
+      const logStatements = Object.entries(template.findResources('AWS::IAM::Policy'))
+        .filter(([logicalId]) => logicalId.includes('syncrole'))
+        .flatMap(([, policy]) => policy.Properties.PolicyDocument.Statement)
+        .filter(isStatement);
+
+      expect(typeof functionName).toBe('string');
+      expect(logStatements.length).toBeGreaterThan(0);
+      for (const statement of logStatements) {
+        expect(statement.Resource).toEqual(`arn:test-partition:logs:*:*:log-group:/aws/lambda/${functionName}*`);
+      }
+    });
+
+    test('ignores a supplied syncLambdaRoleArn and warns', () => {
+      const { template, annotations } = synthSyncKb('arn:test-partition:iam::test-account:role/custom-sync-role');
+
+      expect(syncFunction(template)?.Properties.Role).toEqual({
+        'Fn::GetAtt': [expect.stringMatching(/syncrole/), 'Arn'],
+      });
+      annotations.hasWarning('*', Match.stringLikeRegexp("syncLambdaRoleArn on data source 'testSync'.*is ignored"));
+    });
+
+    test('does not warn when syncLambdaRoleArn is not set', () => {
+      const { annotations } = synthSyncKb();
+
+      annotations.hasNoWarning('*', Match.stringLikeRegexp('syncLambdaRoleArn'));
+    });
+
+    test("waits for the role's policies before the function switches to the role", () => {
+      const { template } = synthSyncKb();
+
+      const policyIds = [
+        ...Object.keys(template.findResources('AWS::IAM::ManagedPolicy')),
+        ...Object.keys(template.findResources('AWS::IAM::Policy')),
+      ].filter(logicalId => logicalId.includes('testSyncsyncrole'));
+      expect(policyIds).toHaveLength(2);
+      expect(syncFunction(template)?.DependsOn).toEqual(expect.arrayContaining(policyIds));
     });
   });
 

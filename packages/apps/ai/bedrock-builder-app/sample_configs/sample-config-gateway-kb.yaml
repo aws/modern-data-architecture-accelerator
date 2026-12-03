@@ -35,7 +35,7 @@ knowledgeBases:
     embeddingModel: 'amazon.titan-embed-text-v2:0'
     # Vector store (from vectorStores above) holding the embeddings.
     vectorStore: support-vector-store
-    # Execution role the knowledge base and its sync Lambdas run as. The connector gets its own role.
+    # Execution role the knowledge base runs as. Each sync Lambda and the connector get their own role.
     role:
       id: generated-role-id:kb-execution-role
     # (Optional) S3 data sources, keyed by data source name.

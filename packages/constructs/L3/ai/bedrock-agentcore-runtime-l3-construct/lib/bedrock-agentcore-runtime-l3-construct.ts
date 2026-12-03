@@ -16,6 +16,7 @@ import {
   AGENTCORE_RUNTIME_ERROR_METRICS,
   AGENTCORE_RUNTIME_ID_REQUEST_PARAMETER,
   AgentcoreCognitoAuth,
+  buildAgentCoreEnvironmentVariables,
   buildDataProtectionPolicy,
   CognitoAuthProperty,
   createAgentCoreAlarms,
@@ -27,7 +28,9 @@ import {
   DataProtectionProperty,
   GUARDRAIL_PROFILE_WILDCARD_REASON,
   parseEcrRepositoryArn,
+  spanDestinationEnabled,
   validateLogRetentionDays,
+  warnOnSpanDestinationOptOut,
 } from '@aws-mdaa/agentcore-shared';
 import { DockerImageAsset, Platform } from 'aws-cdk-lib/aws-ecr-assets';
 import { Effect, ManagedPolicy, PolicyDocument, PolicyStatement, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
@@ -541,18 +544,6 @@ export interface RuntimeEndpointProperty {
   readonly agentRuntimeVersion?: string;
 }
 
-/**
- * Environment variable read by the AgentCore Runtime service to select where the
- * agent's spans are delivered. Set to `'true'` by default so spans land in the
- * agent's own protected log group rather than the account-shared `aws/spans` group;
- * see {@link BedrockAgentcoreRuntimeL3Construct.buildEnvironmentVariables}.
- *
- * This is a service-read variable, not one of the ADOT SDK's `OTEL_*` variables -
- * those are configured inside the container by AgentCore Runtime and MDAA does not
- * set them.
- */
-const UNIFIED_TRACES_DESTINATION_ENV_VAR = 'UNIFIED_TRACES_DESTINATION_ENABLED';
-
 // AgentRuntimeName and RuntimeEndpoint EndpointName CFN pattern is `^[a-zA-Z][a-zA-Z0-9_]{0,47}$`
 // (max 48 chars). Passed to sanitizeBedrockAgentcoreName so the limit is enforced after any
 // leading-letter prefix is prepended.
@@ -917,7 +908,7 @@ export interface BedrockAgentcoreRuntimeProps {
    * routing agent spans to the runtime's own log group, which carries the construct's CMK
    * encryption, retention, and PII masking. A value supplied here takes precedence: `'false'`
    * sends spans to the account-shared `aws/spans` group instead, which has none of those
-   * protections. See {@link BedrockAgentcoreRuntimeL3Construct.buildEnvironmentVariables}.
+   * protections.
    *
    * Use cases: Runtime configuration, environment customization, behavior control
    *
@@ -1239,6 +1230,11 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
     this.cognitoAuth = this.createCognitoAuth(props.authorizerConfiguration);
 
     // Build typed runtime properties for CloudFormation
+    warnOnSpanDestinationOptOut(
+      this,
+      '@aws-mdaa/bedrock-agentcore-runtime:spanDestinationOptOut',
+      props.environmentVariables,
+    );
     const runtimeProps: bedrockagentcore.CfnRuntimeProps = {
       agentRuntimeName: this.sanitizedRuntimeName,
       agentRuntimeArtifact: artifactProperty,
@@ -1443,26 +1439,15 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   }
 
   /**
-   * Applies the {@link UNIFIED_TRACES_DESTINATION_ENV_VAR} default beneath the configured
-   * variables. Keep the default first: moving it after the spread would silently override
-   * a customer's opt-out. The guardrail variables cannot collide with configured ones, which
-   * {@link validateRuntimeGuardrail} rejects.
+   * Applies the span-destination default beneath the configured variables (see
+   * {@link buildAgentCoreEnvironmentVariables}), then the guardrail variables. The guardrail
+   * variables cannot collide with configured ones, which {@link validateRuntimeGuardrail} rejects.
    */
   private buildEnvironmentVariables(configured?: { [key: string]: string }): { [key: string]: string } {
     return {
-      [UNIFIED_TRACES_DESTINATION_ENV_VAR]: 'true',
-      ...configured,
+      ...buildAgentCoreEnvironmentVariables(configured),
       ...(this.props.guardrail ? buildGuardrailEnvironmentVariables(this.props.guardrail) : {}),
     };
-  }
-
-  /**
-   * Whether spans are routed to the runtime's own log group, which is what the execution
-   * role's `logs:PutResourcePolicy` grant is for. Derived from the same merged map the
-   * runtime receives so the grant cannot disagree with the variable it depends on.
-   */
-  private spanDestinationEnabled(configured?: { [key: string]: string }): boolean {
-    return this.buildEnvironmentVariables(configured)[UNIFIED_TRACES_DESTINATION_ENV_VAR] !== 'false';
   }
 
   /**
@@ -1801,7 +1786,7 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
     // Scoped to this runtime's own log groups rather than the /runtimes/* wildcard the
     // statements above use: PutResourcePolicy rewrites a log group's resource policy, so a
     // wildcard would let one agent's execution role alter every other agent's.
-    if (this.spanDestinationEnabled(props.environmentVariables)) {
+    if (spanDestinationEnabled(props.environmentVariables)) {
       policyStatements.push(
         new PolicyStatement({
           sid: 'SpanDestinationResourcePolicy',
@@ -2316,6 +2301,7 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       retentionDays: props.logRetentionDays,
       dataProtectionPolicy: dataProtectionPolicy,
       naming: this.props.naming,
+      expectedEndpointNames: this.sanitizedEndpointName ? [this.sanitizedEndpointName] : undefined,
     });
 
     // Ensure the Custom Resource runs after the runtime is created

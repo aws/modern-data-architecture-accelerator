@@ -136,6 +136,33 @@ describe('createAgentCoreLogProtection', () => {
     });
   });
 
+  test('always forwards the DEFAULT qualifier in expectedQualifiers', () => {
+    createAgentCoreLogProtection(testApp.testStack, 'TestLogProtection', {
+      runtimeId: TEST_RUNTIME_ID,
+      naming: testApp.naming,
+    });
+
+    const template = Template.fromStack(testApp.testStack);
+    template.hasResourceProperties('Custom::AgentCoreLogProtection', {
+      runtimeId: TEST_RUNTIME_ID,
+      expectedQualifiers: JSON.stringify(['DEFAULT']),
+    });
+  });
+
+  test('includes configured endpoint names in expectedQualifiers', () => {
+    createAgentCoreLogProtection(testApp.testStack, 'TestLogProtection', {
+      runtimeId: TEST_RUNTIME_ID,
+      expectedEndpointNames: ['endpoint_prod'],
+      naming: testApp.naming,
+    });
+
+    const template = Template.fromStack(testApp.testStack);
+    template.hasResourceProperties('Custom::AgentCoreLogProtection', {
+      runtimeId: TEST_RUNTIME_ID,
+      expectedQualifiers: JSON.stringify(['DEFAULT', 'endpoint_prod']),
+    });
+  });
+
   test('should grant kms:DescribeKey on the key when a KMS key is provided', () => {
     const kmsKey = kms.Key.fromKeyArn(
       testApp.testStack,
@@ -198,6 +225,7 @@ describe('createAgentCoreLogProtection', () => {
           }),
           Match.objectLike({
             Action: [
+              'logs:CreateLogGroup',
               'logs:AssociateKmsKey',
               'logs:DisassociateKmsKey',
               'logs:PutRetentionPolicy',

@@ -1893,8 +1893,10 @@
                 "kms:Decrypt"
               ],
               "Condition": {
+                "ArnLike": {
+                  "kms:EncryptionContext:SourceArn": "arn:test-partition:logs:test-region:test-account:*"
+                },
                 "StringEquals": {
-                  "kms:EncryptionContext:SourceArn": "arn:test-partition:logs:test-region:test-account:*",
                   "aws:SourceAccount": "test-account"
                 }
               },

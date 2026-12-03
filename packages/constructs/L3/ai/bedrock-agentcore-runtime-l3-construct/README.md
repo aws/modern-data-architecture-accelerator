@@ -137,7 +137,7 @@ The construct sets `UNIFIED_TRACES_DESTINATION_ENABLED: 'true'` on every runtime
 
 Set explicitly rather than left to the service default, which varies by region and agent creation date. Requires `aws-opentelemetry-distro>=0.18.0` in the container image — earlier versions ignore it and keep using `aws/spans`.
 
-Pass `UNIFIED_TRACES_DESTINATION_ENABLED: 'false'` in `environmentVariables` to opt out. The construct sets no `OTEL_*` variables; those are configured inside the container by AgentCore Runtime.
+Pass `UNIFIED_TRACES_DESTINATION_ENABLED: 'false'` in `environmentVariables` to opt out. Synth warns on any value other than `'true'`. The construct sets no `OTEL_*` variables; those are configured inside the container by AgentCore Runtime.
 
 ## IAM Permissions
 

@@ -24,7 +24,7 @@ This construct exposes **only** the Harness `bedrockModelConfig` model surface -
 - **Container & VPC**: bring-your-own ECR container image (`container`) and private VPC networking (`networkConfiguration`) for the underlying AgentCore Runtime environment
 - **Cost controls**: `maxTokens` (global generation cap per invocation) and `lifecycleConfiguration` (`idleRuntimeSessionTimeout` / `maxLifetime`)
 - **Context truncation**: `truncation` trims conversation context to the model window via a `sliding_window` / `summarization` / `none` strategy (see [Context truncation](#context-truncation))
-- **Environment variables**: `environmentVariables` passed to the runtime environment
+- **Environment variables**: `environmentVariables` passed to the runtime environment. The construct adds `UNIFIED_TRACES_DESTINATION_ENABLED: 'true'` underneath them, so agent spans go to the harness's own protected log group rather than the account-shared `aws/spans` group; set it to `'false'` to opt out (synth warns on any value other than `'true'`). Spans reach any log group only when X-Ray Transaction Search is on in the account and Region; the construct does not turn it on
 - **Versioned endpoint**: an optional named `endpoint` giving callers a stable invocation target, pinnable to a specific harness version via `targetVersion` (see [Harness endpoint](#harness-endpoint))
 - **Log retention**: `logRetentionDays` on the Harness's service-created log groups, defaulting to indefinite retention (see [Data protection and log retention](#data-protection-and-log-retention))
 - **Always-on CMK log protection**: the caller-provided CMK is applied to the Harness's service-created log groups
@@ -193,7 +193,7 @@ endpoint:
 
 ## Data protection and log retention
 
-The Harness's service-created log groups always carry a CloudWatch Logs Data Protection policy that masks a floor of PII identifiers and are always CMK-encrypted - neither can be disabled. The optional `dataProtection` block is **additive**: it can only tighten the posture by adding identifiers on top of the built-in floor.
+The Harness's service-created log groups always carry a CloudWatch Logs Data Protection policy that masks a floor of PII identifiers and are always CMK-encrypted - neither can be disabled. This includes a named `endpoint`'s log group, which the service creates only on the endpoint's first invocation, so the construct creates it at deploy time. Like the groups the service creates, it is kept when the stack is deleted. The optional `dataProtection` block is **additive**: it can only tighten the posture by adding identifiers on top of the built-in floor.
 
 `logRetentionDays` sets the retention applied to those same log groups. **Omit it and retention is indefinite** - logs are kept, and billed, forever. It accepts any CloudWatch Logs retention value (e.g. `7`, `30`, `90`, `365`), plus `9999` (`RetentionDays.INFINITE`) for explicit never-expire; `9999` and omission are equivalent.
 

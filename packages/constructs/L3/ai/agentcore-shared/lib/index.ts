@@ -14,6 +14,7 @@ export * from './log-protection';
 export * from './naming';
 export * from './network';
 export * from './resource-policy';
+export * from './span-destination';
 
 // The data protection and log retention helpers live in cloudwatch-constructs so that non-AgentCore
 // modules can apply the same masking floor; re-exported here for the AgentCore constructs.

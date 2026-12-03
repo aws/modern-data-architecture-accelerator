@@ -1695,6 +1695,47 @@ describe('BedrockAgentcoreRuntimeL3Construct Unit Tests', () => {
       });
     });
 
+    test('should expect only the DEFAULT log group when no endpoint is configured', () => {
+      new BedrockAgentcoreRuntimeL3Construct(testApp.testStack, 'default-qualifier-runtime-construct', {
+        agentRuntimeName: 'default-qualifier-runtime',
+        agentRuntimeArtifact: {
+          containerConfiguration: {
+            containerUri: 'test-account.dkr.ecr.test-region.amazonaws.com/my-runtime:latest',
+          },
+        },
+        networkConfiguration: { securityGroups: ['sg-12345678'], subnets: ['subnet-12345678'] },
+        naming: testApp.naming,
+        roleHelper,
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      template.hasResourceProperties('Custom::AgentCoreLogProtection', {
+        expectedQualifiers: JSON.stringify(['DEFAULT']),
+      });
+    });
+
+    test('should expect the named endpoint log group alongside DEFAULT', () => {
+      new BedrockAgentcoreRuntimeL3Construct(testApp.testStack, 'endpoint-qualifier-runtime-construct', {
+        agentRuntimeName: 'endpoint-qualifier-runtime',
+        agentRuntimeArtifact: {
+          containerConfiguration: {
+            containerUri: 'test-account.dkr.ecr.test-region.amazonaws.com/my-runtime:latest',
+          },
+        },
+        networkConfiguration: { securityGroups: ['sg-12345678'], subnets: ['subnet-12345678'] },
+        runtimeEndpoint: { name: 'my_endpoint' },
+        naming: testApp.naming,
+        roleHelper,
+      });
+      const template = Template.fromStack(testApp.testStack);
+
+      const endpointName = Object.values(template.findResources('AWS::BedrockAgentCore::RuntimeEndpoint'))[0].Properties
+        .Name;
+      template.hasResourceProperties('Custom::AgentCoreLogProtection', {
+        expectedQualifiers: JSON.stringify(['DEFAULT', endpointName]),
+      });
+    });
+
     test('should pass retention days to custom resource', () => {
       const constructProps: BedrockAgentcoreRuntimeL3ConstructProps = {
         agentRuntimeName: 'retention-runtime',
@@ -2097,6 +2138,28 @@ describe('BedrockAgentcoreRuntimeL3Construct Unit Tests', () => {
         p => p.Properties.PolicyDocument.Statement as Record<string, unknown>[],
       );
       expect(statements.filter(s => JSON.stringify(s.Action ?? []).includes('logs:PutResourcePolicy'))).toEqual([]);
+    });
+
+    test.each(['false', 'False'])('warns when the span destination is %p rather than true', value => {
+      new BedrockAgentcoreRuntimeL3Construct(testApp.testStack, 'span-warn-construct', {
+        ...baseProps(),
+        environmentVariables: { UNIFIED_TRACES_DESTINATION_ENABLED: value },
+      });
+
+      expect(
+        Annotations.fromStack(testApp.testStack).findWarning(
+          '*',
+          Match.stringLikeRegexp(`is '${value}', not 'true'.*aws/spans`),
+        ),
+      ).toHaveLength(1);
+    });
+
+    test('does not warn about the span destination by default', () => {
+      new BedrockAgentcoreRuntimeL3Construct(testApp.testStack, 'span-nowarn-construct', baseProps());
+
+      expect(
+        Annotations.fromStack(testApp.testStack).findWarning('*', Match.stringLikeRegexp('aws/spans')),
+      ).toHaveLength(0);
     });
 
     test('grants PutResourcePolicy when unrelated variables are configured', () => {
