@@ -161,6 +161,7 @@ Secure AI Foundations includes 40+ modules for governance, data lakes, pipelines
 
 - [**Redshift Data Warehouse**](packages/apps/analytics/datawarehouse-app/README.md) - Secure Redshift data warehouse clusters.
 - [**OpenSearch Domain**](packages/apps/analytics/opensearch-app/README.md) - Secure OpenSearch domains and dashboards.
+- [**Neptune**](packages/apps/analytics/neptune-app/README.md) - Secure, VPC-bound Amazon Neptune graph database cluster with IAM auth, KMS encryption, and audit logging.
 - [**QuickSight Account**](packages/apps/analytics/quicksight-account-app/README.md) - Deploy QuickSight account resources.
 - [**QuickSight Namespace**](packages/apps/analytics/quicksight-namespace-app/README.md) - QuickSight namespaces for multi-tenancy.
 - [**QuickSight Project**](packages/apps/analytics/quicksight-project-app/README.md) - QuickSight shared folders and permissions.

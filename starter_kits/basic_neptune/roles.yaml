@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../schemas/@aws-mdaa/roles.json
+# Policies attached to the generated roles below.
+generatePolicies:
+  NeptuneConsumerPolicy:
+    # TODO: Review the below policyDocument permissions and suppression. Uncomment the suppression prior to deployment.
+    # suppressions:
+    #   - id: "AwsSolutions-IAM5"
+    #     reason: "The SSM path wildcard covers the parameters the neptune module publishes for each cluster. The neptune-db wildcard is required because the cluster resource ID is assigned at deploy time; after deploying, scope it to the value of the iam-auth-resource-arn parameter."
+    policyDocument:
+      Statement:
+        - Sid: ReadNeptuneConnectionParameters
+          Effect: Allow
+          Resource:
+            - "arn:{{partition}}:ssm:{{region}}:{{account}}:parameter/{{org}}/analytics/neptune/neptune/*"
+          Action:
+            - ssm:GetParameter
+            - ssm:GetParameters
+        - Sid: QueryNeptuneReadOnly
+          Effect: Allow
+          Resource:
+            - "arn:{{partition}}:neptune-db:{{region}}:{{account}}:*/*"
+          Action:
+            - neptune-db:ReadDataViaQuery
+            - neptune-db:GetQueryStatus
+            - neptune-db:GetEngineStatus
+
+# The list of roles which will be generated.
+# This minimal example creates a single consumer role that other workloads
+# (applications, notebooks, services) can assume to discover the Neptune
+# connection details and run read-only queries using IAM authentication.
+generateRoles:
+  neptune-consumer:
+    trustedPrincipal: this_account
+    generatedPolicies:
+      - NeptuneConsumerPolicy

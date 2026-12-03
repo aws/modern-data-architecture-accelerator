@@ -1,0 +1,79 @@
+<mxfile host="65bd71144e">
+    <diagram id="neptune_l3_diagram" name="Page-1">
+        <mxGraphModel dx="1497" dy="940" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1100" background="#FFFFFF" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="acct-boundary" value="" style="rounded=1;whiteSpace=wrap;html=1;fontSize=20;fillColor=none;arcSize=2;dashed=1;" parent="1" vertex="1">
+                    <mxGeometry x="160" y="240" width="1400" height="800" as="geometry"/>
+                </mxCell>
+                <mxCell id="deployed-boundary" value="Deployed Resources" style="rounded=1;whiteSpace=wrap;html=1;fontSize=20;fillColor=none;arcSize=2;dashed=1;labelPosition=center;verticalLabelPosition=bottom;align=center;verticalAlign=top;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="300" width="1060" height="700" as="geometry"/>
+                </mxCell>
+                <mxCell id="acct-icon" value="Deployment/Target&lt;br style=&quot;font-size: 20px;&quot;&gt;Account" style="outlineConnect=0;dashed=0;verticalLabelPosition=middle;verticalAlign=middle;align=left;html=1;shape=mxgraph.aws3.cloud_2;fillColor=#F58534;gradientColor=none;labelPosition=right;fontSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="180" y="250" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="vpc-boundary" value="VPC" style="points=[[0,0],[0.25,0],[0.5,0],[0.75,0],[1,0],[1,0.25],[1,0.5],[1,0.75],[1,1],[0.75,1],[0.5,1],[0.25,1],[0,1],[0,0.75],[0,0.5],[0,0.25]];outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=16;fontStyle=0;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_vpc;strokeColor=#8C4FFF;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#AAB7B8;dashed=0;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="560" width="640" height="400" as="geometry"/>
+                </mxCell>
+                <mxCell id="cdk" value="MDAA/CDK" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#4D72F3;gradientDirection=north;fillColor=#3334B9;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=20;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloud_development_kit;" parent="1" vertex="1">
+                    <mxGeometry x="200" y="600" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="deploy-edge" value="Deploy" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=20;" parent="1" source="cdk" target="deployed-boundary" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="cluster" value="Neptune DB Cluster&lt;br style=&quot;font-size: 12px&quot;&gt;(IAM auth, encrypted, audit log export)" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#4D72F3;gradientDirection=north;fillColor=#3334B9;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.neptune;" parent="1" vertex="1">
+                    <mxGeometry x="760" y="640" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="instance1" value="Neptune Instance(s)" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#4D72F3;gradientDirection=north;fillColor=#3334B9;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.neptune;" parent="1" vertex="1">
+                    <mxGeometry x="980" y="640" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="instances-edge" value="Members" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="cluster" target="instance1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="sg" value="Security Group&lt;br style=&quot;font-size: 12px&quot;&gt;(port 8182)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.security_group;" parent="1" vertex="1">
+                    <mxGeometry x="560" y="640" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="sg-edge" value="Protects" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="sg" target="cluster" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="subnetgroup" value="DB Subnet Group&lt;br style=&quot;font-size: 12px&quot;&gt;(2+ private subnets)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.virtual_private_cloud;" parent="1" vertex="1">
+                    <mxGeometry x="760" y="840" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="subnetgroup-edge" value="Placed In" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="cluster" target="subnetgroup" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="kms" value="KMS CMK&lt;br style=&quot;font-size: 12px&quot;&gt;(rotation enabled)" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.key_management_service;" parent="1" vertex="1">
+                    <mxGeometry x="540" y="360" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="kms-edge" value="Encrypts" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="kms" target="cluster" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="loggroup" value="CloudWatch Logs&lt;br style=&quot;font-size: 12px&quot;&gt;(audit, KMS-encrypted)" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;" parent="1" vertex="1">
+                    <mxGeometry x="760" y="360" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="log-edge" value="Audit Logs" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="cluster" target="loggroup" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="iamroles" value="IAM Roles&lt;br style=&quot;font-size: 12px&quot;&gt;(bulk loader / export, optional)" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.identity_and_access_management;" parent="1" vertex="1">
+                    <mxGeometry x="980" y="360" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="iam-edge" value="Associated" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="iamroles" target="cluster" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="alarms" value="CloudWatch Alarms&lt;br style=&quot;font-size: 12px&quot;&gt;(optional, SNS notify)" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;" parent="1" vertex="1">
+                    <mxGeometry x="1200" y="360" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="alarm-edge" value="Monitors" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="alarms" target="cluster" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ssm" value="SSM Parameters&lt;br style=&quot;font-size: 12px&quot;&gt;(endpoints, port, ARNs)" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.systems_manager;" parent="1" vertex="1">
+                    <mxGeometry x="1200" y="640" width="78" height="78" as="geometry"/>
+                </mxCell>
+                <mxCell id="ssm-edge" value="Publishes" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="cluster" target="ssm" edge="1">
+                    <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="799" y="605"/><mxPoint x="1239" y="605"/></Array></mxGeometry>
+                </mxCell>
+            <mxCell id="clusterpg" value="Cluster Parameter Group&lt;br style=&quot;font-size: 12px&quot;&gt;(audit log, query timeout)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3334B9;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.neptune;" parent="1" vertex="1"><mxGeometry x="1200" y="840" width="78" height="78" as="geometry"/></mxCell><mxCell id="clusterpg-edge" value="Configures" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="clusterpg" target="cluster" edge="1"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="instancepg" value="Instance Parameter Group&lt;br style=&quot;font-size: 12px&quot;&gt;(per-instance settings)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3334B9;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=14;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.neptune;" parent="1" vertex="1"><mxGeometry x="1380" y="840" width="78" height="78" as="geometry"/></mxCell><mxCell id="instancepg-edge" value="Configures" style="edgeStyle=none;html=1;fontSize=14;" parent="1" source="instancepg" target="instance1" edge="1"><mxGeometry relative="1" as="geometry"/></mxCell></root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

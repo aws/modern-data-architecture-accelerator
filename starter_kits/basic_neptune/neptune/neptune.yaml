@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../schemas/@aws-mdaa/neptune.json
+# Minimal Neptune module config for the basic_neptune starter kit.
+# Deploys a single-instance, VPC-bound Neptune cluster with the secure
+# defaults baked into the module (IAM auth, KMS CMK encryption, audit
+# logging, deletion protection, no 0.0.0.0/0 ingress).
+#
+# See packages/apps/analytics/neptune-app/README.md for the full set of
+# options and packages/apps/analytics/neptune-app/sample_configs/ for a
+# comprehensive variant.
+
+# Named map of Neptune clusters (map key is the cluster name).
+clusters:
+  primary:
+    # Neptune engine version. Determines the parameter group family.
+    engineVersion: '1.3.2.1'
+
+    # The VPC into which the cluster is deployed, from the context values in mdaa.yaml.
+    vpcId: "{{context:vpc_id}}"
+
+    # At least two subnets (in distinct AZs) for the cluster's DB subnet group.
+    subnetIds:
+      - "{{context:subnet_id_a}}"
+      - "{{context:subnet_id_b}}"
+
+    # Named map of instances (map key is the instance name).
+    instances:
+      writer:
+        # Instance size, which drives both Neptune performance and cost. This is
+        # a customer decision: size it for your workload. Neptune supports the
+        # memory-optimized db.r* families (e.g. db.r6g.large through
+        # db.r6g.16xlarge); see the Neptune docs for the classes available in
+        # your region.
+        instanceClass: db.r6g.large
+
+    # Restrict ingress on port 8182 to the client CIDR set in mdaa.yaml.
+    # No 0.0.0.0/0 is permitted.
+    securityGroup:
+      ingressCidrBlocks:
+        - "{{context:client_ingress_cidr}}"

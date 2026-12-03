@@ -1,0 +1,38 @@
+[
+  {
+    "index": 0,
+    "command": "cd '/REPO_ROOT' && export MDAA_BUILD_CODE_ONLY='true' && export NX_DAEMON='false' && npx nx run '@aws-mdaa/bootstrap:build' --output-style=static && cd '/TEMP_DIR/basic_neptune' && cd ."
+  },
+  {
+    "index": 1,
+    "command": "cd '/REPO_ROOT' && export MDAA_BUILD_CODE_ONLY='true' && export NX_DAEMON='false' && npx nx run '@aws-mdaa/roles:build' --output-style=static && cd '/TEMP_DIR/basic_neptune' && cd ."
+  },
+  {
+    "index": 2,
+    "command": "cd '/REPO_ROOT' && export MDAA_BUILD_CODE_ONLY='true' && export NX_DAEMON='false' && npx nx run '@aws-mdaa/neptune:build' --output-style=static && cd '/TEMP_DIR/basic_neptune' && cd ."
+  },
+  {
+    "index": 3,
+    "command": "npx cdk 'synth' --require-approval never -o '/TEMP_DIR/mdaa_working/cdk.out/test-org/analytics/dev/caef-bootstrap' -c 'org=test-org' -c 'env=dev' -c 'module_name=caef-bootstrap' -c 'domain=analytics' -c 'use_bootstrap=\"true\"' -c 'tag_config_data={\"costcentre\":\"123456\",\"project\":\"data-ecosystem\"}' -c 'vpc_id=test-vpc-id' -c 'subnet_id_a=test-subnet-id-a' -c 'subnet_id_b=test-subnet-id-b' -c 'client_ingress_cidr=10.1.0.0/16'"
+  },
+  {
+    "index": 4,
+    "command": "cd '/REPO_ROOT/packages/apps/core/bootstrap' && npx cdk 'synth' --require-approval never -o '/TEMP_DIR/mdaa_working/cdk.out/test-org/analytics/dev/caef-bootstrap' -c 'org=test-org' -c 'env=dev' -c 'module_name=caef-bootstrap' -c 'domain=analytics' -c 'use_bootstrap=\"true\"' -c 'tag_config_data={\"costcentre\":\"123456\",\"project\":\"data-ecosystem\"}' -c 'vpc_id=test-vpc-id' -c 'subnet_id_a=test-subnet-id-a' -c 'subnet_id_b=test-subnet-id-b' -c 'client_ingress_cidr=10.1.0.0/16'"
+  },
+  {
+    "index": 5,
+    "command": "npx cdk 'synth' --require-approval never -o '/TEMP_DIR/mdaa_working/cdk.out/test-org/analytics/dev/roles' -c 'org=test-org' -c 'env=dev' -c 'module_name=roles' -c 'domain=analytics' -c 'use_bootstrap=\"true\"' -c 'module_configs=\"/TEMP_DIR/basic_neptune/roles.yaml\"' -c 'tag_config_data={\"costcentre\":\"123456\",\"project\":\"data-ecosystem\"}' -c 'vpc_id=test-vpc-id' -c 'subnet_id_a=test-subnet-id-a' -c 'subnet_id_b=test-subnet-id-b' -c 'client_ingress_cidr=10.1.0.0/16'"
+  },
+  {
+    "index": 6,
+    "command": "cd '/REPO_ROOT/packages/apps/governance/roles-app' && npx cdk 'synth' --require-approval never -o '/TEMP_DIR/mdaa_working/cdk.out/test-org/analytics/dev/roles' -c 'org=test-org' -c 'env=dev' -c 'module_name=roles' -c 'domain=analytics' -c 'use_bootstrap=\"true\"' -c 'module_configs=\"/TEMP_DIR/basic_neptune/roles.yaml\"' -c 'tag_config_data={\"costcentre\":\"123456\",\"project\":\"data-ecosystem\"}' -c 'vpc_id=test-vpc-id' -c 'subnet_id_a=test-subnet-id-a' -c 'subnet_id_b=test-subnet-id-b' -c 'client_ingress_cidr=10.1.0.0/16'"
+  },
+  {
+    "index": 7,
+    "command": "npx cdk 'synth' --require-approval never -o '/TEMP_DIR/mdaa_working/cdk.out/test-org/analytics/dev/neptune' -c 'org=test-org' -c 'env=dev' -c 'module_name=neptune' -c 'domain=analytics' -c 'use_bootstrap=\"true\"' -c 'module_configs=\"/TEMP_DIR/basic_neptune/neptune/neptune.yaml\"' -c 'tag_config_data={\"costcentre\":\"123456\",\"project\":\"data-ecosystem\"}' -c 'vpc_id=test-vpc-id' -c 'subnet_id_a=test-subnet-id-a' -c 'subnet_id_b=test-subnet-id-b' -c 'client_ingress_cidr=10.1.0.0/16'"
+  },
+  {
+    "index": 8,
+    "command": "cd '/REPO_ROOT/packages/apps/analytics/neptune-app' && npx cdk 'synth' --require-approval never -o '/TEMP_DIR/mdaa_working/cdk.out/test-org/analytics/dev/neptune' -c 'org=test-org' -c 'env=dev' -c 'module_name=neptune' -c 'domain=analytics' -c 'use_bootstrap=\"true\"' -c 'module_configs=\"/TEMP_DIR/basic_neptune/neptune/neptune.yaml\"' -c 'tag_config_data={\"costcentre\":\"123456\",\"project\":\"data-ecosystem\"}' -c 'vpc_id=test-vpc-id' -c 'subnet_id_a=test-subnet-id-a' -c 'subnet_id_b=test-subnet-id-b' -c 'client_ingress_cidr=10.1.0.0/16'"
+  }
+]

@@ -1,0 +1,23 @@
+# Minimal config for the Neptune module.
+# Demonstrates the simplest valid configuration: a single named cluster with
+# one named instance, its VPC, and at least two subnets (in distinct AZs) for
+# the DB subnet group.
+
+# Named map of Neptune clusters (map key is the cluster name).
+clusters:
+  primary:
+    # Neptune engine version
+    engineVersion: '1.3.2.1'
+    # VPC into which this cluster is deployed.
+    # Often created by your VPC/networking stack.
+    # Example SSM: ssm:/path/to/vpc/id
+    vpcId: vpc-a1b2c3d4
+    # At least two subnets (in distinct AZs) for this cluster's DB subnet group.
+    # Example SSM: ssm:/path/to/subnet/id
+    subnetIds:
+      - subnet-1a2b3c4d
+      - subnet-5e6f7a8b
+    # Named map of instances in this cluster (map key is the instance name).
+    instances:
+      writer:
+        instanceClass: db.r6g.large

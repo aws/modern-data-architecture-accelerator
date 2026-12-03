@@ -44,6 +44,10 @@
 
 - Added support for an on-demand DataLake environment: `deploymentMode` on a project profile's `DataLake` environment, previously ignored, now applies, and still defaults to `ON_CREATE`. `Tooling` stays `ON_CREATE` and the reserved deployment orders stay fixed, now with a synth warning when a config sets them otherwise. `Upgrade impact:` a profile that already sets `DataLake.deploymentMode: ON_DEMAND` changes on redeploy, and new projects on it no longer get the DataLake environment automatically. See [Project Profiles](packages/apps/governance/sagemaker-project-app/README.md#project-profiles).
 
+#### Neptune Module
+
+- New `@aws-mdaa/neptune` module and `basic_neptune` starter kit: VPC-bound Amazon Neptune graph clusters with IAM database authentication, CMK encryption, CMK-encrypted audit logging, deletion protection enabled and egress denied by default, plus optional Serverless scaling, bulk-loader/export role association, CloudWatch alarms, and connection details published to SSM. See the [module README](packages/apps/analytics/neptune-app/README.md).
+
 ### Bug Fixes
 
 - Fixed the Bedrock AgentCore Runtime module's `enforceVpcOnly` resource policy letting any caller inside the VPC run commands, open an interactive shell, or delegate a user ID in the runtime's sessions; it now grants invocation only. `Upgrade impact:` a caller that used those through the VPC without its own identity-policy grant is denied after redeploy; grant the actions to that role directly. See [VPC-Only Enforcement Variant](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#vpc-only-enforcement-variant).

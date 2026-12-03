@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=../../schemas/@aws-mdaa/cli.json
+# All resources will be deployed to the default region specified in the environment or AWS configurations.
+# Can optionally specify a specific AWS Region Name.
+region: default
+
+# Tags which will be applied to all deployed resources.
+tag_config_data:
+  costcentre: '123456'
+  project: data-ecosystem
+
+## Pre-Deployment Instructions
+
+# TODO: Set an appropriate, unique organization name.
+# Failure to do so may result in global naming conflicts.
+organization: <YOUR_ORG_NAME>
+
+# Neptune is a VPC-bound service, so an existing VPC and at least two
+# subnets (in distinct AZs) are required. These are typically created by
+# your networking/LZA stack and referenced here.
+context:
+  # TODO: Set the ID of an existing VPC to deploy Neptune into.
+  vpc_id: <YOUR_VPC_ID>
+  # TODO: Set the ID of an existing subnet (first AZ) for the Neptune DB subnet group.
+  subnet_id_a: <YOUR_SUBNET_ID_A>
+  # TODO: Set the ID of an existing subnet (second, distinct AZ) for the Neptune DB subnet group.
+  subnet_id_b: <YOUR_SUBNET_ID_B>
+  # TODO: Set the CIDR range of the clients that need to reach Neptune on port 8182
+  # (e.g. your application subnets or VPN range). 0.0.0.0/0 is not permitted.
+  client_ingress_cidr: <YOUR_CIDR_1>
+
+# One or more domains may be specified. The domain name is incorporated by the
+# default naming implementation to prefix all resource names.
+domains:
+  # A single 'analytics' domain hosting the Neptune cluster.
+  analytics:
+    environments:
+      dev:
+        # The target deployment account. If 'default' or not specified, the
+        # account configured in the environment will be assumed.
+        account: default
+        modules:
+          # Generates the IAM roles. Here we create a single 'neptune-consumer'
+          # role that can read the Neptune SSM parameters published by the
+          # neptune module and run read-only queries using IAM authentication.
+          roles:
+            module_path: "@aws-mdaa/roles"
+            module_configs:
+              - ./roles.yaml
+
+          # Deploys the secure, VPC-bound Neptune graph database cluster.
+          neptune:
+            module_path: "@aws-mdaa/neptune"
+            module_configs:
+              - ./neptune/neptune.yaml

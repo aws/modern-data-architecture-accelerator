@@ -1,0 +1,774 @@
+{
+  "Description": "(SO0320-neptune) Modern Data Architecture Accelerator. Version VERSION",
+  "Parameters": {
+    "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/caef-bootstrap/role-helper-service-token"
+    },
+    "BootstrapVersion": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+    }
+  },
+  "Resources": {
+    "StackDescriptionParameterF77302F8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Description": "Stack description parameter to update on version changes",
+        "Name": "/test-org/test-domain/test-neptune-minimal/aws-solution",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "(SO0320-neptune) Modern Data Architecture Accelerator. Version VERSION"
+      }
+    },
+    "Neptuneneptunekeyprimary9CDA9758": {
+      "Type": "AWS::KMS::Key",
+      "Properties": {
+        "Description": "KMS key for Neptune storage encryption (primary)",
+        "EnableKeyRotation": true,
+        "Enabled": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::test-account:root"
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "kms:Encrypt*",
+                "kms:Decrypt*",
+                "kms:ReEncrypt*",
+                "kms:GenerateDataKey*",
+                "kms:Describe*"
+              ],
+              "Condition": {
+                "ArnEquals": {
+                  "kms:EncryptionContext:aws:logs:arn": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition"
+                        },
+                        ":logs:",
+                        {
+                          "Ref": "AWS::Region"
+                        },
+                        ":",
+                        {
+                          "Ref": "AWS::AccountId"
+                        },
+                        ":log-group:/aws/neptune/test-org-test-env-test-domain-test-neptune-minimal-pr-18b0ecaf/audit"
+                      ]
+                    ]
+                  }
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "logs.",
+                      {
+                        "Ref": "AWS::Region"
+                      },
+                      ".",
+                      {
+                        "Ref": "AWS::URLSuffix"
+                      }
+                    ]
+                  ]
+                }
+              },
+              "Resource": "*",
+              "Sid": "AllowCloudWatchLogsServicePrincipal"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "NeptuneneptunekeyprimaryAlias12DE2A8B": {
+      "Type": "AWS::KMS::Alias",
+      "Properties": {
+        "AliasName": "alias/test-org-test-env-test-domain-test-neptune-minimal-neptune-primary",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "Neptuneneptunekeyprimary9CDA9758",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "Neptuneneptunekeyprimarykmsneptuneprimaryarnssm20D6D451": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/kms/neptune-primary/arn",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "Neptuneneptunekeyprimary9CDA9758",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "NeptuneneptunekeyprimarykmsneptuneprimaryidssmE01EA2D6": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/kms/neptune-primary/id",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "Neptuneneptunekeyprimary9CDA9758"
+        }
+      }
+    },
+    "NeptuneClusterParameterGroupprimary42F0B933": {
+      "Type": "AWS::Neptune::DBClusterParameterGroup",
+      "Properties": {
+        "Description": "Neptune cluster parameter group for test-org/test-domain/test-env (primary)",
+        "Family": "neptune1.3",
+        "Name": "test-org-test-env-test-domain-test-neptune-minimal-primary-cluster-params",
+        "Parameters": {
+          "neptune_enable_audit_log": "1"
+        },
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "NeptuneInstanceParameterGroupprimaryF1FE5129": {
+      "Type": "AWS::Neptune::DBParameterGroup",
+      "Properties": {
+        "Description": "Neptune instance parameter group for test-org/test-domain/test-env (primary)",
+        "Family": "neptune1.3",
+        "Name": "test-org-test-env-test-domain-test-neptune-minimal-primary-instance-params",
+        "Parameters": {},
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "Neptuneneptuneauditloggroupprimary3A06F8CA": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "Neptuneneptunekeyprimary9CDA9758",
+            "Arn"
+          ]
+        },
+        "LogGroupName": "/aws/neptune/test-org-test-env-test-domain-test-neptune-minimal-pr-18b0ecaf/audit",
+        "RetentionInDays": 90,
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "Neptuneneptuneprimaryauditloggroupssm2B1947A7": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/neptune/primary/audit-log-group",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "Neptuneneptuneauditloggroupprimary3A06F8CA"
+        }
+      }
+    },
+    "NeptuneSubnetGroupprimary4968E017": {
+      "Type": "AWS::Neptune::DBSubnetGroup",
+      "Properties": {
+        "DBSubnetGroupDescription": "Neptune DB subnet group for test-org/test-domain/test-env (primary)",
+        "DBSubnetGroupName": "test-org-test-env-test-domain-test-neptune-minimal-primary-subnet-group",
+        "SubnetIds": [
+          "subnet-1a2b3c4d",
+          "subnet-5e6f7a8b"
+        ],
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "Neptuneneptunesgprimary47A2D9F8": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Security group for Neptune cluster primary - port 8182",
+        "GroupName": "test-org-test-env-test-domain-test-neptune-minimal-neptune-primary",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "255.255.255.255/32",
+            "Description": "Disallow all traffic",
+            "FromPort": 252,
+            "IpProtocol": "icmp",
+            "ToPort": 86
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ],
+        "VpcId": "vpc-a1b2c3d4"
+      }
+    },
+    "NeptuneneptunesgprimarysecuritygroupneptuneprimaryidssmAE0623CF": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/security-group/neptune-primary/id",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "Neptuneneptunesgprimary47A2D9F8",
+            "GroupId"
+          ]
+        }
+      }
+    },
+    "NeptuneNeptuneClusterprimary27329CAC": {
+      "Type": "AWS::Neptune::DBCluster",
+      "Properties": {
+        "BackupRetentionPeriod": 7,
+        "DBClusterIdentifier": "test-org-test-env-test-domain-test-neptune-minimal-pr-18b0ecaf",
+        "DBClusterParameterGroupName": "test-org-test-env-test-domain-test-neptune-minimal-primary-cluster-params",
+        "DBSubnetGroupName": "test-org-test-env-test-domain-test-neptune-minimal-primary-subnet-group",
+        "DeletionProtection": true,
+        "EnableCloudwatchLogsExports": [
+          "audit"
+        ],
+        "EngineVersion": "1.3.2.1",
+        "IamAuthEnabled": true,
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "Neptuneneptunekeyprimary9CDA9758",
+            "Arn"
+          ]
+        },
+        "StorageEncrypted": true,
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ],
+        "VpcSecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "Neptuneneptunesgprimary47A2D9F8",
+              "GroupId"
+            ]
+          }
+        ]
+      },
+      "DependsOn": [
+        "NeptuneClusterParameterGroupprimary42F0B933",
+        "Neptuneneptuneauditloggroupprimary3A06F8CA",
+        "NeptuneSubnetGroupprimary4968E017"
+      ],
+      "UpdateReplacePolicy": "Snapshot",
+      "DeletionPolicy": "Snapshot"
+    },
+    "NeptuneNeptuneInstanceprimarywriter3B7C5852": {
+      "Type": "AWS::Neptune::DBInstance",
+      "Properties": {
+        "AutoMinorVersionUpgrade": true,
+        "DBClusterIdentifier": "test-org-test-env-test-domain-test-neptune-minimal-pr-18b0ecaf",
+        "DBInstanceClass": "db.r6g.large",
+        "DBInstanceIdentifier": "test-org-test-env-test-domain-test-neptune-minimal-pr-206c63c4",
+        "DBParameterGroupName": "test-org-test-env-test-domain-test-neptune-minimal-primary-instance-params",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "neptune"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-neptune-minimal"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "DependsOn": [
+        "NeptuneInstanceParameterGroupprimaryF1FE5129",
+        "NeptuneNeptuneClusterprimary27329CAC"
+      ]
+    },
+    "NeptuneneptuneprimaryclusterendpointssmF1EB7009": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/neptune/primary/cluster-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "NeptuneNeptuneClusterprimary27329CAC",
+            "Endpoint"
+          ]
+        }
+      }
+    },
+    "Neptuneneptuneprimaryreaderendpointssm090230AF": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/neptune/primary/reader-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "NeptuneNeptuneClusterprimary27329CAC",
+            "ReadEndpoint"
+          ]
+        }
+      }
+    },
+    "NeptuneneptuneprimaryportssmF8D19131": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/neptune/primary/port",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "NeptuneNeptuneClusterprimary27329CAC",
+            "Port"
+          ]
+        }
+      }
+    },
+    "Neptuneneptuneprimaryclusterarnssm1890DC51": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/neptune/primary/cluster-arn",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              {
+                "Ref": "AWS::Partition"
+              },
+              ":rds:",
+              {
+                "Ref": "AWS::Region"
+              },
+              ":",
+              {
+                "Ref": "AWS::AccountId"
+              },
+              ":cluster:test-org-test-env-test-domain-test-neptune-minimal-pr-18b0ecaf"
+            ]
+          ]
+        }
+      }
+    },
+    "NeptuneneptuneprimaryiamauthresourcearnssmE6122221": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-neptune-minimal/neptune/primary/iam-auth-resource-arn",
+        "Tags": {
+          "mdaa_cdk_app": "neptune",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-neptune-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              {
+                "Ref": "AWS::Partition"
+              },
+              ":neptune-db:",
+              {
+                "Ref": "AWS::Region"
+              },
+              ":",
+              {
+                "Ref": "AWS::AccountId"
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "NeptuneNeptuneClusterprimary27329CAC",
+                  "ClusterResourceId"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "NeptuneneptunekeyprimarykmsneptuneprimaryarnoutA5997031": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Neptuneneptunekeyprimary9CDA9758",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:kms:neptuneprimary:arn"
+      }
+    },
+    "Neptuneneptunekeyprimarykmsneptuneprimaryidout622A3551": {
+      "Value": {
+        "Ref": "Neptuneneptunekeyprimary9CDA9758"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:kms:neptuneprimary:id"
+      }
+    },
+    "Neptuneneptuneprimaryauditloggroupout4A88643B": {
+      "Value": {
+        "Ref": "Neptuneneptuneauditloggroupprimary3A06F8CA"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:neptune:primary:audit-log-group"
+      }
+    },
+    "Neptuneneptunesgprimarysecuritygroupneptuneprimaryidout1D76474F": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Neptuneneptunesgprimary47A2D9F8",
+          "GroupId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:security-group:neptuneprimary:id"
+      }
+    },
+    "Neptuneneptuneprimaryclusterendpointout19CA40DF": {
+      "Value": {
+        "Fn::GetAtt": [
+          "NeptuneNeptuneClusterprimary27329CAC",
+          "Endpoint"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:neptune:primary:cluster-endpoint"
+      }
+    },
+    "NeptuneneptuneprimaryreaderendpointoutF569FC6A": {
+      "Value": {
+        "Fn::GetAtt": [
+          "NeptuneNeptuneClusterprimary27329CAC",
+          "ReadEndpoint"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:neptune:primary:reader-endpoint"
+      }
+    },
+    "Neptuneneptuneprimaryportout7CA11F7F": {
+      "Value": {
+        "Fn::GetAtt": [
+          "NeptuneNeptuneClusterprimary27329CAC",
+          "Port"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:neptune:primary:port"
+      }
+    },
+    "Neptuneneptuneprimaryclusterarnout1FB0D2B1": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "arn:",
+            {
+              "Ref": "AWS::Partition"
+            },
+            ":rds:",
+            {
+              "Ref": "AWS::Region"
+            },
+            ":",
+            {
+              "Ref": "AWS::AccountId"
+            },
+            ":cluster:test-org-test-env-test-domain-test-neptune-minimal-pr-18b0ecaf"
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:neptune:primary:cluster-arn"
+      }
+    },
+    "NeptuneneptuneprimaryiamauthresourcearnoutBA2874E3": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "arn:",
+            {
+              "Ref": "AWS::Partition"
+            },
+            ":neptune-db:",
+            {
+              "Ref": "AWS::Region"
+            },
+            ":",
+            {
+              "Ref": "AWS::AccountId"
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "NeptuneNeptuneClusterprimary27329CAC",
+                "ClusterResourceId"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-neptune-minimal:neptune:primary:iam-auth-resource-arn"
+      }
+    }
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5"
+                  ],
+                  {
+                    "Ref": "BootstrapVersion"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+        }
+      ]
+    }
+  }
+}
