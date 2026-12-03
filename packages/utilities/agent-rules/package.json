@@ -40,6 +40,8 @@
     "targets": {
       "build": {
         "inputs": [
+          "{projectRoot}/package.json",
+          "{projectRoot}/lib/**/*.ts",
           "{workspaceRoot}/agent_rules/**/*.md",
           "{workspaceRoot}/.kiro/steering/**",
           "{workspaceRoot}/.claude/rules/**",

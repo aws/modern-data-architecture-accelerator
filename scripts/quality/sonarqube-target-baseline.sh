@@ -136,8 +136,12 @@ echo "Installing dependencies at fork point..."
 # the MR scan (which runs after a full build). This ensures both scans
 # have identical type resolution context.
 echo "Building all packages for type resolution..."
+PARALLEL_ARGS=()
+if [ -n "${BUILD_CONCURRENCY:-}" ]; then
+  PARALLEL_ARGS=(--parallel="${BUILD_CONCURRENCY}")
+fi
 export MDAA_BUILD_CODE_ONLY=true
-npx nx run-many --target=build --all
+npx nx run-many --target=build --all "${PARALLEL_ARGS[@]}"
 unset MDAA_BUILD_CODE_ONLY
 
 echo "Running baseline SonarQube scan at fork point ${BRANCH_POINT} (dated ${BASELINE_DATE})..."

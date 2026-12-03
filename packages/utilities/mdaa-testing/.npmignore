@@ -3,6 +3,7 @@
 *.tsbuildinfo
 .eslintrc.js
 tsconfig.json
+tsconfig.jest.json
 typedoc.json
 
 # dev-related files

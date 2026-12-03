@@ -5,9 +5,12 @@ Tests the pure generate() rendering only (not the subprocess kit discovery).
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import generate_starter_kit_jobs
 import yaml
 
-from generate_starter_kit_jobs import generate
+from generate_starter_kit_jobs import KIT_MEMORY_OVERRIDES_GI, KIT_SHARDS, generate
 
 
 def _load(yaml_text: str) -> dict:
@@ -75,3 +78,38 @@ class TestGenerate:
         doc = _load(generate(kits))
         jobs = [k for k in doc if k.startswith("sk_")]
         assert len(jobs) == 12
+
+    def test_unsharded_kit_is_a_single_job(self, monkeypatch):
+        monkeypatch.setattr(generate_starter_kit_jobs, "KIT_SHARDS", {})
+        job = _load(generate(["kit_a"]))["sk_kit_a"]
+        assert "parallel" not in job
+        assert "--shard" not in "\n".join(job["script"])
+
+    def test_sharded_kit_runs_one_shard_per_parallel_instance(self, monkeypatch):
+        monkeypatch.setattr(generate_starter_kit_jobs, "KIT_SHARDS", {"kit_a": 3})
+        doc = _load(generate(["kit_a", "kit_b"]))
+        assert doc["sk_kit_a"]["parallel"] == 3
+        assert doc["sk_kit_a"]["script"][-1].endswith('--kit kit_a --shard "$CI_NODE_INDEX/$CI_NODE_TOTAL"')
+        assert "parallel" not in doc["sk_kit_b"]
+
+    def test_sharded_kit_keeps_its_memory_override(self, monkeypatch):
+        monkeypatch.setattr(generate_starter_kit_jobs, "KIT_SHARDS", {"kit_a": 2})
+        monkeypatch.setattr(generate_starter_kit_jobs, "KIT_MEMORY_OVERRIDES_GI", {"kit_a": 16})
+        job = _load(generate(["kit_a"]))["sk_kit_a"]
+        assert job["variables"] == {"KUBERNETES_MEMORY_REQUEST": "16Gi", "KUBERNETES_MEMORY_LIMIT": "16Gi"}
+        assert job["parallel"] == 2
+
+
+class TestKitOverrides:
+    """The per-kit maps are keyed by kit name, and an unknown name is silently ignored."""
+
+    KITS_ROOT = Path(__file__).resolve().parents[3] / "starter_kits"
+
+    def test_overrides_name_real_kits(self):
+        kits = {d.name for d in self.KITS_ROOT.iterdir() if (d / "mdaa.yaml").is_file()}
+        assert set(KIT_SHARDS) <= kits
+        assert set(KIT_MEMORY_OVERRIDES_GI) <= kits
+
+    def test_shard_counts_are_valid_gitlab_parallel_values(self):
+        # GitLab accepts parallel: 1..200; a kit with one shard belongs out of KIT_SHARDS.
+        assert all(isinstance(n, int) and 2 <= n <= 200 for n in KIT_SHARDS.values())

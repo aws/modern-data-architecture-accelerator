@@ -18,16 +18,13 @@ addopts = [
     "--tb=short",
     "--cov=test_starter_kit",
     "--cov-report=term-missing",
-    "--cov-fail-under=45",
+    "--cov-fail-under=70",
 ]
 
 [tool.coverage.run]
-# Scope coverage to the module under test. The test suite deliberately covers
-# the pure helper functions only (parsing, filtering, affected-module
-# resolution) — not main(), git, or subprocess wrappers, which require a live
-# git repo and nx workspace (see the test module docstring). The whole-module
-# percentage is therefore well below 100%; the gate below enforces a realistic
-# floor rather than asserting an inflated figure in prose.
+# Scope coverage to the module under test. The git, nx and Jest wrappers run
+# real subprocesses and are only exercised with stubs (see the test module
+# docstring), so the whole-module percentage stays below 100%.
 source = ["test_starter_kit"]
 omit = [
     "*/python-tests/*",

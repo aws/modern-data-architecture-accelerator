@@ -1,16 +1,35 @@
 """Unit tests for test_starter_kit.py — the starter kit test runner.
 
-Tests pure functions only: config parsing, context key detection,
-affected module resolution. No subprocess calls or git operations.
+Covers the pure helpers (config parsing, context key detection, affected module
+resolution, sharding) and main()'s dispatch, with git, nx and the Jest
+subprocess stubbed out. No test runs real git, nx or Jest.
 """
 
 from __future__ import annotations
 
+import argparse
+import json
+import re
+import subprocess
 from pathlib import Path
 
+import pytest
+
 from test_starter_kit import (
+    CLI_BASELINE_TEST,
     CLI_PACKAGE,
+    KitTests,
+    RunAllOptions,
     compute_affected,
+    count_executed_tests,
+    expected_test_count,
+    jest_name_pattern,
+    kit_test_names,
+    module_test_name,
+    parse_shard,
+    run_jest_for_kit,
+    run_kit_shard,
+    shard_test_names,
     discover_kits,
     find_context_keys_in_file,
     find_untested_targets,
@@ -664,3 +683,328 @@ class TestParseArgs:
         args = parse_args(["--list-kits"])
         assert args.list_kits is True
         assert args.kit is None
+
+    def test_shard_defaults_to_none(self):
+        assert parse_args(["--kit", "lakehouse_analytics"]).shard is None
+
+    def test_shard_is_parsed_with_kit(self):
+        args = parse_args(["--kit", "lakehouse_analytics", "--shard", "2/3"])
+        assert args.shard == (2, 3)
+
+    def test_shard_requires_kit(self):
+        with pytest.raises(SystemExit):
+            parse_args(["--shard", "1/2"])
+
+    def test_shard_rejects_out_of_range_index(self):
+        with pytest.raises(SystemExit):
+            parse_args(["--kit", "lakehouse_analytics", "--shard", "3/2"])
+
+
+class TestParseShard:
+    """Tests for parse_shard — the INDEX/TOTAL value GitLab parallel jobs pass in."""
+
+    def test_parses_index_and_total(self):
+        assert parse_shard("2/3") == (2, 3)
+        assert parse_shard("1/1") == (1, 1)
+
+    @pytest.mark.parametrize("value", ["0/3", "4/3", "1/0", "3", "a/b", "1/2/3", "", "-1/3"])
+    def test_rejects_invalid_values(self, value):
+        with pytest.raises(argparse.ArgumentTypeError):
+            parse_shard(value)
+
+
+class TestKitTestNames:
+    """Tests for kit_test_names — the Jest titles a kit selection runs."""
+
+    def test_cli_baseline_first_then_sorted_modules(self):
+        names = kit_test_names({("governance", "roles"), ("data", "athena")}, include_cli_baseline=True)
+        assert names == [CLI_BASELINE_TEST, "data/athena synth baseline", "governance/roles synth baseline"]
+
+    def test_omits_cli_baseline_when_not_selected(self):
+        assert kit_test_names({("data", "athena")}, include_cli_baseline=False) == ["data/athena synth baseline"]
+
+    def test_order_does_not_depend_on_set_iteration_order(self):
+        # Parallel shards are separate processes; they split the tests correctly only if this order is the same in each.
+        modules = {(f"d{i}", f"m{i}") for i in range(12)}
+        assert kit_test_names(modules, include_cli_baseline=False) == [
+            module_test_name(d, m) for d, m in sorted(modules)
+        ]
+
+    def test_titles_match_the_testing_harness(self):
+        # The titles are defined in @aws-mdaa/testing; a rename there would make
+        # every selection match nothing.
+        repo_root = Path(__file__).resolve().parents[3]
+        harness = (repo_root / "packages/utilities/mdaa-testing/lib/starter-kit-diff.ts").read_text()
+        assert f"test('{CLI_BASELINE_TEST}'" in harness
+        assert "test(`${domain}/${module} synth baseline`" in harness
+        assert module_test_name("d", "m") == "d/m synth baseline"
+
+
+class TestShardTestNames:
+    """Tests for shard_test_names — dividing a kit's tests between parallel jobs."""
+
+    NAMES = [f"t{i}" for i in range(7)]
+
+    def test_unsharded_returns_every_name(self):
+        assert shard_test_names(self.NAMES, None) == self.NAMES
+
+    def test_round_robin_slices(self):
+        assert shard_test_names(self.NAMES, (1, 3)) == ["t0", "t3", "t6"]
+        assert shard_test_names(self.NAMES, (2, 3)) == ["t1", "t4"]
+        assert shard_test_names(self.NAMES, (3, 3)) == ["t2", "t5"]
+
+    @pytest.mark.parametrize("total", [1, 2, 3, 5, 9])
+    def test_shards_cover_every_name_exactly_once(self, total):
+        shards = [shard_test_names(self.NAMES, (i, total)) for i in range(1, total + 1)]
+        flat = [name for shard in shards for name in shard]
+        assert sorted(flat) == sorted(self.NAMES)
+        assert len(flat) == len(set(flat))
+
+    def test_shard_beyond_the_names_is_empty(self):
+        assert shard_test_names(["t0", "t1"], (3, 3)) == []
+
+
+class TestJestNamePattern:
+    """Tests for jest_name_pattern — Jest matches it against '<kit> Starter Kit <title>'."""
+
+    @staticmethod
+    def _matches(pattern: str, title: str) -> bool:
+        return re.search(pattern, f"lakehouse_analytics Starter Kit {title}", re.IGNORECASE) is not None
+
+    def test_module_does_not_select_a_module_it_prefixes(self):
+        pattern = jest_name_pattern(["governance/audit synth baseline"])
+        assert self._matches(pattern, "governance/audit synth baseline")
+        assert not self._matches(pattern, "governance/audit-trail synth baseline")
+
+    def test_module_does_not_select_a_title_it_ends(self):
+        pattern = jest_name_pattern(["ops1/crawler1 synth baseline"])
+        assert self._matches(pattern, "ops1/crawler1 synth baseline")
+        assert not self._matches(pattern, "dataops1/crawler1 synth baseline")
+
+    def test_selects_every_listed_title(self):
+        names = [CLI_BASELINE_TEST, "data/athena synth baseline", "governance/audit-trail synth baseline"]
+        pattern = jest_name_pattern(names)
+        assert all(self._matches(pattern, name) for name in names)
+        assert not self._matches(pattern, "data/redshift synth baseline")
+
+    def test_escapes_regex_metacharacters(self):
+        pattern = jest_name_pattern(["d.x/m+1 synth baseline"])
+        assert self._matches(pattern, "d.x/m+1 synth baseline")
+        assert not self._matches(pattern, "dax/mm1 synth baseline")
+
+
+class TestExpectedTestCount:
+    """Tests for expected_test_count — how many registered tests a selection runs."""
+
+    MODULES = [
+        {"domain": "data", "module": "athena"},
+        {"domain": "governance", "module": "roles"},
+    ]
+
+    def test_counts_cli_baseline_and_modules(self):
+        names = [CLI_BASELINE_TEST, "data/athena synth baseline"]
+        assert expected_test_count(names, self.MODULES) == 2
+
+    def test_module_declared_twice_counts_twice(self):
+        modules = self.MODULES + [{"domain": "data", "module": "athena"}]
+        assert expected_test_count(["data/athena synth baseline"], modules) == 2
+
+    def test_ignores_titles_no_module_registers(self):
+        assert expected_test_count(["data/missing synth baseline"], self.MODULES) == 0
+
+
+class TestCountExecutedTests:
+    """Tests for count_executed_tests — reading Jest's --json results file."""
+
+    def test_sums_passed_and_failed(self, tmp_path):
+        results = tmp_path / "r.json"
+        results.write_text(json.dumps({"numPassedTests": 5, "numFailedTests": 1, "numPendingTests": 13}))
+        assert count_executed_tests(results) == 6
+
+    def test_missing_file_is_unknown(self, tmp_path):
+        assert count_executed_tests(tmp_path / "absent.json") is None
+
+    def test_invalid_json_is_unknown(self, tmp_path):
+        results = tmp_path / "r.json"
+        results.write_text("not json")
+        assert count_executed_tests(results) is None
+
+    def test_non_object_json_is_unknown(self, tmp_path):
+        results = tmp_path / "r.json"
+        results.write_text("[1, 2]")
+        assert count_executed_tests(results) is None
+
+
+class TestRunJestForKit:
+    """Tests for run_jest_for_kit/run_kit_shard with Jest stubbed out.
+
+    --passWithNoTests turns a pattern that matches nothing into exit 0, so the
+    runner must compare what Jest ran against what it selected.
+    """
+
+    MODULES = [
+        {"domain": "data", "module": "athena"},
+        {"domain": "governance", "module": "roles"},
+    ]
+    NAMES = ["data/athena synth baseline", "governance/roles synth baseline"]
+
+    @staticmethod
+    def _stub_jest(monkeypatch, rc: int, passed: int, failed: int = 0, write: bool = True) -> list:
+        import test_starter_kit
+
+        calls: list = []
+
+        def fake_run(cmd, env=None, **_kwargs):
+            calls.append((cmd, env))
+            if write:
+                out = next(arg.split("=", 1)[1] for arg in cmd if arg.startswith("--outputFile="))
+                Path(out).write_text(json.dumps({"numPassedTests": passed, "numFailedTests": failed}))
+            return subprocess.CompletedProcess(cmd, rc)
+
+        monkeypatch.setattr(test_starter_kit.subprocess, "run", fake_run)
+        return calls
+
+    def test_passes_when_jest_ran_every_selected_test(self, monkeypatch):
+        calls = self._stub_jest(monkeypatch, rc=0, passed=2)
+        assert run_jest_for_kit(KitTests("kit", self.NAMES, self.MODULES)) == 0
+        cmd, env = calls[0]
+        assert cmd[cmd.index("--testNamePattern") + 1] == jest_name_pattern(self.NAMES)
+        assert "--json" in cmd
+        assert env["STARTER_KIT_NAME"] == "kit"
+        assert json.loads(env["STARTER_KIT_MODULES"]) == self.MODULES
+
+    def test_fails_when_jest_ran_fewer_tests_than_selected(self, monkeypatch):
+        self._stub_jest(monkeypatch, rc=0, passed=1)
+        assert run_jest_for_kit(KitTests("kit", self.NAMES, self.MODULES)) == 1
+
+    def test_fails_when_jest_ran_more_tests_than_selected(self, monkeypatch):
+        self._stub_jest(monkeypatch, rc=0, passed=3)
+        assert run_jest_for_kit(KitTests("kit", self.NAMES, self.MODULES)) == 1
+
+    def test_fails_when_results_are_missing(self, monkeypatch):
+        self._stub_jest(monkeypatch, rc=0, passed=0, write=False)
+        assert run_jest_for_kit(KitTests("kit", self.NAMES, self.MODULES)) == 1
+
+    def test_keeps_jest_failure_exit_code(self, monkeypatch):
+        self._stub_jest(monkeypatch, rc=3, passed=1, failed=1)
+        assert run_jest_for_kit(KitTests("kit", self.NAMES, self.MODULES)) == 3
+
+    def test_shard_runs_only_its_slice(self, monkeypatch):
+        calls = self._stub_jest(monkeypatch, rc=0, passed=1)
+        assert run_kit_shard(KitTests("kit", self.NAMES, self.MODULES), (2, 2)) == 0
+        cmd, _env = calls[0]
+        assert cmd[cmd.index("--testNamePattern") + 1] == jest_name_pattern(self.NAMES[1:])
+
+    def test_empty_shard_skips_jest(self, monkeypatch):
+        calls = self._stub_jest(monkeypatch, rc=0, passed=0)
+        assert run_kit_shard(KitTests("kit", self.NAMES, self.MODULES), (3, 3)) == 0
+        assert calls == []
+
+    def test_run_all_shard_selects_cli_baseline_and_every_module(self, monkeypatch):
+        import test_starter_kit
+
+        monkeypatch.setattr(test_starter_kit, "parse_mdaa_yaml", lambda _kit_dir: {"domains": {}})
+        monkeypatch.setattr(test_starter_kit, "get_kit_modules", lambda _config: self.MODULES)
+        calls = self._stub_jest(monkeypatch, rc=0, passed=2)
+        options = RunAllOptions("NX_RUN_ALL=true", shard=(1, 2))
+        assert test_starter_kit._run_all_kits(["kit"], Path("."), options) == 0
+        cmd, _env = calls[0]
+        everything = [CLI_BASELINE_TEST] + self.NAMES
+        assert cmd[cmd.index("--testNamePattern") + 1] == jest_name_pattern(everything[0::2])
+
+    def test_unsharded_run_all_runs_and_counts_every_registered_test(self, monkeypatch):
+        import test_starter_kit
+
+        monkeypatch.setattr(test_starter_kit, "parse_mdaa_yaml", lambda _kit_dir: {"domains": {}})
+        monkeypatch.setattr(test_starter_kit, "get_kit_modules", lambda _config: self.MODULES)
+        calls = self._stub_jest(monkeypatch, rc=0, passed=3)
+        assert test_starter_kit._run_all_kits(["kit"], Path("."), RunAllOptions("no changes detected")) == 0
+        cmd, _env = calls[0]
+        assert cmd[cmd.index("--testNamePattern") + 1] == jest_name_pattern([CLI_BASELINE_TEST] + self.NAMES)
+
+
+class TestMainDispatch:
+    """main() hands the right selection and shard to run_kit_shard on every path.
+
+    Every shard computes the selection itself, so a path that dropped the shard,
+    or a failed detection that left one shard with a different selection, would
+    leave tests unrun while every shard passes.
+    """
+
+    MODULES = [
+        {"domain": "data", "module": "athena"},
+        {"domain": "governance", "module": "roles"},
+    ]
+    EVERY_TEST = KitTests(
+        "kit",
+        [CLI_BASELINE_TEST, "data/athena synth baseline", "governance/roles synth baseline"],
+        MODULES,
+    )
+
+    @classmethod
+    def _run_main(cls, monkeypatch, tmp_path, argv: list[str], **stubs) -> tuple[int, list]:
+        """Run main() against stubbed git/nx/kits; return its exit code and the run_kit_shard calls."""
+        import test_starter_kit
+
+        calls: list = []
+
+        def spy_run_kit_shard(tests, shard):
+            calls.append((tests, shard))
+            return 0
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("NX_RUN_ALL", raising=False)
+        monkeypatch.delenv("UPDATE_BASELINES", raising=False)
+        if stubs.get("run_all"):
+            monkeypatch.setenv("NX_RUN_ALL", "true")
+        monkeypatch.setattr(test_starter_kit.sys, "argv", ["test_starter_kit.py", *argv])
+        monkeypatch.setattr(test_starter_kit, "get_repo_root", lambda: tmp_path)
+        monkeypatch.setattr(test_starter_kit, "discover_kits", lambda _root: ["kit"])
+        monkeypatch.setattr(test_starter_kit, "parse_mdaa_yaml", lambda _kit_dir: {"domains": {}})
+        monkeypatch.setattr(test_starter_kit, "get_kit_modules", lambda _config: cls.MODULES)
+        monkeypatch.setattr(test_starter_kit, "get_changed_files", lambda: stubs.get("changed", ["packages/x/lib/a.ts"]))
+        monkeypatch.setattr(test_starter_kit, "get_nx_base", lambda: "0123456789abcdef")
+        monkeypatch.setattr(test_starter_kit, "get_nx_affected_packages", lambda _root: stubs.get("affected", {"@aws-mdaa/x"}))
+        monkeypatch.setattr(test_starter_kit, "select_kit", lambda *_args: stubs.get("selection"))
+        monkeypatch.setattr(test_starter_kit, "run_kit_shard", spy_run_kit_shard)
+        with pytest.raises(SystemExit) as exc:
+            test_starter_kit.main()
+        return exc.value.code, calls
+
+    SHARD_ARGS = ["--kit", "kit", "--shard", "2/3"]
+
+    def test_nx_run_all_passes_the_shard_to_every_kit_test(self, monkeypatch, tmp_path):
+        code, calls = self._run_main(monkeypatch, tmp_path, self.SHARD_ARGS, run_all=True)
+        assert code == 0
+        assert calls == [(self.EVERY_TEST, (2, 3))]
+
+    def test_no_changes_passes_the_shard_to_every_kit_test(self, monkeypatch, tmp_path):
+        code, calls = self._run_main(monkeypatch, tmp_path, self.SHARD_ARGS, changed=[])
+        assert code == 0
+        assert calls == [(self.EVERY_TEST, (2, 3))]
+
+    def test_affected_selection_passes_the_shard(self, monkeypatch, tmp_path):
+        selection = (tmp_path / "kit.diff.test.ts", False, {("data", "athena")}, self.MODULES)
+        code, calls = self._run_main(monkeypatch, tmp_path, self.SHARD_ARGS, selection=selection)
+        assert code == 0
+        assert calls == [(KitTests("kit", ["data/athena synth baseline"], self.MODULES), (2, 3))]
+
+    def test_sharded_run_fails_closed_when_git_diff_fails(self, monkeypatch, tmp_path):
+        code, calls = self._run_main(monkeypatch, tmp_path, self.SHARD_ARGS, changed=None)
+        assert code == 1
+        assert calls == []
+
+    def test_unsharded_run_treats_a_git_diff_failure_as_no_changes(self, monkeypatch, tmp_path):
+        code, calls = self._run_main(monkeypatch, tmp_path, ["--kit", "kit"], changed=None)
+        assert code == 0
+        assert calls == [(self.EVERY_TEST, None)]
+
+    def test_sharded_run_fails_closed_when_nx_affected_fails(self, monkeypatch, tmp_path):
+        code, calls = self._run_main(monkeypatch, tmp_path, self.SHARD_ARGS, affected=None)
+        assert code == 1
+        assert calls == []
+
+    def test_unsharded_run_keeps_running_without_affected_packages(self, monkeypatch, tmp_path):
+        code, calls = self._run_main(monkeypatch, tmp_path, ["--kit", "kit"], affected=None)
+        assert code == 0
+        assert calls == []

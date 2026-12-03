@@ -6,7 +6,9 @@ Discovers the kits via the test runner's `--list-kits` (the single source of
 truth: subdirectories of starter_kits/ with an mdaa.yaml) and emits one job per
 kit. Each job invokes the runner scoped to that kit (`--kit <name>`), so the
 kits run as independent, parallel CI jobs on separate runners — without any
-per-kit npm/nx package or a hand-maintained job list.
+per-kit npm/nx package or a hand-maintained job list. A kit listed in
+KIT_SHARDS becomes a `parallel:` job whose instances each run one `--shard` of
+the kit's selected tests.
 
 The child jobs obtain the built workspace (node_modules, .nx) from the shared
 pipeline cache (key feature-merge-build-$CI_COMMIT_REF_SLUG, populated by the
@@ -100,16 +102,24 @@ before_script:
 
 # Per-kit memory overrides (Gi). The base sizing (8Gi) suits most kits, which
 # synth a handful of modules sequentially. Larger kits — lakehouse_analytics
-# synths ~21 modules including QuickSight modules that bundle Python Lambda
+# synths 18 modules including QuickSight modules that bundle Python Lambda
 # assets — exceed 8Gi and get OOMKilled, so they are bumped here. Kits not
 # listed use the base sizing from .starter_kit_test_base.
 KIT_MEMORY_OVERRIDES_GI = {
     "lakehouse_analytics": 16,
 }
 
+# Kits whose module synths, run one after another in a single job, set the
+# length of the whole child pipeline. Each is split into this many parallel jobs.
+KIT_SHARDS = {
+    "lakehouse_analytics": 3,
+    "smus_data_mesh": 2,
+    "health_data_accelerator": 2,
+}
+
 JOB_BLOCK = """\
 sk_{kit}:
-  extends: .starter_kit_test_base{memory_override}
+  extends: .starter_kit_test_base{memory_override}{parallel}
   script:
     # Bootstrap like bin/mdaa: install deps, then build only the CLI plus the
     # @aws-mdaa/testing harness (jest loads its compiled lib). The CLI builds
@@ -118,7 +128,7 @@ sk_{kit}:
     # must not assume a prior build; a warm cache just makes it faster.
     - npm install --no-save --quiet
     - MDAA_BUILD_CODE_ONLY=true npx nx run-many -t build -p @aws-mdaa/cli @aws-mdaa/testing --output-style=static
-    - cd starter_kits && python3 {runner} --kit {kit}
+    - cd starter_kits && python3 {runner} --kit {kit}{shard_arg}
 """
 
 # Appended to a job's `extends:` line when the kit needs more memory than the
@@ -128,6 +138,13 @@ MEMORY_OVERRIDE_BLOCK = """
     KUBERNETES_MEMORY_REQUEST: {mem}Gi
     KUBERNETES_MEMORY_LIMIT: {mem}Gi\
 """
+
+PARALLEL_BLOCK = """
+  parallel: {shards}\
+"""
+
+# GitLab sets CI_NODE_INDEX/CI_NODE_TOTAL (1-based) in each instance of a parallel job.
+SHARD_ARG = ' --shard "$CI_NODE_INDEX/$CI_NODE_TOTAL"'
 
 NOOP_BLOCK = """\
 image: ${BASE_IMAGE_TAG}
@@ -165,7 +182,16 @@ def generate(kits: list[str]) -> str:
     for kit in kits:
         mem = KIT_MEMORY_OVERRIDES_GI.get(kit)
         memory_override = MEMORY_OVERRIDE_BLOCK.format(mem=mem) if mem else ""
-        parts.append(JOB_BLOCK.format(kit=kit, runner=RUNNER_REL, memory_override=memory_override))
+        shards = KIT_SHARDS.get(kit, 1)
+        parts.append(
+            JOB_BLOCK.format(
+                kit=kit,
+                runner=RUNNER_REL,
+                memory_override=memory_override,
+                parallel=PARALLEL_BLOCK.format(shards=shards) if shards > 1 else "",
+                shard_arg=SHARD_ARG if shards > 1 else "",
+            )
+        )
         parts.append("")
     return "\n".join(parts)
 

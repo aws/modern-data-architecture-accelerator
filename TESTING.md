@@ -547,12 +547,12 @@ The CI pipeline runs tests at multiple stages:
 | build    | `feature_merge_build_test`   | Build + unit tests + diff tests (incl. CLI command baselines) with coverage |
 | build    | `feature_merge_installer_test` | Installer `npm ci` + build + tests (`installer/` is outside the Nx graph) |
 | test     | `feature_merge_python_test`  | Python tests (reuses build cache) |
-| test     | `feature_merge_starter_kit_generate` | Generates a child pipeline with one job per starter kit |
+| test     | `feature_merge_starter_kit_generate` | Generates a child pipeline with one job per starter kit (parallel shards for kits in `KIT_SHARDS`) |
 | test     | `sk_{kit}` (child pipeline)  | Per-kit CLI command baseline + affected module synth baselines |
 | test     | `feature_merge_test_docs`    | Documentation build validation |
 | analyze  | `feature_merge_sonarqube`    | SonarQube analysis |
 
-Each `sk_{kit}` job self-filters to what the change affects via `scripts/test/test_starter_kit.py`, so an unaffected kit runs nothing.
+Each `sk_{kit}` job self-filters to what the change affects via `scripts/test/test_starter_kit.py`, so an unaffected kit runs nothing. Kits listed in `KIT_SHARDS` in `scripts/ci/generate_starter_kit_jobs.py` run as parallel jobs (`sk_{kit} 1/N` … `N/N`), each taking a round-robin share of the kit's selected tests.
 
 ## Adding Tests
 

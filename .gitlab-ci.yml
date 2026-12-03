@@ -37,6 +37,8 @@ variables:
   # instead of only affected/changed packages. The pre-merge gate will block merge
   # while this is set, so remember to set it back to 'false' before merging.
   MERGE_PIPELINE_RUN_ALL: 'false'
+  # Nx 23 defaults its cache to ~/.nx; the job caches only save `.nx/`.
+  NX_CACHE_DIRECTORY: '.nx/cache'
   # Helper container memory/ephemeral for large cache operations (~2.3GB workspace
   # cache). Default 256Mi OOMs during cache upload/download. These apply globally
   # since all jobs share the same cache size regardless of build-container sizing.
@@ -902,6 +904,10 @@ feature_merge_sonarqube_target:
     GIT_DEPTH: '0'
     AWS_CREDS_TARGET_ROLE: '${SONAR_ROLE_ARN}'
     AWS_DEFAULT_REGION: us-east-1
+    # Read by sonarqube-target-baseline.sh to cap its full build's parallelism;
+    # 8 builds at this heap cap fit the 32Gi pod.
+    BUILD_CONCURRENCY: '8'
+    NODE_OPTIONS: '--max-old-space-size=3072'
   allow_failure: false
   script:
     - ./scripts/quality/sonarqube-target-baseline.sh
@@ -1051,9 +1057,8 @@ feature_build_test:
     # Without BUILD_CONCURRENCY, test_repo.sh falls back to the pod CPU request
     # (32 on .size_3xlarge), spawning 32 uncapped Node processes that exceed the
     # 64Gi limit. Mirrors feature_merge_build_test. Jest workers are already
-    # capped at 1 per package via --maxWorkers in test_repo.sh. `npm run build`
-    # is unaffected: build_repo.sh runs `nx run-many -t build --all` with no
-    # --parallel, so nx uses its own default there.
+    # capped at 1 per package via --maxWorkers in test_repo.sh. build_repo.sh
+    # applies the same BUILD_CONCURRENCY cap to `npm run build`.
     BUILD_CONCURRENCY: '8'
     NODE_OPTIONS: '--max-old-space-size=3072'
   script:

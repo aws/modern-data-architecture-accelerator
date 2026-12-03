@@ -22,7 +22,8 @@
         "{projectRoot}/lib/**/*.sh",
         "{projectRoot}/src/**/*.py",
         "{projectRoot}/src/**/*.sh",
-        "{projectRoot}/test/*.ts",
+        "{projectRoot}/test/**/*.ts",
+        "{projectRoot}/tsconfig*.json",
         "{workspaceRoot}/scripts/build/build_package.sh",
         "{workspaceRoot}/scripts/build/build_package_code.sh",
         "{workspaceRoot}/scripts/generate_docs/jsfh-conf.yaml",
@@ -40,25 +41,26 @@
         "{projectRoot}/lib/**/*.d.ts",
         "{projectRoot}/lib/**/*.js",
         "{projectRoot}/lib/config-schema.json",
-        "{projectRoot}/test/*.d.ts",
-        "{projectRoot}/test/*.js",
+        "{projectRoot}/test/**/*.d.ts",
+        "{projectRoot}/test/**/*.js",
         "{projectRoot}/lib/*.zip",
         "{projectRoot}/src/*.zip",
-        "{projectRoot}/SCHEMA.md"
+        "{projectRoot}/SCHEMA.md",
+        "{workspaceRoot}/schemas/{projectName}.json"
       ],
       "cache": true
     },
     "test": {
       "dependsOn": ["build", "^build"],
       "inputs": [
-        "{projectRoot}/package.json",
-        "{projectRoot}/bin/*.ts",
-        "{projectRoot}/lib/**/*.ts",
-        "{projectRoot}/test/*.ts",
-        "{projectRoot}/test/**/*.yaml",
-        "{projectRoot}/test/**/*.json",
-        "{projectRoot}/test/**/*.tf",
-        "{projectRoot}/sample_configs/**/*.yaml",
+        "build-source",
+        "{projectRoot}/test/**/*",
+        "{projectRoot}/sample_configs/**/*",
+        "{projectRoot}/jest.config.js",
+        "{projectRoot}/tsconfig*.json",
+        "{workspaceRoot}/jest.config.js",
+        "{workspaceRoot}/jest.setup.js",
+        "{workspaceRoot}/packages/apps/jest.config.js",
         {
           "dependencies": true,
           "input": "build-source"
