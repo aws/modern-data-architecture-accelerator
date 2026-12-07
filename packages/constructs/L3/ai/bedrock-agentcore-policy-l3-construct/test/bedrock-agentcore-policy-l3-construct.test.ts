@@ -145,6 +145,35 @@ describe('BedrockAgentcorePolicyL3Construct', () => {
     expect(deps).toContain(engineId);
   });
 
+  test('policies DependOn the previous policy in config order, so they are created one at a time', () => {
+    new BedrockAgentcorePolicyL3Construct(
+      testApp.testStack,
+      'policy',
+      baseProps(testApp, roleHelper, {
+        policies: {
+          first: { cedarFile: CEDAR_FILE, enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+          second: { cedarFile: CEDAR_FILE, enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+          third: { cedarFile: CEDAR_FILE, enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+        },
+      }),
+    );
+    const resources = Template.fromStack(testApp.testStack).toJSON().Resources as Record<
+      string,
+      { Type: string; DependsOn?: string | string[]; Properties?: { Name?: string } }
+    >;
+    const policyIds = Object.keys(resources).filter(id => resources[id].Type === 'AWS::BedrockAgentCore::Policy');
+    const depsOf = (id: string) => {
+      const d = resources[id].DependsOn;
+      return d ? (Array.isArray(d) ? d : [d]) : [];
+    };
+    const byKey = (key: string) => policyIds.find(id => id.includes(`policy${key}`))!;
+    const [first, second, third] = ['first', 'second', 'third'].map(byKey);
+    expect(depsOf(first)).not.toContain(second);
+    expect(depsOf(second)).toContain(first);
+    expect(depsOf(third)).toContain(second);
+    expect(depsOf(third)).not.toContain(first);
+  });
+
   test('throws when a policy sets ACTIVE with no validationMode (no silent default)', () => {
     expect(
       () =>

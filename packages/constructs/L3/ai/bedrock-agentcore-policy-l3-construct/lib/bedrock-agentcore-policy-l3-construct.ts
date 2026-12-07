@@ -296,6 +296,7 @@ export class BedrockAgentcorePolicyL3Construct extends MdaaL3Construct {
    * policies is valid (useful for LOG_ONLY review before any policy exists).
    */
   private createPolicies(props: BedrockAgentcorePolicyL3ConstructProps): void {
+    let previousPolicy: MdaaAgentcorePolicy | undefined;
     Object.entries(props.policies ?? {}).forEach(([policyName, policyConfig]) => {
       const rawCedarStatement = readCedarFile(policyName, policyConfig.cedarFile);
       const cedarStatement = substituteCedarTokens(policyName, rawCedarStatement, () =>
@@ -319,6 +320,15 @@ export class BedrockAgentcorePolicyL3Construct extends MdaaL3Construct {
       // policyEngineId attribute reference already implies a CloudFormation dependency; this
       // makes the ordering intent explicit rather than relying on that inference alone).
       policy.node.addDependency(this.policyEngine);
+
+      // Chain each policy to the previous one so CloudFormation creates them one at a time, in
+      // config order. With FAIL_ON_ANY_FINDINGS the service validates each new policy against those
+      // already in the engine, so a forbid that narrows a permit is rejected as "Overly Restrictive"
+      // if it is created first. List permits before the forbids that narrow them.
+      if (previousPolicy) {
+        policy.node.addDependency(previousPolicy);
+      }
+      previousPolicy = policy;
 
       this.policies[policyName] = policy;
     });
