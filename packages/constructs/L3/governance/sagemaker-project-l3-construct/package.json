@@ -27,10 +27,12 @@
     "test:package-docs": "../../../../../scripts/generate_docs/test_package_docs.sh"
   },
   "devDependencies": {
+    "@aws-mdaa/construct": "1.10.1",
     "@aws-mdaa/datazone-constructs": "1.10.1",
     "@aws-mdaa/iam-role-helper": "1.10.1",
     "@aws-mdaa/l3-construct": "1.10.1",
     "@aws-mdaa/lakeformation-access-control-l3-construct": "1.10.1",
+    "@aws-mdaa/lakeformation-settings-l3-construct": "1.10.1",
     "@aws-mdaa/naming": "1.10.1",
     "@aws-mdaa/testing": "1.10.1",
     "@types/jest": "29.5.0",
@@ -50,19 +52,23 @@
     "@types/babel__traverse": "7.18.2"
   },
   "peerDependencies": {
+    "@aws-mdaa/construct": "1.10.1",
     "@aws-mdaa/datazone-constructs": "1.10.1",
     "@aws-mdaa/iam-role-helper": "1.10.1",
     "@aws-mdaa/l3-construct": "1.10.1",
     "@aws-mdaa/lakeformation-access-control-l3-construct": "1.10.1",
+    "@aws-mdaa/lakeformation-settings-l3-construct": "1.10.1",
     "@aws-mdaa/naming": "1.10.1",
     "aws-cdk-lib": "2.274.0",
     "constructs": "10.6.0"
   },
   "dependencies": {
+    "@aws-mdaa/construct": "1.10.1",
     "@aws-mdaa/datazone-constructs": "1.10.1",
     "@aws-mdaa/iam-role-helper": "1.10.1",
     "@aws-mdaa/l3-construct": "1.10.1",
     "@aws-mdaa/lakeformation-access-control-l3-construct": "1.10.1",
+    "@aws-mdaa/lakeformation-settings-l3-construct": "1.10.1",
     "@aws-mdaa/naming": "1.10.1",
     "aws-cdk-lib": "2.274.0",
     "cdk-nag": "2.37.55",

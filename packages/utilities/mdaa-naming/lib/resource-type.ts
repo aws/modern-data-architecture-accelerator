@@ -66,6 +66,7 @@ export enum MdaaResourceType {
   DATAZONE_ENV = 'datazone-env',
   DATAZONE_DATASOURCE = 'datazone-ds',
   DATAZONE_CONNECTION = 'datazone-conn',
+  DATAZONE_SUBSCRIPTION_TARGET = 'datazone-st',
   EVENTBRIDGE_BUS = 'eventbridge',
   EVENTBRIDGE_RULE = 'eventbridge-rule',
   QUICKSIGHT_DATASOURCE = 'quicksight',

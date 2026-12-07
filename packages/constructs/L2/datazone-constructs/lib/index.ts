@@ -5,6 +5,17 @@
 
 export * from './project';
 export * from './s3-connection';
+export * from './redshift-connection';
+export * from './redshift-subscription-target';
+export {
+  checkUniqueResourceNames,
+  dataZoneResourceName,
+  DataZoneNamedResourceType,
+  DataZoneResourceNameProps,
+  generatedDataSourceName,
+  isUnresolvedAtSynth,
+  ResourceNameEntry,
+} from './utils';
 export * from './form-type';
 export * from './project-role-tagger';
 export * from './glossary';

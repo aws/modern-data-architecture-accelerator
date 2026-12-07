@@ -31,6 +31,14 @@ export interface LakeFormationSettingsL3ConstructProps extends MdaaL3ConstructPr
   /** Additional account IDs for the DataZone admin role trust policy. */
   readonly dataZoneAdminTrustAccounts?: string[];
 
+  /**
+   * Whether to also grant the DataZone manage-access role what it needs to fulfill Redshift
+   * subscriptions. Requires `createDataZoneAdminRole`.
+   *
+   * @default false
+   */
+  readonly enableRedshiftManageAccess?: boolean;
+
   /** S3 Tables integration with AWS analytics services configuration. */
   readonly s3TablesIntegration?: S3TablesIntegrationConfig;
 }
@@ -110,12 +118,19 @@ export interface IdentityCenterConfig {
 
 export class LakeFormationSettingsL3Construct extends MdaaL3Construct {
   public static readonly DZ_MANAGE_ACCESS_ROLE_SSM_PATH = '/lakeformation-settings/datazone-manage-access-role-arn';
+  private static readonly REDSHIFT_MANAGE_ACCESS_POLICY = 'service-role/AmazonDataZoneRedshiftManageAccessRolePolicy';
+  private static readonly GLUE_MANAGE_ACCESS_POLICY = 'service-role/AmazonDataZoneGlueManageAccessRolePolicy';
   protected readonly props: LakeFormationSettingsL3ConstructProps;
   static readonly LATEST_CROSS_ACCOUNT_VERSION = '4';
 
   constructor(scope: Construct, id: string, props: LakeFormationSettingsL3ConstructProps) {
     super(scope, id, props);
     this.props = props;
+    if (props.enableRedshiftManageAccess && !props.createDataZoneAdminRole) {
+      throw new Error(
+        'enableRedshiftManageAccess requires createDataZoneAdminRole: true, which creates the DataZone manage-access role it extends.',
+      );
+    }
     const boto3Layer = new MdaaBoto3LayerVersion(this, 'boto3-layer', { naming: this.props.naming });
     this.createLFSettings(boto3Layer);
     this.createIdcConfig(boto3Layer);
@@ -421,13 +436,16 @@ export class LakeFormationSettingsL3Construct extends MdaaL3Construct {
         },
       }),
       managedPolicies: [
-        MdaaManagedPolicy.fromAwsManagedPolicyName('service-role/AmazonDataZoneGlueManageAccessRolePolicy'),
+        MdaaManagedPolicy.fromAwsManagedPolicyName(LakeFormationSettingsL3Construct.GLUE_MANAGE_ACCESS_POLICY),
       ],
     });
     MdaaNagSuppressions.addCodeResourceSuppressions(manageAccessRole, [
       {
         id: 'AwsSolutions-IAM4',
         reason: 'Permissions are restricted to this AWS Account.',
+        appliesTo: [
+          `Policy::arn:<AWS::Partition>:iam::aws:policy/${LakeFormationSettingsL3Construct.GLUE_MANAGE_ACCESS_POLICY}`,
+        ],
       },
     ]);
 
@@ -452,6 +470,77 @@ export class LakeFormationSettingsL3Construct extends MdaaL3Construct {
       stringValue: manageAccessRole.roleArn,
     });
 
+    if (this.props.enableRedshiftManageAccess) {
+      this.addRedshiftManageAccess(manageAccessRole);
+    }
+
     return manageAccessRole;
+  }
+
+  /**
+   * Lets the manage-access role fulfill Redshift subscriptions. The AWS managed policy grants only
+   * `secretsmanager:ListSecrets`, so reading a connection secret needs its own statement, matched
+   * on the `AmazonDataZoneDomain` tag of the secret. This module is account-level and does not
+   * know the domain, so any DataZone domain tag matches.
+   */
+  private addRedshiftManageAccess(manageAccessRole: MdaaRole): void {
+    manageAccessRole.addManagedPolicy(
+      MdaaManagedPolicy.fromAwsManagedPolicyName(LakeFormationSettingsL3Construct.REDSHIFT_MANAGE_ACCESS_POLICY),
+    );
+    MdaaNagSuppressions.addCodeResourceSuppressions(manageAccessRole, [
+      {
+        id: 'AwsSolutions-IAM4',
+        reason:
+          'AmazonDataZoneRedshiftManageAccessRolePolicy is the AWS managed policy DataZone requires on a manage-access ' +
+          'role to grant subscribed Redshift tables ' +
+          '(https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonDataZoneRedshiftManageAccessRolePolicy.html); ' +
+          'it is attached only with enableRedshiftManageAccess, and its statement scoping is defined and maintained by AWS.',
+        appliesTo: [
+          `Policy::arn:<AWS::Partition>:iam::aws:policy/${LakeFormationSettingsL3Construct.REDSHIFT_MANAGE_ACCESS_POLICY}`,
+        ],
+      },
+    ]);
+    const policy = new MdaaManagedPolicy(this, 'datazone-redshift-manage-access-policy', {
+      naming: this.props.naming,
+      managedPolicyName: 'datazone-redshift-manage-access',
+      roles: [manageAccessRole],
+      statements: [
+        new PolicyStatement({
+          sid: 'ReadDataZoneRedshiftSecrets',
+          effect: Effect.ALLOW,
+          actions: ['secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'],
+          resources: [`arn:${this.partition}:secretsmanager:${this.region}:${this.account}:secret:*`],
+          conditions: { Null: { 'aws:ResourceTag/AmazonDataZoneDomain': 'false' } },
+        }),
+        new PolicyStatement({
+          sid: 'DecryptDataZoneRedshiftSecrets',
+          effect: Effect.ALLOW,
+          actions: ['kms:Decrypt', 'kms:DescribeKey'],
+          resources: [`arn:${this.partition}:kms:${this.region}:${this.account}:key/*`],
+          conditions: { StringEquals: { 'kms:ViaService': `secretsmanager.${this.region}.amazonaws.com` } },
+        }),
+      ],
+    });
+    MdaaNagSuppressions.addCodeResourceSuppressions(
+      policy,
+      [
+        {
+          id: 'AwsSolutions-IAM5',
+          reason:
+            'Connection secrets and their customer-managed KMS keys are owned outside MDAA and not known at synth, so ' +
+            'resources are every secret and every key in this account and region. secretsmanager:GetSecretValue and ' +
+            'secretsmanager:DescribeSecret are further limited to secrets tagged with a DataZone domain ' +
+            '(https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html); ' +
+            'kms:Decrypt and kms:DescribeKey to calls made through Secrets Manager via kms:ViaService ' +
+            '(https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html). ' +
+            'Opt-in via enableRedshiftManageAccess.',
+          appliesTo: [
+            { regex: String.raw`/^Resource::arn:.*:secretsmanager:.*:secret:\*$/` },
+            { regex: String.raw`/^Resource::arn:.*:kms:.*:key\/\*$/` },
+          ],
+        },
+      ],
+      true,
+    );
   }
 }

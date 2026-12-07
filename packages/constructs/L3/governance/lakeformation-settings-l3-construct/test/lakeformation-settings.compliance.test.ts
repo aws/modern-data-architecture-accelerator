@@ -171,6 +171,15 @@ describe('MDAA Compliance Stack Tests', () => {
       Match.stringLikeRegexp('.*s3TablesIntegration is enabled while iamAllowedPrincipalsDefault is false.*'),
     );
   });
+  test('DZ Management Role: no Redshift manage-access permissions without enableRedshiftManageAccess', () => {
+    template.resourcePropertiesCountIs(
+      'AWS::IAM::ManagedPolicy',
+      { PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Sid: 'ReadDataZoneRedshiftSecrets' })]) } },
+      0,
+    );
+    expect(JSON.stringify(template.toJSON())).not.toContain('AmazonDataZoneRedshiftManageAccessRolePolicy');
+  });
+
   test('DZ Management Role', () => {
     template.hasResourceProperties('AWS::IAM::Role', {
       AssumeRolePolicyDocument: {
@@ -229,6 +238,7 @@ describe('MDAA Compliance Stack Tests - Alternate Configuration', () => {
     createCdkLFAdmin: true,
     createDataZoneAdminRole: true,
     dataZoneAdminTrustAccounts: ['test-account', 'other-trust-account'],
+    enableRedshiftManageAccess: true,
     s3TablesIntegration: {
       enabled: false,
     },
@@ -267,6 +277,101 @@ describe('MDAA Compliance Stack Tests - Alternate Configuration', () => {
         ]),
       },
     });
+  });
+  test('DZ Management Role: Redshift managed policy attached when enableRedshiftManageAccess is set', () => {
+    template.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'test-org-test-env-test-domain-test-module-datazone-man--6d477660',
+      ManagedPolicyArns: Match.arrayWith([
+        {
+          'Fn::Join': [
+            '',
+            [
+              'arn:',
+              { Ref: 'AWS::Partition' },
+              ':iam::aws:policy/service-role/AmazonDataZoneRedshiftManageAccessRolePolicy',
+            ],
+          ],
+        },
+      ]),
+    });
+  });
+
+  // cdk-nag reports a finding with the first suppression that matches it, so an unscoped IAM4
+  // suppression would hide the reason given for the Redshift managed policy.
+  test('DZ Management Role: each IAM4 suppression is scoped to its own managed policy', () => {
+    const roles = template.findResources('AWS::IAM::Role', {
+      Properties: { RoleName: 'test-org-test-env-test-domain-test-module-datazone-man--6d477660' },
+    });
+    const suppressions: { id: string; applies_to?: string[] }[] =
+      Object.values(roles)[0].Metadata.cdk_nag.rules_to_suppress;
+    expect(suppressions.filter(rule => rule.id === 'AwsSolutions-IAM4').map(rule => rule.applies_to)).toEqual([
+      ['Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AmazonDataZoneGlueManageAccessRolePolicy'],
+      ['Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AmazonDataZoneRedshiftManageAccessRolePolicy'],
+    ]);
+  });
+
+  // The IAM5 suppression must cover only the policy's two account-wide wildcards, so a wider
+  // wildcard added to the policy later is still reported.
+  test('DZ Management Role: the Redshift policy IAM5 suppression covers only its secret and key wildcards', () => {
+    const [policy] = Object.values(template.findResources('AWS::IAM::ManagedPolicy')).filter(resource =>
+      JSON.stringify(resource.Properties.PolicyDocument).includes('ReadDataZoneRedshiftSecrets'),
+    );
+    const suppressions: { id: string; applies_to?: { regex: string }[] }[] = policy.Metadata.cdk_nag.rules_to_suppress;
+    const iam5 = suppressions.filter(rule => rule.id === 'AwsSolutions-IAM5');
+    expect(iam5.length).toBeGreaterThan(0);
+    expect(iam5.every(rule => rule.applies_to !== undefined)).toBe(true);
+    const patterns = iam5.flatMap(rule => rule.applies_to ?? []).map(({ regex }) => new RegExp(regex.slice(1, -1)));
+
+    [
+      'Resource::arn:test-partition:secretsmanager:test-region:test-account:secret:*',
+      'Resource::arn:test-partition:kms:test-region:test-account:key/*',
+    ].forEach(finding => expect(patterns.filter(pattern => pattern.test(finding))).toHaveLength(1));
+    [
+      'Resource::*',
+      'Resource::arn:test-partition:secretsmanager:test-region:test-account:secret:test-*',
+      'Resource::arn:test-partition:kms:test-region:test-account:alias/*',
+      'Resource::arn:test-partition:s3:::*',
+    ].forEach(finding => expect(patterns.some(pattern => pattern.test(finding))).toBe(false));
+  });
+
+  test('DZ Management Role: reads DataZone-tagged secrets in this account and decrypts only through Secrets Manager', () => {
+    template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+      Roles: [{ Ref: 'teststackdatazonemanageaccessroleF842C73A' }],
+      PolicyDocument: {
+        Statement: [
+          {
+            Sid: 'ReadDataZoneRedshiftSecrets',
+            Effect: 'Allow',
+            Action: ['secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'],
+            Resource: 'arn:test-partition:secretsmanager:test-region:test-account:secret:*',
+            Condition: { Null: { 'aws:ResourceTag/AmazonDataZoneDomain': 'false' } },
+          },
+          {
+            Sid: 'DecryptDataZoneRedshiftSecrets',
+            Effect: 'Allow',
+            Action: ['kms:Decrypt', 'kms:DescribeKey'],
+            Resource: 'arn:test-partition:kms:test-region:test-account:key/*',
+            Condition: { StringEquals: { 'kms:ViaService': 'secretsmanager.test-region.amazonaws.com' } },
+          },
+        ],
+      },
+    });
+  });
+});
+
+describe('enableRedshiftManageAccess without the DataZone manage-access role', () => {
+  test('throws, since there is no role to extend', () => {
+    const testApp = new MdaaTestApp();
+    expect(
+      () =>
+        new LakeFormationSettingsL3Construct(testApp.testStack, 'teststack', {
+          lakeFormationAdminRoleRefs: [],
+          roleHelper: new MdaaRoleHelper(testApp.testStack, testApp.naming),
+          naming: testApp.naming,
+          iamAllowedPrincipalsDefault: true,
+          enableRedshiftManageAccess: true,
+        }),
+    ).toThrow(/enableRedshiftManageAccess requires createDataZoneAdminRole: true/);
   });
 });
 

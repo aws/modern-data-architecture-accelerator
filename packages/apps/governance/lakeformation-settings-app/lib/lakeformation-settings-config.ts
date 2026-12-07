@@ -98,6 +98,24 @@ export interface LakeFormationSettingsConfigContents extends MdaaBaseConfigConte
   readonly dataZoneAdminTrustAccounts?: string[];
 
   /**
+   * Grants the DataZone manage-access role what it needs to fulfill subscriptions to Redshift
+   * tables: the AWS managed policy `AmazonDataZoneRedshiftManageAccessRolePolicy`, read access to
+   * Secrets Manager secrets in this account tagged with `AmazonDataZoneDomain`, and decrypt through
+   * Secrets Manager. Enable it in every account whose SageMaker projects publish Redshift data
+   * sources or declare Redshift `subscriptionTargets`: in a cross-account subscription, the
+   * publishing account's role shares the data and the subscribing account's role consumes it.
+   *
+   * Use cases: Subscribing SageMaker Unified Studio projects to Redshift data products;
+   * Granting the manage-access role Redshift subscription permissions as part of the account baseline
+   *
+   * AWS: IAM managed policies on the DataZone manage-access role
+   *
+   * Validation: Optional; boolean; requires createDataZoneAdminRole
+   * @default false
+   */
+  readonly enableRedshiftManageAccess?: boolean;
+
+  /**
    * Automates the S3 Tables "Enable integration" action so table buckets in this
    * account and Region are queryable from AWS analytics services (Athena, Redshift,
    * EMR, QuickSight) without a manual console step. When enabled, MDAA creates the
@@ -128,6 +146,7 @@ export class LakeFormationSettingsConfigParser extends MdaaAppConfigParser<LakeF
   public readonly iamIdentityCenter?: IdentityCenterConfig;
   public readonly createDataZoneAdminRole?: boolean;
   readonly dataZoneAdminTrustAccounts?: string[];
+  public readonly enableRedshiftManageAccess?: boolean;
   /** Cross account sharing version. If not specified, defaults to latest. */
   public readonly crossAccountVersion?: string;
   /** S3 Tables integration with AWS analytics services. */
@@ -143,6 +162,7 @@ export class LakeFormationSettingsConfigParser extends MdaaAppConfigParser<LakeF
     this.crossAccountVersion = this.configContents.crossAccountVersion;
     this.createDataZoneAdminRole = this.configContents.createDataZoneAdminRole;
     this.dataZoneAdminTrustAccounts = this.configContents.dataZoneAdminTrustAccounts;
+    this.enableRedshiftManageAccess = this.configContents.enableRedshiftManageAccess;
     this.s3TablesIntegration = this.configContents.s3TablesIntegration;
   }
 }

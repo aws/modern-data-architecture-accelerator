@@ -3,7 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { validatePrincipal, resolveCrossAccountProvisioningRole } from '../lib/utils';
+import { MdaaResourceType } from '@aws-mdaa/naming';
+import { MdaaTestApp } from '@aws-mdaa/testing';
+import { Token } from 'aws-cdk-lib';
+import {
+  checkUniqueResourceNames,
+  dataZoneResourceName,
+  generatedDataSourceName,
+  isUnresolvedAtSynth,
+  validatePrincipal,
+  resolveCrossAccountProvisioningRole,
+} from '../lib/utils';
 import { PolicyPrincipal } from '../lib';
 
 describe('Utils Tests', () => {
@@ -98,6 +108,101 @@ describe('Utils Tests', () => {
       const roleRef = { arn: 'arn:aws:iam::111111111111:role/arn-role', name: 'name-role' };
       const result = resolveCrossAccountProvisioningRole(roleRef, '123456789012', 'aws');
       expect(result).toBe('arn:aws:iam::111111111111:role/arn-role');
+    });
+  });
+
+  describe('isUnresolvedAtSynth', () => {
+    test.each([
+      ['a CDK token', Token.asString({ Ref: 'TestParam' })],
+      ['a CloudFormation dynamic reference', '{{resolve:ssm:/test/param}}'],
+      ['an SSM lookup placeholder', 'dummy-value-for-/test/param'],
+    ])('treats %s as unresolved', (_label, value) => {
+      expect(isUnresolvedAtSynth(value)).toBe(true);
+    });
+
+    test('treats a literal as resolved', () => {
+      expect(isUnresolvedAtSynth('test-workgroup')).toBe(false);
+    });
+  });
+
+  describe('dataZoneResourceName', () => {
+    const base = { context: "Test entry 'x'", generatedName: 'test-org-test-env-generated' };
+
+    test('returns the generated name without an override', () => {
+      expect(dataZoneResourceName({ ...base, resourceType: 'connection' })).toBe('test-org-test-env-generated');
+    });
+
+    test.each([
+      ['connection', 'Customer_Warehouse.v2-01'],
+      ['dataSource', 'Customer Gold (Redshift)'],
+      ['subscriptionTarget', 'Legacy domain subscriptions'],
+    ] as const)('uses a valid %s override verbatim', (resourceType, nameOverride) => {
+      expect(dataZoneResourceName({ ...base, resourceType, nameOverride })).toBe(nameOverride);
+    });
+
+    test.each([
+      ['connection', 'Customer Warehouse'],
+      ['connection', '-starts-with-hyphen'],
+      ['connection', 'c'.repeat(65)],
+      ['dataSource', ''],
+      ['dataSource', 'd'.repeat(257)],
+      ['subscriptionTarget', ''],
+    ] as const)('rejects an invalid %s override %p', (resourceType, nameOverride) => {
+      expect(() => dataZoneResourceName({ ...base, resourceType, nameOverride })).toThrow(
+        /^Test entry 'x': nameOverride '.*' is invalid; expected /,
+      );
+    });
+
+    test('skips the check for a value unresolved at synth', () => {
+      const nameOverride = '{{resolve:ssm:/test/connection-name}}';
+      expect(dataZoneResourceName({ ...base, resourceType: 'connection', nameOverride })).toBe(nameOverride);
+    });
+  });
+
+  describe('checkUniqueResourceNames', () => {
+    test('allows distinct names', () => {
+      expect(() =>
+        checkUniqueResourceNames('Project p', 'connection', [
+          { entry: 'connections.a', name: 'A' },
+          { entry: 'connections.b', name: 'B' },
+        ]),
+      ).not.toThrow();
+    });
+
+    test('rejects two entries with the same name', () => {
+      expect(() =>
+        checkUniqueResourceNames('Project p', 'connection', [
+          { entry: 'connections.a', name: 'Same' },
+          { entry: 'dataSources.b', name: 'Same' },
+        ]),
+      ).toThrow("Project p: connections.a and dataSources.b both get connection name 'Same'; names must be unique.");
+    });
+
+    test('treats the same unresolved reference twice as a duplicate', () => {
+      expect(() =>
+        checkUniqueResourceNames('Project p', 'connection', [
+          { entry: 'connections.a', name: '{{resolve:ssm:/test/name}}' },
+          { entry: 'connections.b', name: '{{resolve:ssm:/test/name}}' },
+        ]),
+      ).toThrow(/connections.a and connections.b both get connection name/);
+    });
+
+    test('allows different unresolved references', () => {
+      expect(() =>
+        checkUniqueResourceNames('Project p', 'connection', [
+          { entry: 'connections.a', name: '{{resolve:ssm:/test/name-a}}' },
+          { entry: 'connections.b', name: '{{resolve:ssm:/test/name-b}}' },
+        ]),
+      ).not.toThrow();
+    });
+  });
+
+  describe('generatedDataSourceName', () => {
+    test('names a data source with the DATAZONE_DATASOURCE resource type', () => {
+      const naming = new MdaaTestApp().naming;
+      expect(generatedDataSourceName(naming, 'customer-gold')).toBe(
+        naming.withResourceType(MdaaResourceType.DATAZONE_DATASOURCE).resourceName('customer-gold'),
+      );
     });
   });
 });

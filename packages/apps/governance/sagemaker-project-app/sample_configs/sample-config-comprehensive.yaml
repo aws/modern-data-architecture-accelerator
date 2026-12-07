@@ -1,8 +1,9 @@
 # Comprehensive sample config for the SageMaker Project module.
 # Exercises ALL compatible non-excluded properties at full depth.
 # Covers both deploymentMode enum variants, an on-demand DataLake environment,
-# environment templates, project profiles with all options, and projects with
-# full membership.
+# environment templates, project profiles with all options, projects with full
+# membership, and Redshift connections (all authentication modes), data sources
+# and subscription targets, including a project that only subscribes.
 #
 # Mutually exclusive: domainConfigSSMParam vs domainConfig.
 # domainConfig is a runtime-resolved CDK construct (not user-configurable YAML).
@@ -163,12 +164,152 @@ projects:
         # Inherits dataSourceDefaults in full: no fields overridden here
         databaseName: another-database
       s3-source:
-        # (Required) S3 location to register as a data source. Mutually exclusive with databaseName.
+        # (Optional) S3 connection name used verbatim instead of MDAA naming;
+        # changing it replaces the connection
+        nameOverride: raw_landing
+        # (Required) S3 location to register as a data source. Mutually exclusive with
+        # databaseName and redshift.
         s3:
-          # (Required) Bucket name, or an ssm-org:/ssm-domain: reference to a bucket created by another module
+          # (Required) Bucket name, or an ssm-org:/ssm-domain: reference to a bucket created
+          # by another module
           bucketName: test-data-bucket
-          # (Optional) Key prefix within the bucket to register; registers the whole bucket when omitted
+          # (Optional) Key prefix within the bucket to register; registers the whole bucket
+          # when omitted
           prefix: raw/
+      redshift-source:
+        # (Optional) Data source name used verbatim instead of MDAA naming; renames in place
+        nameOverride: Customer Gold
+        # (Required) Redshift tables and views to import over a connection declared under
+        # connections. Mutually exclusive with databaseName and s3.
+        redshift:
+          # (Required) Key of the connection to import through
+          connection: customer-redshift
+          # (Optional) Schemas to import; omit to import every schema of the connection's
+          # database
+          relationalFilters:
+            - # (Optional) Must be the connection's databaseName, which is also the default
+              databaseName: dev
+              # (Optional) Schema to import; omit to import every schema of the database
+              schemaName: customer_gold
+              # (Optional) Overrides the data source's filterExpressions for this schema
+              filterExpressions:
+                - type: INCLUDE
+                  expression: '*'
+        # (Optional) Overrides dataSourceDefaults.publishOnImport for this source only
+        publishOnImport: false
+      legacy-source:
+        # Imports every schema of the legacy cluster's database, with dataSourceDefaults applied
+        redshift:
+          # (Required) Key of the connection to import through
+          connection: legacy-cluster
+    # (Optional) Connections to existing warehouses, created in the project's Tooling
+    # environment. The connection ID is published to SSM. Renaming a key replaces the
+    # connection and changes its ID.
+    connections:
+      # Publishes (redshift-source) and subscribes (subscriptionTargets) on the same warehouse
+      customer-redshift:
+        # (Optional) Connection name used verbatim instead of MDAA naming; changing it
+        # replaces the connection and changes its ID
+        nameOverride: CustomerWarehouse
+        # (Optional) Shown in the SageMaker Unified Studio portal
+        description: Customer domain warehouse
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Redshift Serverless workgroup; exactly one of workgroupName or clusterName
+          workgroupName: '{{resolve:ssm:/test-org/shared/customer-redshift/workgroup-name}}'
+          # (Required) Endpoint host of the workgroup
+          host: '{{resolve:ssm:/test-org/shared/customer-redshift/host}}'
+          # (Optional) Endpoint port; defaults to 5439
+          port: 5439
+          # (Required) Database the connection opens
+          databaseName: dev
+          # (Required) How the connection authenticates
+          authentication:
+            # (Optional) secret | usernamePassword | iam | idc; defaults to secret
+            type: secret
+            # (Required for secret) Secret holding the database user's credentials
+            secretArn: '{{resolve:ssm:/test-org/shared/customer-redshift/secret-arn}}'
+            # (Optional) Customer-managed key encrypting the secret; the project's user role
+            # gets decrypt on it
+            secretKmsKeyArn: '{{resolve:ssm:/test-org/shared/customer-redshift/secret-kms-key-arn}}'
+      # Per-user querying of the same warehouse with IAM Identity Center
+      customer-redshift-analysts:
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Redshift Serverless workgroup; exactly one of workgroupName or clusterName
+          workgroupName: '{{resolve:ssm:/test-org/shared/customer-redshift/workgroup-name}}'
+          # (Required) Endpoint host of the workgroup
+          host: '{{resolve:ssm:/test-org/shared/customer-redshift/host}}'
+          # (Required) Database the connection opens
+          databaseName: dev
+          # (Required) How the connection authenticates
+          authentication:
+            # Queries run as each member's IAM Identity Center identity; same-account
+            # warehouses only
+            type: idc
+      # Per-user IAM access to a provisioned cluster in another account
+      legacy-cluster:
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Provisioned cluster identifier, instead of workgroupName
+          clusterName: legacy-cluster
+          # (Required) Endpoint host of the cluster
+          host: '{{resolve:ssm:/test-org/shared/legacy-redshift/host}}'
+          # (Optional) Endpoint port; defaults to 5439
+          port: 5440
+          # (Required) Database the connection opens
+          databaseName: legacy
+          # (Required) How the connection authenticates
+          authentication:
+            # Members authenticate as IAMR:<identity>; no credentials are stored
+            type: iam
+        # (Optional) Role DataZone assumes to reach a warehouse in another account
+        accessRole:
+          # (Required) Role ARN; use arn for a role in another account
+          arn: '{{resolve:ssm:/test-org/shared/legacy-redshift/access-role-arn}}'
+      # Database user and password stored by DataZone
+      sandbox-redshift:
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Redshift Serverless workgroup; exactly one of workgroupName or clusterName
+          workgroupName: sandbox-workgroup
+          # (Required) Endpoint host of the workgroup
+          host: '{{resolve:ssm:/test-org/shared/sandbox-redshift/host}}'
+          # (Required) Database the connection opens
+          databaseName: sandbox
+          # (Required) How the connection authenticates
+          authentication:
+            # DataZone stores the given user and password in Secrets Manager
+            type: usernamePassword
+            # (Required for usernamePassword) Database user
+            username: sandbox_user
+            # (Required for usernamePassword) Secrets Manager dynamic reference; a literal
+            # password fails synth
+            password: '{{resolve:secretsmanager:sandbox-redshift-password:SecretString:password}}'
+    # (Optional) Where Redshift tables this project subscribes to are materialized as views.
+    # One target per schema; each needs a connection with authentication.type: secret.
+    subscriptionTargets:
+      from-legacy:
+        # (Optional) Target name shown to subscribers, used verbatim; renames in place
+        nameOverride: Legacy domain subscriptions
+        # (Required) Key of the connection supplying the warehouse, database and secret
+        connection: customer-redshift
+        # (Required) Schema for the subscribed views; keep it out of the data sources' filters
+        schemaName: customer_sub_legacy
+        # (Optional) Asset types accepted; defaults to RedshiftTableAssetType and
+        # RedshiftViewAssetType
+        applicableAssetTypes:
+          - RedshiftTableAssetType
+        # (Optional) Role that fulfils subscriptions; defaults to the lakeformation-settings
+        # manage-access role
+        manageAccessRole:
+          # (Required) Name of a role in this account
+          name: custom-datazone-manage-access
+      from-commercial:
+        # Uses the default manage-access role, read from SSM
+        connection: customer-redshift
+        # (Required) Schema for the subscribed views
+        schemaName: customer_sub_commercial
     # (Optional) Owner users with PROJECT_OWNER designation
     ownerUsers:
       owner1: test-owner-user
@@ -268,3 +409,30 @@ projects:
   # Minimal project with only required profileName
   test-project-minimal:
     profileName: test-profile-minimal
+
+  # Project that only subscribes: a connection and subscription targets, no data sources
+  test-project-subscriber:
+    # (Required) Name of the project profile to use
+    profileName: test-profile-minimal
+    # (Optional) Connections to existing warehouses
+    connections:
+      analytics-redshift:
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Redshift Serverless workgroup; exactly one of workgroupName or clusterName
+          workgroupName: '{{resolve:ssm:/test-org/shared/analytics-redshift/workgroup-name}}'
+          # (Required) Endpoint host of the workgroup
+          host: '{{resolve:ssm:/test-org/shared/analytics-redshift/host}}'
+          # (Required) Database the connection opens
+          databaseName: analytics
+          # (Required) How the connection authenticates; secret is the default type
+          authentication:
+            # (Required for secret) Secret holding the database user's credentials
+            secretArn: '{{resolve:ssm:/test-org/shared/analytics-redshift/secret-arn}}'
+    # (Optional) Where subscribed Redshift tables land as views
+    subscriptionTargets:
+      from-customer:
+        # (Required) Key of the connection supplying the warehouse, database and secret
+        connection: analytics-redshift
+        # (Required) Schema for the subscribed views
+        schemaName: sub_customer

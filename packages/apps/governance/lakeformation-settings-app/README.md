@@ -14,7 +14,7 @@ This module deploys and integrates the following resources:
 
 **LakeFormation Settings** - Configures LakeFormation administrator roles and default permissions behavior for IAM Allowed Principals on new Glue Databases/Tables.
 
-**DataZone Manage Access Role** (Optional) - IAM role with cross-account trust for centralized DataZone data governance, with ARN stored in SSM Parameter Store.
+**DataZone Manage Access Role** (Optional) - IAM role with cross-account trust for centralized DataZone data governance, with ARN stored in SSM Parameter Store. Optionally extended for Redshift subscriptions; see [Redshift Subscriptions](#redshift-subscriptions).
 
 **IAM Identity Center Configuration** (Optional) - Configures Lake Formation integration with IAM Identity Center for SSO-based access.
 
@@ -43,6 +43,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - Lake Formation admin roles (lakeFormationAdminRoles) control all data access grants
   - IAM Allowed Principals default configurable (disable for strict LF-only governance)
   - Optional CDK deploy role as LF admin for automated deployments
+  - Optional Redshift manage-access permissions (`enableRedshiftManageAccess`) attach the AWS managed policy `AmazonDataZoneRedshiftManageAccessRolePolicy`, whose scoping AWS defines, plus a policy limited to this account's secrets carrying a DataZone domain tag and to this account's KMS keys through Secrets Manager
 - **Separation of Duties**:
   - DataZone admin role with cross-account trust for centralized data governance
   - IAM Identity Center integration for SSO-based Lake Formation access
@@ -61,6 +62,16 @@ lakeformation-settings: # Module Name can be customized
   module_configs:
     - ./lakeformation-settings.yaml # Filename/path can be customized
 ```
+
+### Redshift Subscriptions
+
+Set `enableRedshiftManageAccess: true` (with `createDataZoneAdminRole: true`) in every account whose [SageMaker Projects](../sagemaker-project-app/README.md#redshift-connections-data-sources-and-subscription-targets) publish Redshift data sources or declare Redshift `subscriptionTargets`. A cross-account subscription needs it on both sides: the managed policy lets the role create and authorize datashares only on warehouses in its own account, so the publishing account's role shares the data and the subscribing account's role consumes it. The DataZone manage-access role then gets:
+
+- the AWS managed policy `AmazonDataZoneRedshiftManageAccessRolePolicy`;
+- `secretsmanager:GetSecretValue` and `secretsmanager:DescribeSecret` on this account's secrets tagged with `AmazonDataZoneDomain`;
+- `kms:Decrypt` and `kms:DescribeKey` on this account's keys, through Secrets Manager only.
+
+A connection secret encrypted with a KMS key in another account can't be used for subscriptions; the manage-access role is granted only this account's keys.
 
 ### Module Config Samples and Variants
 

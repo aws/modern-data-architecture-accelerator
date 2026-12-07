@@ -3112,6 +3112,11 @@
             },
             "type": "array"
         },
+        "enableRedshiftManageAccess": {
+            "default": false,
+            "description": "Grants the DataZone manage-access role what it needs to fulfill subscriptions to Redshift\ntables: the AWS managed policy `AmazonDataZoneRedshiftManageAccessRolePolicy`, read access to\nSecrets Manager secrets in this account tagged with `AmazonDataZoneDomain`, and decrypt through\nSecrets Manager. Enable it in every account whose SageMaker projects publish Redshift data\nsources or declare Redshift `subscriptionTargets`: in a cross-account subscription, the\npublishing account's role shares the data and the subscribing account's role consumes it.\n\nUse cases: Subscribing SageMaker Unified Studio projects to Redshift data products;\nGranting the manage-access role Redshift subscription permissions as part of the account baseline\n\nAWS: IAM managed policies on the DataZone manage-access role\n\nValidation: Optional; boolean; requires createDataZoneAdminRole",
+            "type": "boolean"
+        },
         "iamAllowedPrincipalsDefault": {
             "description": "Controls whether IAM_ALLOWED_PRINCIPALS is added by default to new databases\nand tables. When true, Lake Formation defers to IAM policies on Glue catalog\nresources. When false, all permissions must be managed exclusively in Lake Formation.\n\nUse cases: IAM-based access backward compatibility; Strict Lake Formation governance\n\nAWS: Lake Formation DataLakeSettings default permissions\n\nValidation: Required; boolean",
             "type": "boolean"

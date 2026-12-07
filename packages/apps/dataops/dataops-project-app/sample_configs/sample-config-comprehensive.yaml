@@ -295,13 +295,8 @@ sagemaker:
         environmentId: test-environment-id
         parameters:
           key2: value2
-    # (Optional) Default values for publishOnImport, enableSetting, schedule, recommendation,
-    # autoImportDataQualityResult, and filterExpressions, inherited by every Glue (databaseName)
-    # entry in dataSources below. A data source that sets one of these fields itself overrides
-    # the default for that field entirely (fields are not deep-merged); has no effect on an s3
-    # data source. See test-source below.
-    # Also applies, in this sagemaker (SMUS) mode, to this project's own database-backed
-    # data sources (databases.<db>.createSagemakerDatasource/createDatazoneDatasource below).
+    # (Optional) Defaults inherited by the Glue and Redshift entries in dataSources and by this
+    # project's database-backed data sources; a field set on a data source replaces its default
     dataSourceDefaults:
       # (Optional) Auto-publish imported assets to the project's catalog
       publishOnImport: true
@@ -317,7 +312,8 @@ sagemaker:
       recommendation:
         # (Optional) Enable automatic business name generation
         enableBusinessNameGeneration: true
-    # Data sources for Glue databases not created by this DataOps Project
+    # Data sources for Glue databases, S3 locations and Redshift warehouses not created by this
+    # DataOps Project
     dataSources:
       test-source:
         # Glue database name to use as the data source
@@ -346,6 +342,134 @@ sagemaker:
         s3:
           bucketName: test-data-bucket
           prefix: raw/
+      test-redshift-source:
+        # (Optional) Data source name used verbatim instead of MDAA naming; renames in place
+        nameOverride: Domain Gold
+        # (Required) Redshift tables and views to import over a connection declared under
+        # connections, below. Mutually exclusive with databaseName and s3.
+        redshift:
+          # (Required) Key of the connection to import through
+          connection: domain-redshift
+          # (Optional) Schemas to import; omit to import every schema of the connection's
+          # database
+          relationalFilters:
+            - # (Optional) Must be the connection's databaseName, which is also the default
+              databaseName: dev
+              # (Optional) Schema to import; omit to import every schema of the database
+              schemaName: domain_gold
+              # (Optional) Overrides the data source's filterExpressions for this schema
+              filterExpressions:
+                - type: INCLUDE
+                  expression: '*'
+      test-legacy-source:
+        # Imports every schema of the legacy cluster's database, with dataSourceDefaults applied
+        redshift:
+          # (Required) Key of the connection to import through
+          connection: legacy-cluster
+    # (Optional) Connections to existing warehouses, created in the project's Tooling
+    # environment. One connection can back both Redshift data sources (publish) and
+    # subscriptionTargets (subscribe). Renaming a key replaces the connection.
+    connections:
+      domain-redshift:
+        # (Optional) Connection name used verbatim instead of MDAA naming; changing it
+        # replaces the connection and changes its ID
+        nameOverride: DomainWarehouse
+        # (Optional) Shown in the SageMaker Unified Studio portal
+        description: Domain warehouse
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Redshift Serverless workgroup; exactly one of workgroupName or clusterName
+          workgroupName: '{{resolve:ssm:/sample-org/shared/domain-redshift/workgroup-name}}'
+          # (Required) Endpoint host of the workgroup
+          host: '{{resolve:ssm:/sample-org/shared/domain-redshift/host}}'
+          # (Optional) Endpoint port; defaults to 5439
+          port: 5439
+          # (Required) Database the connection opens
+          databaseName: dev
+          # (Required) How the connection authenticates
+          authentication:
+            # (Optional) secret | usernamePassword | iam | idc; defaults to secret
+            type: secret
+            # (Required for secret) Secret holding the database user's credentials
+            secretArn: '{{resolve:ssm:/sample-org/shared/domain-redshift/secret-arn}}'
+            # (Optional) Customer-managed key encrypting the secret; the project's user role
+            # gets decrypt on it
+            secretKmsKeyArn: '{{resolve:ssm:/sample-org/shared/domain-redshift/secret-kms-key-arn}}'
+      domain-redshift-analysts:
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Redshift Serverless workgroup; exactly one of workgroupName or clusterName
+          workgroupName: '{{resolve:ssm:/sample-org/shared/domain-redshift/workgroup-name}}'
+          # (Required) Endpoint host of the workgroup
+          host: '{{resolve:ssm:/sample-org/shared/domain-redshift/host}}'
+          # (Required) Database the connection opens
+          databaseName: dev
+          # (Required) How the connection authenticates
+          authentication:
+            # Queries run as each member's IAM Identity Center identity; same-account
+            # warehouses only
+            type: idc
+      legacy-cluster:
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Provisioned cluster identifier, instead of workgroupName
+          clusterName: legacy-cluster
+          # (Required) Endpoint host of the cluster
+          host: '{{resolve:ssm:/sample-org/shared/legacy-redshift/host}}'
+          # (Optional) Endpoint port; defaults to 5439
+          port: 5440
+          # (Required) Database the connection opens
+          databaseName: legacy
+          # (Required) How the connection authenticates
+          authentication:
+            # Members authenticate as IAMR:<identity>; no credentials are stored
+            type: iam
+        # (Optional) Role DataZone assumes to reach a warehouse in another account
+        accessRole:
+          # (Required) Role ARN; use arn for a role in another account
+          arn: '{{resolve:ssm:/sample-org/shared/legacy-redshift/access-role-arn}}'
+      sandbox-redshift:
+        # (Required) Existing Redshift warehouse; MDAA neither creates nor tags it
+        redshift:
+          # Redshift Serverless workgroup; exactly one of workgroupName or clusterName
+          workgroupName: sandbox-workgroup
+          # (Required) Endpoint host of the workgroup
+          host: '{{resolve:ssm:/sample-org/shared/sandbox-redshift/host}}'
+          # (Required) Database the connection opens
+          databaseName: sandbox
+          # (Required) How the connection authenticates
+          authentication:
+            # DataZone stores the given user and password in Secrets Manager
+            type: usernamePassword
+            # (Required for usernamePassword) Database user
+            username: sandbox_user
+            # (Required for usernamePassword) Secrets Manager dynamic reference; a literal
+            # password fails synth
+            password: '{{resolve:secretsmanager:sandbox-redshift-password:SecretString:password}}'
+    # (Optional) Where Redshift tables this project subscribes to are materialized as views.
+    # One target per schema; each needs a connection with authentication.type: secret.
+    subscriptionTargets:
+      from-other-domain:
+        # (Optional) Target name shown to subscribers, used verbatim; renames in place
+        nameOverride: Other domain subscriptions
+        # (Required) Key of the connection supplying the warehouse, database and secret
+        connection: domain-redshift
+        # (Required) Schema for the subscribed views; keep it out of the data sources' filters
+        schemaName: domain_sub_other
+        # (Optional) Asset types accepted; defaults to RedshiftTableAssetType and
+        # RedshiftViewAssetType
+        applicableAssetTypes:
+          - RedshiftTableAssetType
+        # (Optional) Role that fulfils subscriptions; defaults to the lakeformation-settings
+        # manage-access role
+        manageAccessRole:
+          # (Required) Name of a role in this account
+          name: custom-datazone-manage-access
+      from-legacy-domain:
+        # Uses the default manage-access role, read from SSM
+        connection: domain-redshift
+        # (Required) Schema for the subscribed views
+        schemaName: domain_sub_legacy
     # (Optional) Business glossaries owned by this project. A metadata form field's
     # glossaryId may reference a declared glossary here as "<glossaryName>", or a
     # declared term as "<glossaryName>.<termName>", resolved by MDAA to the
@@ -568,6 +692,8 @@ databases:
     description: Test SageMaker Database
     # Auto-create SageMaker data sources for this database
     createSagemakerDatasource: true
+    # (Optional) Name the data source verbatim instead of using MDAA naming
+    datasourceNameOverride: Test SageMaker Database
     # Often created by the Data Lake module.
     # Example SSM: ssm:/{{org}}/{{domain}}/<datalake_module_name>/bucket/<zone_name>/name
     locationBucketName: some-bucket-name

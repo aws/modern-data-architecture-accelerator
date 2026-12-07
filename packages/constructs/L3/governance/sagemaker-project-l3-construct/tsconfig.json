@@ -35,6 +35,9 @@
   ],
   "references": [
     {
+      "path": "../../../L2/construct"
+    },
+    {
       "path": "../../../L2/datazone-constructs"
     },
     {
@@ -45,6 +48,9 @@
     },
     {
       "path": "../lakeformation-access-control-l3-construct"
+    },
+    {
+      "path": "../lakeformation-settings-l3-construct"
     },
     {
       "path": "../../../../utilities/mdaa-naming"

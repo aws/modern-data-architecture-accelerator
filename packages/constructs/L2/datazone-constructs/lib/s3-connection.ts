@@ -9,10 +9,16 @@ import { Aws } from 'aws-cdk-lib';
 import { CfnConnection, CfnConnectionProps } from 'aws-cdk-lib/aws-datazone';
 import { PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
+import { dataZoneResourceName } from './utils';
 
 export interface MdaaDatazoneS3ConnectionProps extends MdaaConstructProps {
   /** Name used to generate the DataZone connection's resource name. */
   readonly name: string;
+  /**
+   * Connection name to use verbatim instead of the generated one. Changing it replaces the
+   * connection, giving it a new ID.
+   */
+  readonly nameOverride?: string;
   /** DataZone domain ID in which the connection is created. */
   readonly domainIdentifier: string;
   /** DataZone project ID that will own the connection. */
@@ -124,7 +130,12 @@ export class MdaaDatazoneS3Connection extends Construct {
       domainIdentifier: props.domainIdentifier,
       projectIdentifier: props.projectIdentifier,
       environmentIdentifier: props.environmentIdentifier,
-      name: props.naming.withResourceType(MdaaResourceType.DATAZONE_CONNECTION).resourceName(props.name, 64),
+      name: dataZoneResourceName({
+        resourceType: 'connection',
+        context: `S3 connection '${props.name}'`,
+        generatedName: props.naming.withResourceType(MdaaResourceType.DATAZONE_CONNECTION).resourceName(props.name, 64),
+        nameOverride: props.nameOverride,
+      }),
       props: {
         s3Properties: {
           s3Uri: s3Uri,

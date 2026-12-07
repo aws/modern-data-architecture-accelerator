@@ -16,6 +16,10 @@
 
 #### DataOps Project and SageMaker Project Modules
 
+- Added optional `connections` to link a SageMaker Unified Studio project to an existing Redshift workgroup or cluster (secret, username/password, IAM or IAM Identity Center authentication), `dataSources.<key>.redshift` to publish its tables, and `subscriptionTargets` to subscribe into its schemas. Existing configs are unchanged. See [Redshift Connections, Data Sources and Subscription Targets](packages/apps/governance/sagemaker-project-app/README.md#redshift-connections-data-sources-and-subscription-targets).
+
+- Added optional `nameOverride` on connections, data sources and subscription targets, and `databases.<db>.datasourceNameOverride` in the DataOps Project module, to set their SageMaker Unified Studio names verbatim. Setting or changing `nameOverride` on a connection or an `s3` data source replaces that connection, which gets a new ID. See [Custom Names](packages/apps/governance/sagemaker-project-app/README.md#custom-names).
+
 - Each project's user role is now published to SSM, so other modules can reference it with `arn: ssm:...` and keep the same config when the project is recreated. This includes the DataOps Project module's `sagemaker` path. `Upgrade impact:` delete any parameter already at the new paths before upgrading. See [Deployed Resources](packages/apps/governance/sagemaker-project-app/README.md#deployed-resources).
 
 #### Bedrock Builder Module
@@ -47,6 +51,10 @@
 #### Neptune Module
 
 - New `@aws-mdaa/neptune` module and `basic_neptune` starter kit: VPC-bound Amazon Neptune graph clusters with IAM database authentication, CMK encryption, CMK-encrypted audit logging, deletion protection enabled and egress denied by default, plus optional Serverless scaling, bulk-loader/export role association, CloudWatch alarms, and connection details published to SSM. See the [module README](packages/apps/analytics/neptune-app/README.md).
+
+#### Lake Formation Settings Module
+
+- Added optional `enableRedshiftManageAccess` to grant the DataZone manage-access role the permissions it needs to fulfill subscriptions to Redshift tables, replacing manual or post-deploy policy attachment. See [Deployed Resources](packages/apps/governance/lakeformation-settings-app/README.md#deployed-resources).
 
 ### Bug Fixes
 

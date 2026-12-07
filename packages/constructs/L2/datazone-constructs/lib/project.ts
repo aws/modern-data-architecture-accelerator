@@ -120,7 +120,7 @@ export class MdaaDatazoneProject extends Construct {
    * punctuation - a `nameOverride` or a free-form environment configuration
    * key - can't produce an invalid parameter name.
    */
-  private static sanitizeForSsmPath(value: string): string {
+  protected static sanitizeForSsmPath(value: string): string {
     return value.replace(MdaaDatazoneProject.SSM_PATH_UNSAFE_CHARS, '-');
   }
   /**
@@ -396,6 +396,8 @@ export class MdaaSageMakerProject extends MdaaDatazoneProject {
    * role's DataZone API calls (e.g. form types) must depend on this.
    */
   public readonly crRoleProjectMembership: CfnProjectMembership;
+  /** Connection keys published so far, by their SSM path segment. */
+  private readonly publishedConnectionKeys = new Map<string, string>();
 
   constructor(scope: Construct, id: string, props: MdaaDatazoneProjectProps) {
     super(scope, id, props);
@@ -452,6 +454,38 @@ export class MdaaSageMakerProject extends MdaaDatazoneProject {
         this.node.scope,
       );
     });
+  }
+
+  /**
+   * Publishes a project connection's ID to SSM at
+   * `<ssmPath>/project/<projectKey>-connection-<connectionKey>/connection-id`, so downstream
+   * modules and scripts can reference the connection without looking it up.
+   */
+  public publishConnectionId(connectionKey: string, connectionId: string): void {
+    const ssmKey = MdaaDatazoneProject.sanitizeForSsmPath(connectionKey);
+    // The parameter's CloudFormation export drops every non-word character and is lower-cased,
+    // so keys that differ only in '-', '.' or case would export the same name.
+    const clashKey = ssmKey.replace(/\W/g, '').toLowerCase();
+    const clashingKey = this.publishedConnectionKeys.get(clashKey);
+    if (clashingKey !== undefined) {
+      throw new Error(
+        `Project '${this.props.name}': connections '${clashingKey}' and '${connectionKey}' map to the same SSM ` +
+          "path segment or CloudFormation export name; use connection keys that differ in letters, digits or '_', " +
+          'ignoring case.',
+      );
+    }
+    this.publishedConnectionKeys.set(clashKey, connectionKey);
+    new MdaaParamAndOutput(
+      this,
+      {
+        ...this.props,
+        resourceType: 'project',
+        resourceId: `${this.ssmProjectKey}-connection-${ssmKey}`,
+        name: 'connection-id',
+        value: connectionId,
+      },
+      this.node.scope,
+    );
   }
 
   private createCrRoleProjectMembership(): CfnProjectMembership {

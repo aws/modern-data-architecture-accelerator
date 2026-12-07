@@ -673,4 +673,51 @@ describe('MdaaSageMakerProject', () => {
       ).toHaveLength(0);
     });
   });
+
+  describe('connection ID publication', () => {
+    it.each([
+      ['the same SSM path segment', 'customer redshift', 'customer-redshift'],
+      ['the same export name through a dash', 'customer-redshift', 'customerredshift'],
+      ['the same export name through a dot', 'customer.redshift', 'customerredshift'],
+      ['the same export name through case', 'CustomerRedshift', 'customerredshift'],
+    ])('rejects connection keys that map to %s', (_label, firstKey, secondKey) => {
+      const construct = new MdaaSageMakerProject(testApp.testStack, 'test-sm-project', {
+        naming: testApp.naming,
+        name: 'admin',
+        domainConfig: testDomainConfig,
+      });
+      construct.publishConnectionId(firstKey, 'test-connection-id-1');
+
+      expect(() => construct.publishConnectionId(secondKey, 'test-connection-id-2')).toThrow(
+        `Project 'admin': connections '${firstKey}' and '${secondKey}' map to the same SSM path segment or ` +
+          "CloudFormation export name; use connection keys that differ in letters, digits or '_', ignoring case.",
+      );
+    });
+
+    it('accepts connection keys that differ only in an underscore', () => {
+      const construct = new MdaaSageMakerProject(testApp.testStack, 'test-sm-project', {
+        naming: testApp.naming,
+        name: 'admin',
+        domainConfig: testDomainConfig,
+      });
+      construct.publishConnectionId('customer_redshift', 'test-connection-id-1');
+
+      expect(() => construct.publishConnectionId('customerredshift', 'test-connection-id-2')).not.toThrow();
+    });
+
+    it('publishes a connection ID under the project and connection keys', () => {
+      const construct = new MdaaSageMakerProject(testApp.testStack, 'test-sm-project', {
+        naming: testApp.naming,
+        name: 'admin',
+        domainConfig: testDomainConfig,
+      });
+      construct.publishConnectionId('customer redshift', 'test-connection-id');
+
+      const template = Template.fromStack(testApp.testStack);
+      template.hasResourceProperties('AWS::SSM::Parameter', {
+        Name: testApp.naming.ssmPath('project/admin-connection-customer-redshift/connection-id'),
+        Value: 'test-connection-id',
+      });
+    });
+  });
 });

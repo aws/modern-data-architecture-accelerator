@@ -768,17 +768,18 @@ AWS: AWS Glue database with S3 location configuration for DataOps project data c
 
 Validation: description must be non-empty string; locationBucketName must be valid S3 bucket name if specified; verbatimName and icebergCompliantName are mutually compatible
 
-| Property                                                                                  | Pattern | Type    | Deprecated | Definition                                  | Title/Description                                                          |
-| ----------------------------------------------------------------------------------------- | ------- | ------- | ---------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| - [crawler](#databases_additionalProperties_crawler )                                     | No      | object  | No         | In #/definitions/DatabaseCrawlerProps       | Auto-create Glue Crawler for this database.                                |
-| - [createDatazoneDatasource](#databases_additionalProperties_createDatazoneDatasource )   | No      | boolean | No         | -                                           | Auto-create DataZone data sources for this database.                       |
-| - [createSagemakerDatasource](#databases_additionalProperties_createSagemakerDatasource ) | No      | boolean | No         | -                                           | Auto-create SageMaker data sources for this database.                      |
-| + [description](#databases_additionalProperties_description )                             | No      | string  | No         | -                                           | Description of the database's purpose.                                     |
-| - [icebergCompliantName](#databases_additionalProperties_icebergCompliantName )           | No      | boolean | No         | -                                           | Replace hyphens with underscores for Apache Iceberg compatibility.         |
-| - [lakeFormation](#databases_additionalProperties_lakeFormation )                         | No      | object  | No         | In #/definitions/DatabaseLakeFormationProps | Lake Formation configuration for access control and permission management. |
-| - [locationBucketName](#databases_additionalProperties_locationBucketName )               | No      | string  | No         | -                                           | S3 bucket name for database data storage location.                         |
-| - [locationPrefix](#databases_additionalProperties_locationPrefix )                       | No      | string  | No         | -                                           | S3 prefix for data organization within the bucket.                         |
-| - [verbatimName](#databases_additionalProperties_verbatimName )                           | No      | boolean | No         | -                                           | Use exact database name without applying naming conventions.               |
+| Property                                                                                  | Pattern | Type    | Deprecated | Definition                                  | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------- | ------- | ------- | ---------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [crawler](#databases_additionalProperties_crawler )                                     | No      | object  | No         | In #/definitions/DatabaseCrawlerProps       | Auto-create Glue Crawler for this database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| - [createDatazoneDatasource](#databases_additionalProperties_createDatazoneDatasource )   | No      | boolean | No         | -                                           | Auto-create DataZone data sources for this database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| - [createSagemakerDatasource](#databases_additionalProperties_createSagemakerDatasource ) | No      | boolean | No         | -                                           | Auto-create SageMaker data sources for this database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| - [datasourceNameOverride](#databases_additionalProperties_datasourceNameOverride )       | No      | string  | No         | -                                           | Name to use verbatim for the data source created by \`createDatazoneDatasource\` or<br />\`createSagemakerDatasource\`, bypassing MDAA naming. Separate from \`verbatimName\`, which<br />names the Glue database itself. Changing it renames the data source in place.<br /><br />Use cases: Business-facing data source names in SageMaker Unified Studio or DataZone<br /><br />AWS: AWS::DataZone::DataSource Name<br /><br />Validation: Optional; 1-256 characters; unique among the project's data sources, including<br />\`sagemaker.project.dataSources\`; only used with createDatazoneDatasource or createSagemakerDatasource |
+| + [description](#databases_additionalProperties_description )                             | No      | string  | No         | -                                           | Description of the database's purpose.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| - [icebergCompliantName](#databases_additionalProperties_icebergCompliantName )           | No      | boolean | No         | -                                           | Replace hyphens with underscores for Apache Iceberg compatibility.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| - [lakeFormation](#databases_additionalProperties_lakeFormation )                         | No      | object  | No         | In #/definitions/DatabaseLakeFormationProps | Lake Formation configuration for access control and permission management.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| - [locationBucketName](#databases_additionalProperties_locationBucketName )               | No      | string  | No         | -                                           | S3 bucket name for database data storage location.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| - [locationPrefix](#databases_additionalProperties_locationPrefix )                       | No      | string  | No         | -                                           | S3 prefix for data organization within the bucket.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| - [verbatimName](#databases_additionalProperties_verbatimName )                           | No      | boolean | No         | -                                           | Use exact database name without applying naming conventions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 #### <a name="databases_additionalProperties_crawler"></a>5.1.1. Property `root > databases > additionalProperties > crawler`
 
@@ -986,7 +987,26 @@ Validation: Must be valid string if provided; optional for default table naming 
 
 **Description:** Auto-create SageMaker data sources for this database.
 
-#### <a name="databases_additionalProperties_description"></a>5.1.4. Property `root > databases > additionalProperties > description`
+#### <a name="databases_additionalProperties_datasourceNameOverride"></a>5.1.4. Property `root > databases > additionalProperties > datasourceNameOverride`
+
+|              |                                                             |
+| ------------ | ----------------------------------------------------------- |
+| **Type**     | `string`                                                    |
+| **Required** | No                                                          |
+| **Default**  | `"- generated from the naming config and the database key"` |
+
+**Description:** Name to use verbatim for the data source created by `createDatazoneDatasource` or
+`createSagemakerDatasource`, bypassing MDAA naming. Separate from `verbatimName`, which
+names the Glue database itself. Changing it renames the data source in place.
+
+Use cases: Business-facing data source names in SageMaker Unified Studio or DataZone
+
+AWS: AWS::DataZone::DataSource Name
+
+Validation: Optional; 1-256 characters; unique among the project's data sources, including
+`sagemaker.project.dataSources`; only used with createDatazoneDatasource or createSagemakerDatasource
+
+#### <a name="databases_additionalProperties_description"></a>5.1.5. Property `root > databases > additionalProperties > description`
 
 |              |          |
 | ------------ | -------- |
@@ -995,7 +1015,7 @@ Validation: Must be valid string if provided; optional for default table naming 
 
 **Description:** Description of the database's purpose.
 
-#### <a name="databases_additionalProperties_icebergCompliantName"></a>5.1.5. Property `root > databases > additionalProperties > icebergCompliantName`
+#### <a name="databases_additionalProperties_icebergCompliantName"></a>5.1.6. Property `root > databases > additionalProperties > icebergCompliantName`
 
 |              |           |
 | ------------ | --------- |
@@ -1004,7 +1024,7 @@ Validation: Must be valid string if provided; optional for default table naming 
 
 **Description:** Replace hyphens with underscores for Apache Iceberg compatibility.
 
-#### <a name="databases_additionalProperties_lakeFormation"></a>5.1.6. Property `root > databases > additionalProperties > lakeFormation`
+#### <a name="databases_additionalProperties_lakeFormation"></a>5.1.7. Property `root > databases > additionalProperties > lakeFormation`
 
 |                           |                                          |
 | ------------------------- | ---------------------------------------- |
@@ -1026,7 +1046,7 @@ Validation: Must be valid string if provided; optional for default table naming 
 | - [grants](#databases_additionalProperties_lakeFormation_grants )                                                                               | No      | object                      | No         | In #/definitions/NamedDatabaseGrantProps | Named Lake Formation grant configurations for this database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | - [tagBasedGrants](#databases_additionalProperties_lakeFormation_tagBasedGrants )                                                               | No      | object                      | No         | In #/definitions/NamedTagBasedGrants     | Tag-based grant configurations for LF-Tag-based access control.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
-##### <a name="databases_additionalProperties_lakeFormation_createCrossAccountResourceLinkAccounts"></a>5.1.6.1. Property `root > databases > additionalProperties > lakeFormation > createCrossAccountResourceLinkAccounts`
+##### <a name="databases_additionalProperties_lakeFormation_createCrossAccountResourceLinkAccounts"></a>5.1.7.1. Property `root > databases > additionalProperties > lakeFormation > createCrossAccountResourceLinkAccounts`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -1047,14 +1067,14 @@ Validation: Must be valid string if provided; optional for default table naming 
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
 | [createCrossAccountResourceLinkAccounts items](#databases_additionalProperties_lakeFormation_createCrossAccountResourceLinkAccounts_items) | -           |
 
-###### <a name="databases_additionalProperties_lakeFormation_createCrossAccountResourceLinkAccounts_items"></a>5.1.6.1.1. root > databases > additionalProperties > lakeFormation > createCrossAccountResourceLinkAccounts > createCrossAccountResourceLinkAccounts items
+###### <a name="databases_additionalProperties_lakeFormation_createCrossAccountResourceLinkAccounts_items"></a>5.1.7.1.1. root > databases > additionalProperties > lakeFormation > createCrossAccountResourceLinkAccounts > createCrossAccountResourceLinkAccounts items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-##### <a name="databases_additionalProperties_lakeFormation_createCrossAccountResourceLinkName"></a>5.1.6.2. Property `root > databases > additionalProperties > lakeFormation > createCrossAccountResourceLinkName`
+##### <a name="databases_additionalProperties_lakeFormation_createCrossAccountResourceLinkName"></a>5.1.7.2. Property `root > databases > additionalProperties > lakeFormation > createCrossAccountResourceLinkName`
 
 |              |          |
 | ------------ | -------- |
@@ -1063,7 +1083,7 @@ Validation: Must be valid string if provided; optional for default table naming 
 
 **Description:** Custom name for cross-account resource links. Defaults to database name.
 
-##### <a name="databases_additionalProperties_lakeFormation_createReadGrantsForDataEngineerRoles"></a>5.1.6.3. Property `root > databases > additionalProperties > lakeFormation > createReadGrantsForDataEngineerRoles`
+##### <a name="databases_additionalProperties_lakeFormation_createReadGrantsForDataEngineerRoles"></a>5.1.7.3. Property `root > databases > additionalProperties > lakeFormation > createReadGrantsForDataEngineerRoles`
 
 |              |           |
 | ------------ | --------- |
@@ -1072,7 +1092,7 @@ Validation: Must be valid string if provided; optional for default table naming 
 
 **Description:** Auto-create read grants for data engineer roles on this database.
 
-##### <a name="databases_additionalProperties_lakeFormation_createReadWriteGrantsForProjectExecutionRoles"></a>5.1.6.4. Property `root > databases > additionalProperties > lakeFormation > createReadWriteGrantsForProjectExecutionRoles`
+##### <a name="databases_additionalProperties_lakeFormation_createReadWriteGrantsForProjectExecutionRoles"></a>5.1.7.4. Property `root > databases > additionalProperties > lakeFormation > createReadWriteGrantsForProjectExecutionRoles`
 
 |              |                                   |
 | ------------ | --------------------------------- |
@@ -1102,7 +1122,7 @@ Must be one of:
 * true
 * "write"
 
-##### <a name="databases_additionalProperties_lakeFormation_createSuperGrantsForDataAdminRoles"></a>5.1.6.5. Property `root > databases > additionalProperties > lakeFormation > createSuperGrantsForDataAdminRoles`
+##### <a name="databases_additionalProperties_lakeFormation_createSuperGrantsForDataAdminRoles"></a>5.1.7.5. Property `root > databases > additionalProperties > lakeFormation > createSuperGrantsForDataAdminRoles`
 
 |              |           |
 | ------------ | --------- |
@@ -1112,7 +1132,7 @@ Must be one of:
 **Description:** Auto-create super grants for data admin roles on this database. A data admin in another account
 gets the database grant without DROP, which Lake Formation does not grant across accounts.
 
-##### <a name="databases_additionalProperties_lakeFormation_databaseTagValues"></a>5.1.6.6. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues`
+##### <a name="databases_additionalProperties_lakeFormation_databaseTagValues"></a>5.1.7.6. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues`
 
 |              |         |
 | ------------ | ------- |
@@ -1133,7 +1153,7 @@ gets the database grant without DROP, which Lake Formation does not grant across
 | ------------------------------------------------------------------------------------ | ----------- |
 | [LFTagConfig](#databases_additionalProperties_lakeFormation_databaseTagValues_items) | -           |
 
-###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items"></a>5.1.6.6.1. root > databases > additionalProperties > lakeFormation > databaseTagValues > LFTagConfig
+###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items"></a>5.1.7.6.1. root > databases > additionalProperties > lakeFormation > databaseTagValues > LFTagConfig
 
 |                           |                           |
 | ------------------------- | ------------------------- |
@@ -1148,7 +1168,7 @@ gets the database grant without DROP, which Lake Formation does not grant across
 | + [tagKey](#databases_additionalProperties_lakeFormation_databaseTagValues_items_tagKey )       | No      | string          | No         | -          | Lake Formation tag key name          |
 | + [tagValues](#databases_additionalProperties_lakeFormation_databaseTagValues_items_tagValues ) | No      | array of string | No         | -          | Allowed values for the tag           |
 
-###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_catalogId"></a>5.1.6.6.1.1. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > catalogId`
+###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_catalogId"></a>5.1.7.6.1.1. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > catalogId`
 
 |              |          |
 | ------------ | -------- |
@@ -1157,7 +1177,7 @@ gets the database grant without DROP, which Lake Formation does not grant across
 
 **Description:** AWS account ID for tag catalog scope
 
-###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_tagKey"></a>5.1.6.6.1.2. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > tagKey`
+###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_tagKey"></a>5.1.7.6.1.2. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > tagKey`
 
 |              |          |
 | ------------ | -------- |
@@ -1166,7 +1186,7 @@ gets the database grant without DROP, which Lake Formation does not grant across
 
 **Description:** Lake Formation tag key name
 
-###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_tagValues"></a>5.1.6.6.1.3. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > tagValues`
+###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_tagValues"></a>5.1.7.6.1.3. Property `root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > tagValues`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -1187,14 +1207,14 @@ gets the database grant without DROP, which Lake Formation does not grant across
 | -------------------------------------------------------------------------------------------------------- | ----------- |
 | [tagValues items](#databases_additionalProperties_lakeFormation_databaseTagValues_items_tagValues_items) | -           |
 
-###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_tagValues_items"></a>5.1.6.6.1.3.1. root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > tagValues > tagValues items
+###### <a name="databases_additionalProperties_lakeFormation_databaseTagValues_items_tagValues_items"></a>5.1.7.6.1.3.1. root > databases > additionalProperties > lakeFormation > databaseTagValues > databaseTagValues items > tagValues > tagValues items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-##### <a name="databases_additionalProperties_lakeFormation_grants"></a>5.1.6.7. Property `root > databases > additionalProperties > lakeFormation > grants`
+##### <a name="databases_additionalProperties_lakeFormation_grants"></a>5.1.7.7. Property `root > databases > additionalProperties > lakeFormation > grants`
 
 |                           |                                                                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -1209,7 +1229,7 @@ gets the database grant without DROP, which Lake Formation does not grant across
 | -------------------------------------------------------------------------------- | ------- | ------ | ---------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | - [](#databases_additionalProperties_lakeFormation_grants_additionalProperties ) | No      | object | No         | In #/definitions/DatabaseGrantProps | Configuration for a Lake Formation database grant with permissions and principal assignment.<br /><br />Use cases: Database access permissions; Lake Formation grants; Data governance; Principal-database access; Permission management<br /><br />AWS: AWS Lake Formation database grant configuration for database-level permissions and access control<br /><br />Validation: Database and principals must be specified; permissions must be valid Lake Formation database permissions |
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties"></a>5.1.6.7.1. Property `root > databases > additionalProperties > lakeFormation > grants > DatabaseGrantProps`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties"></a>5.1.7.7.1. Property `root > databases > additionalProperties > lakeFormation > grants > DatabaseGrantProps`
 
 |                           |                                  |
 | ------------------------- | -------------------------------- |
@@ -1234,7 +1254,7 @@ Validation: Database and principals must be specified; permissions must be valid
 | - [tablePermissions](#databases_additionalProperties_lakeFormation_grants_additionalProperties_tablePermissions )       | No      | enum (of string) | No         | -                                       | Table-level permissions: 'read', 'write', or 'super'.                    |
 | - [tables](#databases_additionalProperties_lakeFormation_grants_additionalProperties_tables )                           | No      | array of string  | No         | -                                       | Specific table names for targeted grant creation.                        |
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_databasePermissions"></a>5.1.6.7.1.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > databasePermissions`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_databasePermissions"></a>5.1.7.7.1.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > databasePermissions`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -1248,7 +1268,7 @@ Must be one of:
 * "super"
 * "write"
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principalArns"></a>5.1.6.7.1.2. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principalArns`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principalArns"></a>5.1.7.7.1.2. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principalArns`
 
 |                           |                                                                                                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1263,14 +1283,14 @@ Must be one of:
 | ------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#databases_additionalProperties_lakeFormation_grants_additionalProperties_principalArns_additionalProperties ) | No      | string | No         | -          | -                 |
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principalArns_additionalProperties"></a>5.1.6.7.1.2.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principalArns > additionalProperties`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principalArns_additionalProperties"></a>5.1.7.7.1.2.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principalArns > additionalProperties`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals"></a>5.1.6.7.1.3. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals"></a>5.1.7.7.1.3. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals`
 
 |                           |                                                                                                                                                                  |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1285,7 +1305,7 @@ Must be one of:
 | ---------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | - [](#databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties ) | No      | object | No         | In #/definitions/PrincipalProps | Defines a Lake Formation principal for grant assignment.<br />Supports federated groups, federated users, and IAM roles as principal types.<br />Federated principals require a matching federationProviderArn.<br /><br />Use cases: Federated group access; Individual user permissions; IAM role-based grants; Cross-account principals<br /><br />AWS: Lake Formation principals (federated via IAM SAML providers or direct IAM roles)<br /><br />Validation: At least one principal type required; federated types require federationProviderArn |
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties"></a>5.1.6.7.1.3.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > PrincipalProps`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties"></a>5.1.7.7.1.3.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > PrincipalProps`
 
 |                           |                              |
 | ------------------------- | ---------------------------- |
@@ -1312,7 +1332,7 @@ Validation: At least one principal type required; federated types require federa
 | - [federationProviderArn](#databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_federationProviderArn ) | No      | string | No         | -                                                      | IAM federation provider ARN for resolving federated group/user principals.<br />Must reference an existing IAM SAML identity provider.<br /><br />Use cases: SAML provider integration; Active Directory federation; External IdP connectivity<br /><br />AWS: IAM SAML identity provider ARN (arn:aws:iam::account:saml-provider/name)<br /><br />Validation: Optional; required when federatedGroup or federatedUser is specified |
 | - [role](#databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_role )                                   | No      | object | No         | Same as [dataAdminRoles_items](#dataAdminRoles_items ) | IAM role reference for role-based Lake Formation permissions.<br />Can be specified by ARN, name, or SSM parameter reference.<br /><br />Use cases: IAM role-based data access; Service role permissions; Cross-account role grants<br /><br />AWS: IAM role for Lake Formation grant assignment<br /><br />Validation: Optional; valid MdaaRoleRef; mutually exclusive with federated principal types                              |
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_account"></a>5.1.6.7.1.3.1.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > account`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_account"></a>5.1.7.7.1.3.1.1. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > account`
 
 |              |          |
 | ------------ | -------- |
@@ -1328,7 +1348,7 @@ AWS: AWS account ID for principal resolution
 
 Validation: Optional; 12-digit AWS account ID
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_federatedGroup"></a>5.1.6.7.1.3.1.2. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > federatedGroup`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_federatedGroup"></a>5.1.7.7.1.3.1.2. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > federatedGroup`
 
 |              |          |
 | ------------ | -------- |
@@ -1344,7 +1364,7 @@ AWS: Lake Formation federated group principal via IAM SAML provider
 
 Validation: Optional; requires federationProviderArn when specified
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_federatedUser"></a>5.1.6.7.1.3.1.3. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > federatedUser`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_federatedUser"></a>5.1.7.7.1.3.1.3. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > federatedUser`
 
 |              |          |
 | ------------ | -------- |
@@ -1360,7 +1380,7 @@ AWS: Lake Formation federated user principal via IAM SAML provider
 
 Validation: Optional; requires federationProviderArn when specified
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_federationProviderArn"></a>5.1.6.7.1.3.1.4. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > federationProviderArn`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_federationProviderArn"></a>5.1.7.7.1.3.1.4. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > federationProviderArn`
 
 |              |          |
 | ------------ | -------- |
@@ -1376,7 +1396,7 @@ AWS: IAM SAML identity provider ARN (arn:aws:iam::account:saml-provider/name)
 
 Validation: Optional; required when federatedGroup or federatedUser is specified
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_role"></a>5.1.6.7.1.3.1.5. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > role`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_principals_additionalProperties_role"></a>5.1.7.7.1.3.1.5. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > principals > additionalProperties > role`
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -1394,7 +1414,7 @@ AWS: IAM role for Lake Formation grant assignment
 
 Validation: Optional; valid MdaaRoleRef; mutually exclusive with federated principal types
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_tablePermissions"></a>5.1.6.7.1.4. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > tablePermissions`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_tablePermissions"></a>5.1.7.7.1.4. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > tablePermissions`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -1408,7 +1428,7 @@ Must be one of:
 * "super"
 * "write"
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_tables"></a>5.1.6.7.1.5. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > tables`
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_tables"></a>5.1.7.7.1.5. Property `root > databases > additionalProperties > lakeFormation > grants > additionalProperties > tables`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -1429,14 +1449,14 @@ Must be one of:
 | ------------------------------------------------------------------------------------------------------ | ----------- |
 | [tables items](#databases_additionalProperties_lakeFormation_grants_additionalProperties_tables_items) | -           |
 
-###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_tables_items"></a>5.1.6.7.1.5.1. root > databases > additionalProperties > lakeFormation > grants > additionalProperties > tables > tables items
+###### <a name="databases_additionalProperties_lakeFormation_grants_additionalProperties_tables_items"></a>5.1.7.7.1.5.1. root > databases > additionalProperties > lakeFormation > grants > additionalProperties > tables > tables items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-##### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants"></a>5.1.6.8. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants`
+##### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants"></a>5.1.7.8. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants`
 
 |                           |                                                                                                                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1451,7 +1471,7 @@ Must be one of:
 | ---------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | - [](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties ) | No      | object | No         | In #/definitions/TagBasedGrantConfig | Tag-based grant configuration defining principals, permissions, and LF-Tag expression for fine-grained access control.<br /><br />Use cases: Tag-based permissions, fine-grained access control, ABAC implementation, data governance<br /><br />AWS: AWS Lake Formation tag-based permission grant configuration<br /><br />Validation: principalArns, permissions, and lfTagExpression are required; permissionsWithGrantOption and resourceType are optional |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties"></a>5.1.6.8.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > TagBasedGrantConfig`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties"></a>5.1.7.8.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > TagBasedGrantConfig`
 
 |                           |                                   |
 | ------------------------- | --------------------------------- |
@@ -1476,7 +1496,7 @@ Validation: principalArns, permissions, and lfTagExpression are required; permis
 | + [principalArns](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_principalArns )                           | No      | object           | No         | In #/definitions/NamedPrincipalArns | Map of principal names to IAM ARNs receiving the tag-based permissions.<br /><br />Use cases: Principal assignment, permission recipients, IAM integration<br /><br />AWS: IAM principal ARNs for Lake Formation permission grants<br /><br />Validation: Must be non-empty; ARNs must be valid IAM principal ARNs; required                                        |
 | - [resourceType](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_resourceType )                             | No      | enum (of string) | No         | -                                   | Resource type scope: DATABASE or TABLE (defaults to TABLE).<br /><br />Use cases: Resource type selection, permission scope, granular control<br /><br />AWS: AWS Lake Formation resource type for permission scope<br /><br />Validation: Must be 'DATABASE' or 'TABLE' if provided                                                                                |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression"></a>5.1.6.8.1.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression"></a>5.1.7.8.1.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression`
 
 |                           |                                                                                                                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1497,7 +1517,7 @@ Validation: Must be non-empty LFTagExpression; tag keys must exist; tag values m
 | ----------------------------------------------------------------------------------------------------------------------------- | ------- | ----------- | ---------- | ---------- | ----------------- |
 | - [](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties ) | No      | Combination | No         | -          | -                 |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties"></a>5.1.6.8.1.1.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties"></a>5.1.7.8.1.1.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties`
 
 |                           |                  |
 | ------------------------- | ---------------- |
@@ -1510,7 +1530,7 @@ Validation: Must be non-empty LFTagExpression; tag keys must exist; tag values m
 | [item 0](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i0) |
 | [item 1](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i1) |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i0"></a>5.1.6.8.1.1.1.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties > anyOf > item 0`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i0"></a>5.1.7.8.1.1.1.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties > anyOf > item 0`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -1529,21 +1549,21 @@ Validation: Must be non-empty LFTagExpression; tag keys must exist; tag values m
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | [item 0 items](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i0_items) | -           |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i0_items"></a>5.1.6.8.1.1.1.1.1. root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties > anyOf > item 0 > item 0 items
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i0_items"></a>5.1.7.8.1.1.1.1.1. root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties > anyOf > item 0 > item 0 items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i1"></a>5.1.6.8.1.1.1.2. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties > anyOf > item 1`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_lfTagExpression_additionalProperties_anyOf_i1"></a>5.1.7.8.1.1.1.2. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > lfTagExpression > additionalProperties > anyOf > item 1`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissions"></a>5.1.6.8.1.2. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissions`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissions"></a>5.1.7.8.1.2. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissions`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -1570,14 +1590,14 @@ Validation: Must be non-empty array of valid Lake Formation permission strings; 
 | ------------------------------------------------------------------------------------------------------------------------ | ----------- |
 | [permissions items](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissions_items) | -           |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissions_items"></a>5.1.6.8.1.2.1. root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissions > permissions items
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissions_items"></a>5.1.7.8.1.2.1. root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissions > permissions items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissionsWithGrantOption"></a>5.1.6.8.1.3. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissionsWithGrantOption`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissionsWithGrantOption"></a>5.1.7.8.1.3. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissionsWithGrantOption`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -1604,14 +1624,14 @@ Validation: Must be array of valid Lake Formation permission strings if specifie
 | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
 | [permissionsWithGrantOption items](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissionsWithGrantOption_items) | -           |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissionsWithGrantOption_items"></a>5.1.6.8.1.3.1. root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissionsWithGrantOption > permissionsWithGrantOption items
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_permissionsWithGrantOption_items"></a>5.1.7.8.1.3.1. root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > permissionsWithGrantOption > permissionsWithGrantOption items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_principalArns"></a>5.1.6.8.1.4. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > principalArns`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_principalArns"></a>5.1.7.8.1.4. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > principalArns`
 
 |                           |                                                                                                                                                                             |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1632,14 +1652,14 @@ Validation: Must be non-empty; ARNs must be valid IAM principal ARNs; required
 | --------------------------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_principalArns_additionalProperties ) | No      | string | No         | -          | -                 |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_principalArns_additionalProperties"></a>5.1.6.8.1.4.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > principalArns > additionalProperties`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_principalArns_additionalProperties"></a>5.1.7.8.1.4.1. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > principalArns > additionalProperties`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_resourceType"></a>5.1.6.8.1.5. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > resourceType`
+###### <a name="databases_additionalProperties_lakeFormation_tagBasedGrants_additionalProperties_resourceType"></a>5.1.7.8.1.5. Property `root > databases > additionalProperties > lakeFormation > tagBasedGrants > additionalProperties > resourceType`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -1658,7 +1678,7 @@ Must be one of:
 * "DATABASE"
 * "TABLE"
 
-#### <a name="databases_additionalProperties_locationBucketName"></a>5.1.7. Property `root > databases > additionalProperties > locationBucketName`
+#### <a name="databases_additionalProperties_locationBucketName"></a>5.1.8. Property `root > databases > additionalProperties > locationBucketName`
 
 |              |          |
 | ------------ | -------- |
@@ -1667,7 +1687,7 @@ Must be one of:
 
 **Description:** S3 bucket name for database data storage location.
 
-#### <a name="databases_additionalProperties_locationPrefix"></a>5.1.8. Property `root > databases > additionalProperties > locationPrefix`
+#### <a name="databases_additionalProperties_locationPrefix"></a>5.1.9. Property `root > databases > additionalProperties > locationPrefix`
 
 |              |          |
 | ------------ | -------- |
@@ -1676,7 +1696,7 @@ Must be one of:
 
 **Description:** S3 prefix for data organization within the bucket.
 
-#### <a name="databases_additionalProperties_verbatimName"></a>5.1.9. Property `root > databases > additionalProperties > verbatimName`
+#### <a name="databases_additionalProperties_verbatimName"></a>5.1.10. Property `root > databases > additionalProperties > verbatimName`
 
 |              |           |
 | ------------ | --------- |
@@ -9431,22 +9451,369 @@ Validation: Optional; valid KMS key ARN
 
 **Description:** SageMaker project configuration for DataOps integration.
 
-| Property                                                       | Pattern | Type   | Deprecated | Definition                               | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------------------------- | ------- | ------ | ---------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [dataSourceDefaults](#sagemaker_project_dataSourceDefaults ) | No      | object | No         | In #/definitions/DataSourceDefaultsProps | Default values for \`publishOnImport\`, \`enableSetting\`, \`schedule\`, \`recommendation\`,<br />\`autoImportDataQualityResult\`, and \`filterExpressions\`, inherited by every Glue<br />(\`databaseName\`) entry in \`dataSources\`. A data source that specifies one of these<br />fields itself overrides the default for that field entirely (fields are not<br />deep-merged). Has no effect on an \`s3\` data source, which has no equivalent<br />properties.<br /><br />Use cases: Consistent run schedule/publishing behavior across many data sources in a<br />producer project<br /><br />AWS: AWS::DataZone::DataSource (defaults applied per-data-source at synth time)<br /><br />Validation: Optional; DataSourceDefaultsProps                                                                  |
-| - [dataSources](#sagemaker_project_dataSources )               | No      | object | No         | -                                        | Data sources to import into the project. Each entry is either a \`databaseName\`, which<br />imports a Glue database and grants the project's environment user Lake Formation read<br />permissions on it and its tables, or an \`s3\`, which creates a DataZone S3 connection and<br />grants the project's environment user role IAM read (list and get) on the registered<br />bucket and prefix.<br /><br />Use cases: Importing existing Glue databases into SageMaker projects; Onboarding raw S3<br />data lake locations into a SMUS project's data catalog; Data asset discovery<br /><br />AWS: DataZone data sources with Glue run configuration; DataZone connections with S3<br />properties (AWS::DataZone::Connection)<br /><br />Validation: Optional; map of data source name to DataSourceProps |
-| - [domainUnit](#sagemaker_project_domainUnit )                 | No      | string | No         | -                                        | Domain unit path where the project will be created (e.g., /some/domain/unit).<br /><br />Use cases: Project organizational placement; Governance scope targeting<br /><br />AWS: DataZone domain unit for project placement<br /><br />Validation: Optional; slash-delimited domain unit path                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| - [environmentConfigs](#sagemaker_project_environmentConfigs ) | No      | object | No         | -                                        | Per-environment configuration overrides for this project's environments.<br /><br />Use cases: Project-specific environment customization<br /><br />AWS: DataZone project environment configurations<br /><br />Validation: Optional; map of environment name to ProjectEnvironmentConfiguration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| - [glossaries](#sagemaker_project_glossaries )                 | No      | object | No         | -                                        | Business glossaries to create, owned by this project. A metadata form field's<br />\`glossaryId\` may reference a declared glossary here as \`"<glossaryName>"\`, or a<br />declared term as \`"<glossaryName>.<termName>"\`, which MDAA resolves to the<br />glossary's deploy-time ID and wires as a CDK dependency, or it may continue to<br />use a literal, pre-existing glossary ID string, unchanged. The map key is used<br />as the glossary's stable identifier; renaming a key replaces that glossary<br />(create-then-delete).<br /><br />Use cases: Business glossary/terminology as code; Linking standardized terms to metadata forms<br /><br />AWS: DataZone business glossaries and terms, owned by the project<br /><br />Validation: Optional; map of glossary name to GlossaryProps         |
-| - [groups](#sagemaker_project_groups )                         | No      | object | No         | -                                        | MDAA group configuration names that receive PROJECT_CONTRIBUTOR designation<br />with contributor-level access to the project.<br /><br />Use cases: Team-based project contribution; Group standard access<br /><br />AWS: DataZone project membership with PROJECT_CONTRIBUTOR role<br /><br />Validation: Optional; map of ID to group config name; names must exist in module groups config                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| - [metadataForms](#sagemaker_project_metadataForms )           | No      | object | No         | -                                        | Metadata form types to create, owned by this project. Each form is defined by<br />a set of fields; MDAA assembles the Smithy model (setting the namespace to the<br />domain ID and the structure name to the form name). Forms are usable across the<br />domain to attach standardized metadata to assets. The map key is used as the form's<br />stable identifier; renaming a key replaces that form type (create-then-delete).<br /><br />Use cases: Data governance metadata standards; Asset metadata enforcement; Searchable custom attributes<br /><br />AWS: DataZone metadata form types (AWS::DataZone::FormType) owned by the project<br /><br />Validation: Optional; map of form name to MetadataFormProps; form name must be a valid Smithy structure name                                       |
-| - [nameOverride](#sagemaker_project_nameOverride )             | No      | string | No         | -                                        | Exact DataZone project name, used verbatim and bypassing MDAA naming conventions.<br />Intended for the user-facing SMUS project title, which is a free-form label chosen<br />by the business and is not derivable from org/env/domain/module metadata. All other<br />resources created by the module keep MDAA naming.<br /><br />AWS: AWS::DataZone::Project Name<br /><br />Validation: Optional; 1-64 chars matching \`^[\w -]+$\` (spaces and mixed case<br />allowed); must be unique within the DataZone domain.                                                                                                                                                                                                                                                                                         |
-| - [ownerGroups](#sagemaker_project_ownerGroups )               | No      | object | No         | -                                        | MDAA group configuration names (from the SageMaker module groups section) that<br />receive PROJECT_OWNER designation with full administrative access to the project.<br />These are not DataZone group names or Identity Center group identifiers.<br /><br />Use cases: Team-based project ownership; Group admin access<br /><br />AWS: DataZone project membership with PROJECT_OWNER role<br /><br />Validation: Optional; map of ID to group config name; names must exist in module groups config                                                                                                                                                                                                                                                                                                          |
-| - [ownerUsers](#sagemaker_project_ownerUsers )                 | No      | object | No         | -                                        | MDAA user configuration names (from the SageMaker module users section) that<br />receive PROJECT_OWNER designation with full administrative access to the project.<br />These are not DataZone usernames or Identity Center identifiers.<br /><br />Use cases: User-based project ownership; Full project admin access<br /><br />AWS: DataZone project membership with PROJECT_OWNER role<br /><br />Validation: Optional; map of ID to user config name; names must exist in module users config                                                                                                                                                                                                                                                                                                               |
-| + [profileName](#sagemaker_project_profileName )               | No      | string | No         | -                                        | Name of the project profile to use for this project. The profile must<br />target the same account as the project.<br /><br />Use cases: Profile-based project creation; Environment template selection<br /><br />AWS: DataZone project profile reference<br /><br />Validation: Required; string; must match a key in projectProfiles config                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| - [users](#sagemaker_project_users )                           | No      | object | No         | -                                        | MDAA user configuration names that receive PROJECT_CONTRIBUTOR designation<br />with contributor-level access to the project.<br /><br />Use cases: User-based project contribution; Standard project access<br /><br />AWS: DataZone project membership with PROJECT_CONTRIBUTOR role<br /><br />Validation: Optional; map of ID to user config name; names must exist in module users config                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Property                                                         | Pattern | Type   | Deprecated | Definition                               | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------- | ------- | ------ | ---------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| - [connections](#sagemaker_project_connections )                 | No      | object | No         | -                                        | Connections from the project to existing warehouses, created in the project's Tooling<br />environment. Each entry creates one connection, shown in SageMaker Unified Studio under<br />both Data -> Connections and Compute, and publishes its ID to SSM at<br />\`<ssmPath>/project/<projectKey>-connection-<key>/connection-id\`. One connection can back<br />the project's Redshift data sources (to publish) and its subscription targets (to<br />subscribe). Renaming the map key replaces the connection and changes its ID; without a<br />\`nameOverride\` the key is also part of the connection's name. Changing the database,<br />secret, host or port updates it in place.<br /><br />Use cases: Linking a bring-your-own Redshift warehouse to a project; Publishing and<br />subscribing on the same warehouse; Per-user Redshift access with IAM or IAM Identity Center<br /><br />AWS: AWS::DataZone::Connection with Redshift properties<br /><br />Validation: Optional; map of connection key to ProjectConnectionProps                                                                                       |
+| - [dataSourceDefaults](#sagemaker_project_dataSourceDefaults )   | No      | object | No         | In #/definitions/DataSourceDefaultsProps | Default values for \`publishOnImport\`, \`enableSetting\`, \`schedule\`, \`recommendation\`,<br />\`autoImportDataQualityResult\`, and \`filterExpressions\`, inherited by every Glue<br />(\`databaseName\`) and Redshift (\`redshift\`) entry in \`dataSources\`. A data source that<br />specifies one of these fields itself overrides the default for that field entirely<br />(fields are not deep-merged). Has no effect on an \`s3\` data source, which has no<br />equivalent properties, and \`autoImportDataQualityResult\` has no effect on a Redshift<br />data source.<br /><br />Use cases: Consistent run schedule/publishing behavior across many data sources in a<br />producer project<br /><br />AWS: AWS::DataZone::DataSource (defaults applied per-data-source at synth time)<br /><br />Validation: Optional; DataSourceDefaultsProps                                                                                                                                                                                                                                                                       |
+| - [dataSources](#sagemaker_project_dataSources )                 | No      | object | No         | -                                        | Data sources to import into the project. Each entry is a \`databaseName\`, which imports a<br />Glue database and grants the project's environment user Lake Formation read permissions on<br />it and its tables; an \`s3\`, which creates a DataZone S3 connection and grants the project's<br />environment user role IAM read (list and get) on the registered bucket and prefix; or a<br />\`redshift\`, which imports Redshift tables and views over a connection declared under<br />\`connections\`.<br /><br />Use cases: Importing existing Glue databases into SageMaker projects; Onboarding raw S3<br />data lake locations into a SMUS project's data catalog; Publishing tables from an existing<br />Redshift warehouse as data products<br /><br />AWS: DataZone data sources with Glue or Redshift run configuration; DataZone connections<br />with S3 properties (AWS::DataZone::Connection)<br /><br />Validation: Optional; map of data source name to DataSourceProps                                                                                                                                         |
+| - [domainUnit](#sagemaker_project_domainUnit )                   | No      | string | No         | -                                        | Domain unit path where the project will be created (e.g., /some/domain/unit).<br /><br />Use cases: Project organizational placement; Governance scope targeting<br /><br />AWS: DataZone domain unit for project placement<br /><br />Validation: Optional; slash-delimited domain unit path                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| - [environmentConfigs](#sagemaker_project_environmentConfigs )   | No      | object | No         | -                                        | Per-environment configuration overrides for this project's environments.<br /><br />Use cases: Project-specific environment customization<br /><br />AWS: DataZone project environment configurations<br /><br />Validation: Optional; map of environment name to ProjectEnvironmentConfiguration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| - [glossaries](#sagemaker_project_glossaries )                   | No      | object | No         | -                                        | Business glossaries to create, owned by this project. A metadata form field's<br />\`glossaryId\` may reference a declared glossary here as \`"<glossaryName>"\`, or a<br />declared term as \`"<glossaryName>.<termName>"\`, which MDAA resolves to the<br />glossary's deploy-time ID and wires as a CDK dependency, or it may continue to<br />use a literal, pre-existing glossary ID string, unchanged. The map key is used<br />as the glossary's stable identifier; renaming a key replaces that glossary<br />(create-then-delete).<br /><br />Use cases: Business glossary/terminology as code; Linking standardized terms to metadata forms<br /><br />AWS: DataZone business glossaries and terms, owned by the project<br /><br />Validation: Optional; map of glossary name to GlossaryProps                                                                                                                                                                                                                                                                                                                            |
+| - [groups](#sagemaker_project_groups )                           | No      | object | No         | -                                        | MDAA group configuration names that receive PROJECT_CONTRIBUTOR designation<br />with contributor-level access to the project.<br /><br />Use cases: Team-based project contribution; Group standard access<br /><br />AWS: DataZone project membership with PROJECT_CONTRIBUTOR role<br /><br />Validation: Optional; map of ID to group config name; names must exist in module groups config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| - [metadataForms](#sagemaker_project_metadataForms )             | No      | object | No         | -                                        | Metadata form types to create, owned by this project. Each form is defined by<br />a set of fields; MDAA assembles the Smithy model (setting the namespace to the<br />domain ID and the structure name to the form name). Forms are usable across the<br />domain to attach standardized metadata to assets. The map key is used as the form's<br />stable identifier; renaming a key replaces that form type (create-then-delete).<br /><br />Use cases: Data governance metadata standards; Asset metadata enforcement; Searchable custom attributes<br /><br />AWS: DataZone metadata form types (AWS::DataZone::FormType) owned by the project<br /><br />Validation: Optional; map of form name to MetadataFormProps; form name must be a valid Smithy structure name                                                                                                                                                                                                                                                                                                                                                          |
+| - [nameOverride](#sagemaker_project_nameOverride )               | No      | string | No         | -                                        | Exact DataZone project name, used verbatim and bypassing MDAA naming conventions.<br />Intended for the user-facing SMUS project title, which is a free-form label chosen<br />by the business and is not derivable from org/env/domain/module metadata. All other<br />resources created by the module keep MDAA naming.<br /><br />AWS: AWS::DataZone::Project Name<br /><br />Validation: Optional; 1-64 chars matching \`^[\w -]+$\` (spaces and mixed case<br />allowed); must be unique within the DataZone domain.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| - [ownerGroups](#sagemaker_project_ownerGroups )                 | No      | object | No         | -                                        | MDAA group configuration names (from the SageMaker module groups section) that<br />receive PROJECT_OWNER designation with full administrative access to the project.<br />These are not DataZone group names or Identity Center group identifiers.<br /><br />Use cases: Team-based project ownership; Group admin access<br /><br />AWS: DataZone project membership with PROJECT_OWNER role<br /><br />Validation: Optional; map of ID to group config name; names must exist in module groups config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| - [ownerUsers](#sagemaker_project_ownerUsers )                   | No      | object | No         | -                                        | MDAA user configuration names (from the SageMaker module users section) that<br />receive PROJECT_OWNER designation with full administrative access to the project.<br />These are not DataZone usernames or Identity Center identifiers.<br /><br />Use cases: User-based project ownership; Full project admin access<br /><br />AWS: DataZone project membership with PROJECT_OWNER role<br /><br />Validation: Optional; map of ID to user config name; names must exist in module users config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| + [profileName](#sagemaker_project_profileName )                 | No      | string | No         | -                                        | Name of the project profile to use for this project. The profile must<br />target the same account as the project.<br /><br />Use cases: Profile-based project creation; Environment template selection<br /><br />AWS: DataZone project profile reference<br /><br />Validation: Required; string; must match a key in projectProfiles config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| - [subscriptionTargets](#sagemaker_project_subscriptionTargets ) | No      | object | No         | -                                        | Redshift subscription targets, telling DataZone where to materialize Redshift tables this<br />project subscribes to. Each entry creates one subscription target in the project's Tooling<br />environment, bound to one schema of a declared connection's database; approved<br />subscriptions land there as views. Needs Redshift permissions on the account's<br />manage-access role (\`lakeformation-settings\` \`enableRedshiftManageAccess\`), or grants fail<br />at subscription approval time rather than at deploy.<br /><br />Use cases: Subscribing to Redshift data products of other domains; Materializing<br />subscribed tables next to the project's own tables<br /><br />AWS: AWS::DataZone::SubscriptionTarget (RedshiftServerlessSubscriptionTargetType or RedshiftSubscriptionTargetType)<br /><br />Validation: Optional; map of target name to RedshiftSubscriptionTargetProps; each must<br />reference a connection with \`authentication.type: secret\`; no two targets on the same<br />database and schema; a target's schema must not be covered by one of the project's<br />Redshift data sources |
+| - [users](#sagemaker_project_users )                             | No      | object | No         | -                                        | MDAA user configuration names that receive PROJECT_CONTRIBUTOR designation<br />with contributor-level access to the project.<br /><br />Use cases: User-based project contribution; Standard project access<br /><br />AWS: DataZone project membership with PROJECT_CONTRIBUTOR role<br /><br />Validation: Optional; map of ID to user config name; names must exist in module users config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-#### <a name="sagemaker_project_dataSourceDefaults"></a>14.4.1. Property `root > sagemaker > project > dataSourceDefaults`
+#### <a name="sagemaker_project_connections"></a>14.4.1. Property `root > sagemaker > project > connections`
+
+|                           |                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                   |
+| **Required**              | No                                                                                                         |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemaker_project_connections_additionalProperties) |
+
+**Description:** Connections from the project to existing warehouses, created in the project's Tooling
+environment. Each entry creates one connection, shown in SageMaker Unified Studio under
+both Data -> Connections and Compute, and publishes its ID to SSM at
+`<ssmPath>/project/<projectKey>-connection-<key>/connection-id`. One connection can back
+the project's Redshift data sources (to publish) and its subscription targets (to
+subscribe). Renaming the map key replaces the connection and changes its ID; without a
+`nameOverride` the key is also part of the connection's name. Changing the database,
+secret, host or port updates it in place.
+
+Use cases: Linking a bring-your-own Redshift warehouse to a project; Publishing and
+subscribing on the same warehouse; Per-user Redshift access with IAM or IAM Identity Center
+
+AWS: AWS::DataZone::Connection with Redshift properties
+
+Validation: Optional; map of connection key to ProjectConnectionProps
+
+| Property                                                   | Pattern | Type   | Deprecated | Definition                              | Title/Description                                                                       |
+| ---------------------------------------------------------- | ------- | ------ | ---------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
+| - [](#sagemaker_project_connections_additionalProperties ) | No      | object | No         | In #/definitions/ProjectConnectionProps | A project connection to an existing warehouse. Only Redshift connections are supported. |
+
+##### <a name="sagemaker_project_connections_additionalProperties"></a>14.4.1.1. Property `root > sagemaker > project > connections > ProjectConnectionProps`
+
+|                           |                                      |
+| ------------------------- | ------------------------------------ |
+| **Type**                  | `object`                             |
+| **Required**              | No                                   |
+| **Additional properties** | Not allowed                          |
+| **Defined in**            | #/definitions/ProjectConnectionProps |
+
+**Description:** A project connection to an existing warehouse. Only Redshift connections are supported.
+
+| Property                                                                            | Pattern | Type   | Deprecated | Definition                                             | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------- | ------- | ------ | ---------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [accessRole](#sagemaker_project_connections_additionalProperties_accessRole )     | No      | object | No         | Same as [dataAdminRoles_items](#dataAdminRoles_items ) | IAM role DataZone assumes to reach a warehouse in another account. Not supported with<br />\`redshift.authentication.type: idc\`, which requires the project and the warehouse to be in<br />the same account.<br /><br />Use cases: Cross-account Redshift access<br /><br />AWS: AWS::DataZone::Connection AwsLocation.AccessRole<br /><br />Validation: Optional; MdaaRoleRef (use \`arn\` for a role in another account)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| - [description](#sagemaker_project_connections_additionalProperties_description )   | No      | string | No         | -                                                      | Description of the connection, shown in the SageMaker Unified Studio portal.<br /><br />AWS: AWS::DataZone::Connection Description<br /><br />Validation: Optional; at most 128 characters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| - [nameOverride](#sagemaker_project_connections_additionalProperties_nameOverride ) | No      | string | No         | -                                                      | Connection name to use verbatim, bypassing MDAA naming. Changing it replaces the connection,<br />giving it a new ID that anything built on the old one must pick up. Renaming the connection<br />key or the module also replaces it, since either changes the connection's CloudFormation<br />resource. Connection names are unique per project and the new connection is created before<br />the old one is deleted, so with an override set, a key rename, module rename or<br />\`authentication.type\` switch must change the override in the same deploy, or remove the old<br />entry in an earlier deploy.<br /><br />Use cases: Business-facing connection names in SageMaker Unified Studio; Names independent<br />of the org, environment and domain prefix MDAA naming adds<br /><br />AWS: AWS::DataZone::Connection Name<br /><br />Validation: Optional; 1-64 characters matching \`^[\w][\w.-]*$\`; unique among the project's<br />connections (including \`s3\` data sources) |
+| + [redshift](#sagemaker_project_connections_additionalProperties_redshift )         | No      | object | No         | In #/definitions/RedshiftConnectionProps               | Existing Redshift Serverless workgroup or provisioned cluster to connect to. MDAA does not<br />create or tag the warehouse: the workgroup and namespace need the<br />\`for-use-with-all-datazone-projects=true\` tag and no \`AmazonDataZoneEnvironment\` tag, and<br />the secret needs the tags described on \`authentication.secretArn\`.<br /><br />Use cases: Bring-your-own Redshift provisioned by another team or IaC tool<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties<br /><br />Validation: Required; RedshiftConnectionProps                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+###### <a name="sagemaker_project_connections_additionalProperties_accessRole"></a>14.4.1.1.1. Property `root > sagemaker > project > connections > additionalProperties > accessRole`
+
+|                           |                                               |
+| ------------------------- | --------------------------------------------- |
+| **Type**                  | `object`                                      |
+| **Required**              | No                                            |
+| **Additional properties** | Not allowed                                   |
+| **Same definition as**    | [dataAdminRoles_items](#dataAdminRoles_items) |
+
+**Description:** IAM role DataZone assumes to reach a warehouse in another account. Not supported with
+`redshift.authentication.type: idc`, which requires the project and the warehouse to be in
+the same account.
+
+Use cases: Cross-account Redshift access
+
+AWS: AWS::DataZone::Connection AwsLocation.AccessRole
+
+Validation: Optional; MdaaRoleRef (use `arn` for a role in another account)
+
+###### <a name="sagemaker_project_connections_additionalProperties_description"></a>14.4.1.1.2. Property `root > sagemaker > project > connections > additionalProperties > description`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** Description of the connection, shown in the SageMaker Unified Studio portal.
+
+AWS: AWS::DataZone::Connection Description
+
+Validation: Optional; at most 128 characters
+
+###### <a name="sagemaker_project_connections_additionalProperties_nameOverride"></a>14.4.1.1.3. Property `root > sagemaker > project > connections > additionalProperties > nameOverride`
+
+|              |                                                               |
+| ------------ | ------------------------------------------------------------- |
+| **Type**     | `string`                                                      |
+| **Required** | No                                                            |
+| **Default**  | `"- generated from the naming config and the connection key"` |
+
+**Description:** Connection name to use verbatim, bypassing MDAA naming. Changing it replaces the connection,
+giving it a new ID that anything built on the old one must pick up. Renaming the connection
+key or the module also replaces it, since either changes the connection's CloudFormation
+resource. Connection names are unique per project and the new connection is created before
+the old one is deleted, so with an override set, a key rename, module rename or
+`authentication.type` switch must change the override in the same deploy, or remove the old
+entry in an earlier deploy.
+
+Use cases: Business-facing connection names in SageMaker Unified Studio; Names independent
+of the org, environment and domain prefix MDAA naming adds
+
+AWS: AWS::DataZone::Connection Name
+
+Validation: Optional; 1-64 characters matching `^[\w][\w.-]*$`; unique among the project's
+connections (including `s3` data sources)
+
+| Restrictions   |   |
+| -------------- | - |
+| **Min length** | 1 |
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift"></a>14.4.1.1.4. Property `root > sagemaker > project > connections > additionalProperties > redshift`
+
+|                           |                                       |
+| ------------------------- | ------------------------------------- |
+| **Type**                  | `object`                              |
+| **Required**              | Yes                                   |
+| **Additional properties** | Not allowed                           |
+| **Defined in**            | #/definitions/RedshiftConnectionProps |
+
+**Description:** Existing Redshift Serverless workgroup or provisioned cluster to connect to. MDAA does not
+create or tag the warehouse: the workgroup and namespace need the
+`for-use-with-all-datazone-projects=true` tag and no `AmazonDataZoneEnvironment` tag, and
+the secret needs the tags described on `authentication.secretArn`.
+
+Use cases: Bring-your-own Redshift provisioned by another team or IaC tool
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties
+
+Validation: Required; RedshiftConnectionProps
+
+| Property                                                                                         | Pattern | Type    | Deprecated | Definition                                             | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------ | ------- | ------- | ---------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| + [authentication](#sagemaker_project_connections_additionalProperties_redshift_authentication ) | No      | object  | No         | In #/definitions/RedshiftConnectionAuthenticationProps | How the connection authenticates to Redshift.<br /><br />Use cases: Fixed database user; Per-user IAM or IAM Identity Center access<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials<br /><br />Validation: Required; RedshiftConnectionAuthenticationProps                                                                                                                                                                              |
+| - [clusterName](#sagemaker_project_connections_additionalProperties_redshift_clusterName )       | No      | string  | No         | -                                                      | Identifier of the provisioned Redshift cluster. Mutually exclusive with \`workgroupName\`.<br /><br />Use cases: Bring-your-own provisioned Redshift cluster<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Storage.ClusterName<br /><br />Validation: Exactly one of workgroupName or clusterName; 1-63 characters matching \`^[a-z0-9-]+$\`                                                                                                      |
+| + [databaseName](#sagemaker_project_connections_additionalProperties_redshift_databaseName )     | No      | string  | No         | -                                                      | Database the connection opens. Redshift data sources on this connection must filter on<br />this database, and subscription targets on it materialize subscribed tables in it. Changes<br />update the connection in place.<br /><br />Use cases: Per-environment database names (e.g. \`dev\` vs \`prd\`)<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.DatabaseName<br /><br />Validation: Required; 1-64 characters matching \`^[a-z0-9_-]+$\` |
+| + [host](#sagemaker_project_connections_additionalProperties_redshift_host )                     | No      | string  | No         | -                                                      | Endpoint host name of the workgroup or cluster. DataZone requires it even though the<br />workgroup or cluster name already identifies the warehouse.<br /><br />Use cases: Connecting to the warehouse endpoint<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Host<br /><br />Validation: Required; 1-256 characters, no whitespace                                                                                                              |
+| - [port](#sagemaker_project_connections_additionalProperties_redshift_port )                     | No      | integer | No         | -                                                      | Endpoint port of the workgroup or cluster.<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Port<br /><br />Validation: Optional; integer 1-65535                                                                                                                                                                                                                                                                                                    |
+| - [workgroupName](#sagemaker_project_connections_additionalProperties_redshift_workgroupName )   | No      | string  | No         | -                                                      | Name of the Redshift Serverless workgroup. Mutually exclusive with \`clusterName\`.<br /><br />Use cases: Bring-your-own Redshift Serverless warehouse<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Storage.WorkgroupName<br /><br />Validation: Exactly one of workgroupName or clusterName; 3-64 characters matching \`^[a-z0-9-]+$\`                                                                                                          |
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_authentication"></a>14.4.1.1.4.1. Property `root > sagemaker > project > connections > additionalProperties > redshift > authentication`
+
+|                           |                                                     |
+| ------------------------- | --------------------------------------------------- |
+| **Type**                  | `object`                                            |
+| **Required**              | Yes                                                 |
+| **Additional properties** | Not allowed                                         |
+| **Defined in**            | #/definitions/RedshiftConnectionAuthenticationProps |
+
+**Description:** How the connection authenticates to Redshift.
+
+Use cases: Fixed database user; Per-user IAM or IAM Identity Center access
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials
+
+Validation: Required; RedshiftConnectionAuthenticationProps
+
+| Property                                                                                                          | Pattern | Type             | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [password](#sagemaker_project_connections_additionalProperties_redshift_authentication_password )               | No      | string           | No         | -          | Database password, as a CloudFormation dynamic reference to Secrets Manager<br />(\`{{resolve:secretsmanager:...}}\`), so no password lands in config or in the synthesized<br />template. A literal value is rejected, and so is an \`ssm:\` reference, whose resolved value<br />CloudFormation shows to anyone who can describe the stack.<br /><br />Use cases: Quick setups without a pre-created secret<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.UsernamePassword.Password<br /><br />Validation: Required for \`usernamePassword\`, not allowed otherwise; \`{{resolve:secretsmanager:...}}\` reference                                                                                                                                                                                                                                                                                                             |
+| - [secretArn](#sagemaker_project_connections_additionalProperties_redshift_authentication_secretArn )             | No      | string           | No         | -          | ARN of the Secrets Manager secret holding the database user's credentials. The project role<br />reads it through the \`AmazonDataZoneProject=<projectId>\` or<br />\`for-use-with-all-datazone-projects=true\` tag, and the manage-access role through the<br />\`AmazonDataZoneDomain=<domainId>\` tag. Fulfilling subscriptions to assets published over this<br />connection requires \`AmazonDataZoneProject=<projectId>\`, which the all-projects tag does not<br />satisfy. DataZone reads the secret as the project role when it creates a Redshift data source<br />on this connection, so behind a data source it must be readable when the module deploys.<br /><br />Use cases: Fixed database user for data sources, datashares and subscription targets<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.SecretArn<br /><br />Validation: Required for \`secret\`, not allowed otherwise; Secrets Manager secret ARN |
+| - [secretKmsKeyArn](#sagemaker_project_connections_additionalProperties_redshift_authentication_secretKmsKeyArn ) | No      | string           | No         | -          | ARN of the customer-managed KMS key that encrypts \`secretArn\`. When set, the project's<br />user role is granted \`kms:Decrypt\` on this key for calls made through Secrets Manager. A key<br />in another account must also allow the project user role in its key policy, and can't back<br />subscriptions: the \`lakeformation-settings\` manage-access role is granted only its own<br />account's keys.<br /><br />Use cases: Secrets encrypted with a key owned by another team or IaC tool<br /><br />AWS: IAM policy on the project user role (kms:Decrypt, kms:ViaService condition)<br /><br />Validation: Optional, only for \`secret\`; KMS key ARN (not an alias)                                                                                                                                                                                                                                                                                |
+| - [type](#sagemaker_project_connections_additionalProperties_redshift_authentication_type )                       | No      | enum (of string) | No         | -          | Authentication mode. \`secret\` uses the database user stored in a Secrets Manager secret,<br />and is the only mode a subscription target accepts. \`usernamePassword\` has DataZone store<br />the given credentials in Secrets Manager. \`iam\` authenticates each project member as<br />\`IAMR:<identity>\`. \`idc\` enables trusted identity propagation, so queries run as the<br />member's IAM Identity Center identity; it requires the project and the warehouse to be in<br />the same account.<br /><br />Use cases: Publishing and subscribing with a fixed database user (secret); Per-user<br />querying without managed passwords (iam); Per-user fine-grained access with SSO (idc)<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials and EnableTrustedIdentityPropagation<br /><br />Validation: Optional; 'secret' \| 'usernamePassword' \| 'iam' \| 'idc'                                                      |
+| - [username](#sagemaker_project_connections_additionalProperties_redshift_authentication_username )               | No      | string           | No         | -          | Database user name, stored by DataZone in Secrets Manager. DataZone creates and manages<br />that secret, so its encryption key can't be chosen; to use a customer-managed key, store<br />the credentials yourself and use \`secret\` with \`secretKmsKeyArn\`.<br /><br />Use cases: Quick setups without a pre-created secret<br /><br />AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.UsernamePassword.Username<br /><br />Validation: Required for \`usernamePassword\`, not allowed otherwise; 1-127 characters, no whitespace                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_authentication_password"></a>14.4.1.1.4.1.1. Property `root > sagemaker > project > connections > additionalProperties > redshift > authentication > password`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** Database password, as a CloudFormation dynamic reference to Secrets Manager
+(`{{resolve:secretsmanager:...}}`), so no password lands in config or in the synthesized
+template. A literal value is rejected, and so is an `ssm:` reference, whose resolved value
+CloudFormation shows to anyone who can describe the stack.
+
+Use cases: Quick setups without a pre-created secret
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.UsernamePassword.Password
+
+Validation: Required for `usernamePassword`, not allowed otherwise; `{{resolve:secretsmanager:...}}` reference
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_authentication_secretArn"></a>14.4.1.1.4.1.2. Property `root > sagemaker > project > connections > additionalProperties > redshift > authentication > secretArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** ARN of the Secrets Manager secret holding the database user's credentials. The project role
+reads it through the `AmazonDataZoneProject=<projectId>` or
+`for-use-with-all-datazone-projects=true` tag, and the manage-access role through the
+`AmazonDataZoneDomain=<domainId>` tag. Fulfilling subscriptions to assets published over this
+connection requires `AmazonDataZoneProject=<projectId>`, which the all-projects tag does not
+satisfy. DataZone reads the secret as the project role when it creates a Redshift data source
+on this connection, so behind a data source it must be readable when the module deploys.
+
+Use cases: Fixed database user for data sources, datashares and subscription targets
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.SecretArn
+
+Validation: Required for `secret`, not allowed otherwise; Secrets Manager secret ARN
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_authentication_secretKmsKeyArn"></a>14.4.1.1.4.1.3. Property `root > sagemaker > project > connections > additionalProperties > redshift > authentication > secretKmsKeyArn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** ARN of the customer-managed KMS key that encrypts `secretArn`. When set, the project's
+user role is granted `kms:Decrypt` on this key for calls made through Secrets Manager. A key
+in another account must also allow the project user role in its key policy, and can't back
+subscriptions: the `lakeformation-settings` manage-access role is granted only its own
+account's keys.
+
+Use cases: Secrets encrypted with a key owned by another team or IaC tool
+
+AWS: IAM policy on the project user role (kms:Decrypt, kms:ViaService condition)
+
+Validation: Optional, only for `secret`; KMS key ARN (not an alias)
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_authentication_type"></a>14.4.1.1.4.1.4. Property `root > sagemaker > project > connections > additionalProperties > redshift > authentication > type`
+
+|              |                    |
+| ------------ | ------------------ |
+| **Type**     | `enum (of string)` |
+| **Required** | No                 |
+| **Default**  | `"secret"`         |
+
+**Description:** Authentication mode. `secret` uses the database user stored in a Secrets Manager secret,
+and is the only mode a subscription target accepts. `usernamePassword` has DataZone store
+the given credentials in Secrets Manager. `iam` authenticates each project member as
+`IAMR:<identity>`. `idc` enables trusted identity propagation, so queries run as the
+member's IAM Identity Center identity; it requires the project and the warehouse to be in
+the same account.
+
+Use cases: Publishing and subscribing with a fixed database user (secret); Per-user
+querying without managed passwords (iam); Per-user fine-grained access with SSO (idc)
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials and EnableTrustedIdentityPropagation
+
+Validation: Optional; 'secret' | 'usernamePassword' | 'iam' | 'idc'
+
+Must be one of:
+* "iam"
+* "idc"
+* "secret"
+* "usernamePassword"
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_authentication_username"></a>14.4.1.1.4.1.5. Property `root > sagemaker > project > connections > additionalProperties > redshift > authentication > username`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** Database user name, stored by DataZone in Secrets Manager. DataZone creates and manages
+that secret, so its encryption key can't be chosen; to use a customer-managed key, store
+the credentials yourself and use `secret` with `secretKmsKeyArn`.
+
+Use cases: Quick setups without a pre-created secret
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.UsernamePassword.Username
+
+Validation: Required for `usernamePassword`, not allowed otherwise; 1-127 characters, no whitespace
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_clusterName"></a>14.4.1.1.4.2. Property `root > sagemaker > project > connections > additionalProperties > redshift > clusterName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** Identifier of the provisioned Redshift cluster. Mutually exclusive with `workgroupName`.
+
+Use cases: Bring-your-own provisioned Redshift cluster
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Storage.ClusterName
+
+Validation: Exactly one of workgroupName or clusterName; 1-63 characters matching `^[a-z0-9-]+$`
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_databaseName"></a>14.4.1.1.4.3. Property `root > sagemaker > project > connections > additionalProperties > redshift > databaseName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** Database the connection opens. Redshift data sources on this connection must filter on
+this database, and subscription targets on it materialize subscribed tables in it. Changes
+update the connection in place.
+
+Use cases: Per-environment database names (e.g. `dev` vs `prd`)
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.DatabaseName
+
+Validation: Required; 1-64 characters matching `^[a-z0-9_-]+$`
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_host"></a>14.4.1.1.4.4. Property `root > sagemaker > project > connections > additionalProperties > redshift > host`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** Endpoint host name of the workgroup or cluster. DataZone requires it even though the
+workgroup or cluster name already identifies the warehouse.
+
+Use cases: Connecting to the warehouse endpoint
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Host
+
+Validation: Required; 1-256 characters, no whitespace
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_port"></a>14.4.1.1.4.5. Property `root > sagemaker > project > connections > additionalProperties > redshift > port`
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `5439`    |
+
+**Description:** Endpoint port of the workgroup or cluster.
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Port
+
+Validation: Optional; integer 1-65535
+
+| Restrictions |            |
+| ------------ | ---------- |
+| **Minimum**  | &ge; 1     |
+| **Maximum**  | &le; 65535 |
+
+###### <a name="sagemaker_project_connections_additionalProperties_redshift_workgroupName"></a>14.4.1.1.4.6. Property `root > sagemaker > project > connections > additionalProperties > redshift > workgroupName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** Name of the Redshift Serverless workgroup. Mutually exclusive with `clusterName`.
+
+Use cases: Bring-your-own Redshift Serverless warehouse
+
+AWS: AWS::DataZone::Connection Props.RedshiftProperties.Storage.WorkgroupName
+
+Validation: Exactly one of workgroupName or clusterName; 3-64 characters matching `^[a-z0-9-]+$`
+
+#### <a name="sagemaker_project_dataSourceDefaults"></a>14.4.2. Property `root > sagemaker > project > dataSourceDefaults`
 
 |                           |                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------- |
@@ -9458,10 +9825,11 @@ Validation: Optional; valid KMS key ARN
 
 **Description:** Default values for `publishOnImport`, `enableSetting`, `schedule`, `recommendation`,
 `autoImportDataQualityResult`, and `filterExpressions`, inherited by every Glue
-(`databaseName`) entry in `dataSources`. A data source that specifies one of these
-fields itself overrides the default for that field entirely (fields are not
-deep-merged). Has no effect on an `s3` data source, which has no equivalent
-properties.
+(`databaseName`) and Redshift (`redshift`) entry in `dataSources`. A data source that
+specifies one of these fields itself overrides the default for that field entirely
+(fields are not deep-merged). Has no effect on an `s3` data source, which has no
+equivalent properties, and `autoImportDataQualityResult` has no effect on a Redshift
+data source.
 
 Use cases: Consistent run schedule/publishing behavior across many data sources in a
 producer project
@@ -9470,16 +9838,16 @@ AWS: AWS::DataZone::DataSource (defaults applied per-data-source at synth time)
 
 Validation: Optional; DataSourceDefaultsProps
 
-| Property                                                                                            | Pattern | Type             | Deprecated | Definition                                     | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [autoImportDataQualityResult](#sagemaker_project_dataSourceDefaults_autoImportDataQualityResult ) | No      | boolean          | No         | -                                              | Whether to automatically import AWS Glue Data Quality results as part of the data<br />source run.<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult<br /><br />Validation: Optional; boolean                                                                                                                                                                              |
-| - [enableSetting](#sagemaker_project_dataSourceDefaults_enableSetting )                             | No      | enum (of string) | No         | -                                              | Whether the data source is enabled to run.<br /><br />AWS: AWS::DataZone::DataSource EnableSetting<br /><br />Validation: Optional; 'ENABLED' \| 'DISABLED'                                                                                                                                                                                                                                                                       |
-| - [filterExpressions](#sagemaker_project_dataSourceDefaults_filterExpressions )                     | No      | array            | No         | -                                              | Filter expressions limiting which tables in the Glue database are imported. When<br />omitted, every table in the database is imported.<br /><br />Use cases: Importing a subset of tables from a large shared database<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.RelationalFilterConfigurations[].FilterExpressions<br /><br />Validation: Optional; array of DataSourceFilterExpressionProps |
-| - [publishOnImport](#sagemaker_project_dataSourceDefaults_publishOnImport )                         | No      | boolean          | No         | -                                              | Whether assets imported by the data source are automatically published to the<br />project's catalog. When false, imported assets remain in the project inventory<br />and must be published by hand.<br /><br />Use cases: Publish-and-subscribe data mesh models; Automated asset catalog population<br /><br />AWS: AWS::DataZone::DataSource PublishOnImport<br /><br />Validation: Optional; boolean                         |
-| - [recommendation](#sagemaker_project_dataSourceDefaults_recommendation )                           | No      | object           | No         | In #/definitions/DataSourceRecommendationProps | Business name generation recommendation configuration for assets this data source<br />imports.<br /><br />AWS: AWS::DataZone::DataSource Recommendation (AWS::DataZone::DataSource RecommendationConfiguration)<br /><br />Validation: Optional; DataSourceRecommendationProps                                                                                                                                                   |
-| - [schedule](#sagemaker_project_dataSourceDefaults_schedule )                                       | No      | object           | No         | In #/definitions/DataSourceScheduleProps       | Schedule on which the data source runs automatically. When omitted, the data source<br />never runs on its own and must be run manually or via another trigger.<br /><br />Use cases: Automated, recurring metadata import<br /><br />AWS: AWS::DataZone::DataSource Schedule (AWS::DataZone::DataSource ScheduleConfiguration)<br /><br />Validation: Optional; DataSourceScheduleProps                                          |
+| Property                                                                                            | Pattern | Type             | Deprecated | Definition                                     | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [autoImportDataQualityResult](#sagemaker_project_dataSourceDefaults_autoImportDataQualityResult ) | No      | boolean          | No         | -                                              | Whether to automatically import AWS Glue Data Quality results as part of the data<br />source run. Glue data sources only.<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult<br /><br />Validation: Optional; boolean; a synth-time error when set directly on an \`s3\` or<br />\`redshift\` entry                                                                                                                                                                                                                                              |
+| - [enableSetting](#sagemaker_project_dataSourceDefaults_enableSetting )                             | No      | enum (of string) | No         | -                                              | Whether the data source is enabled to run.<br /><br />AWS: AWS::DataZone::DataSource EnableSetting<br /><br />Validation: Optional; 'ENABLED' \| 'DISABLED'                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| - [filterExpressions](#sagemaker_project_dataSourceDefaults_filterExpressions )                     | No      | array            | No         | -                                              | Filter expressions limiting which tables in the Glue database, or in each Redshift<br />schema, are imported. When omitted, every table is imported. On a Redshift data source, a<br />\`relationalFilters\` entry's own \`filterExpressions\` take precedence over this value.<br /><br />Use cases: Importing a subset of tables from a large shared database<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration (or RedshiftRunConfiguration).RelationalFilterConfigurations[].FilterExpressions<br /><br />Validation: Optional; array of DataSourceFilterExpressionProps |
+| - [publishOnImport](#sagemaker_project_dataSourceDefaults_publishOnImport )                         | No      | boolean          | No         | -                                              | Whether assets imported by the data source are automatically published to the<br />project's catalog. When false, imported assets remain in the project inventory<br />and must be published by hand.<br /><br />Use cases: Publish-and-subscribe data mesh models; Automated asset catalog population<br /><br />AWS: AWS::DataZone::DataSource PublishOnImport<br /><br />Validation: Optional; boolean                                                                                                                                                                                               |
+| - [recommendation](#sagemaker_project_dataSourceDefaults_recommendation )                           | No      | object           | No         | In #/definitions/DataSourceRecommendationProps | Business name generation recommendation configuration for assets this data source<br />imports.<br /><br />AWS: AWS::DataZone::DataSource Recommendation (AWS::DataZone::DataSource RecommendationConfiguration)<br /><br />Validation: Optional; DataSourceRecommendationProps                                                                                                                                                                                                                                                                                                                         |
+| - [schedule](#sagemaker_project_dataSourceDefaults_schedule )                                       | No      | object           | No         | In #/definitions/DataSourceScheduleProps       | Schedule on which the data source runs automatically. When omitted, the data source<br />never runs on its own and must be run manually or via another trigger.<br /><br />Use cases: Automated, recurring metadata import<br /><br />AWS: AWS::DataZone::DataSource Schedule (AWS::DataZone::DataSource ScheduleConfiguration)<br /><br />Validation: Optional; DataSourceScheduleProps                                                                                                                                                                                                                |
 
-##### <a name="sagemaker_project_dataSourceDefaults_autoImportDataQualityResult"></a>14.4.1.1. Property `root > sagemaker > project > dataSourceDefaults > autoImportDataQualityResult`
+##### <a name="sagemaker_project_dataSourceDefaults_autoImportDataQualityResult"></a>14.4.2.1. Property `root > sagemaker > project > dataSourceDefaults > autoImportDataQualityResult`
 
 |              |           |
 | ------------ | --------- |
@@ -9488,13 +9856,14 @@ Validation: Optional; DataSourceDefaultsProps
 | **Default**  | `true`    |
 
 **Description:** Whether to automatically import AWS Glue Data Quality results as part of the data
-source run.
+source run. Glue data sources only.
 
 AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult
 
-Validation: Optional; boolean
+Validation: Optional; boolean; a synth-time error when set directly on an `s3` or
+`redshift` entry
 
-##### <a name="sagemaker_project_dataSourceDefaults_enableSetting"></a>14.4.1.2. Property `root > sagemaker > project > dataSourceDefaults > enableSetting`
+##### <a name="sagemaker_project_dataSourceDefaults_enableSetting"></a>14.4.2.2. Property `root > sagemaker > project > dataSourceDefaults > enableSetting`
 
 |              |                                |
 | ------------ | ------------------------------ |
@@ -9512,7 +9881,7 @@ Must be one of:
 * "DISABLED"
 * "ENABLED"
 
-##### <a name="sagemaker_project_dataSourceDefaults_filterExpressions"></a>14.4.1.3. Property `root > sagemaker > project > dataSourceDefaults > filterExpressions`
+##### <a name="sagemaker_project_dataSourceDefaults_filterExpressions"></a>14.4.2.3. Property `root > sagemaker > project > dataSourceDefaults > filterExpressions`
 
 |              |                                               |
 | ------------ | --------------------------------------------- |
@@ -9520,12 +9889,13 @@ Must be one of:
 | **Required** | No                                            |
 | **Default**  | `"- every table in the database is imported"` |
 
-**Description:** Filter expressions limiting which tables in the Glue database are imported. When
-omitted, every table in the database is imported.
+**Description:** Filter expressions limiting which tables in the Glue database, or in each Redshift
+schema, are imported. When omitted, every table is imported. On a Redshift data source, a
+`relationalFilters` entry's own `filterExpressions` take precedence over this value.
 
 Use cases: Importing a subset of tables from a large shared database
 
-AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.RelationalFilterConfigurations[].FilterExpressions
+AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration (or RedshiftRunConfiguration).RelationalFilterConfigurations[].FilterExpressions
 
 Validation: Optional; array of DataSourceFilterExpressionProps
 
@@ -9541,7 +9911,7 @@ Validation: Optional; array of DataSourceFilterExpressionProps
 | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | [DataSourceFilterExpressionProps](#sagemaker_project_dataSourceDefaults_filterExpressions_items) | A filter expression controls only which tables the data source imports into the ... |
 
-###### <a name="sagemaker_project_dataSourceDefaults_filterExpressions_items"></a>14.4.1.3.1. root > sagemaker > project > dataSourceDefaults > filterExpressions > DataSourceFilterExpressionProps
+###### <a name="sagemaker_project_dataSourceDefaults_filterExpressions_items"></a>14.4.2.3.1. root > sagemaker > project > dataSourceDefaults > filterExpressions > DataSourceFilterExpressionProps
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -9560,7 +9930,7 @@ so an `EXCLUDE`d table remains queryable and should not be relied on to hide sen
 | + [expression](#sagemaker_project_dataSourceDefaults_filterExpressions_items_expression ) | No      | string           | No         | -          | The filter expression, e.g. a glob pattern matching table names.<br /><br />AWS: AWS::DataZone::DataSource FilterExpression.Expression<br /><br />Validation: Required; 1-2048 chars |
 | + [type](#sagemaker_project_dataSourceDefaults_filterExpressions_items_type )             | No      | enum (of string) | No         | -          | Whether the expression includes or excludes matching tables.<br /><br />AWS: AWS::DataZone::DataSource FilterExpression.Type<br /><br />Validation: Required; 'INCLUDE' \| 'EXCLUDE' |
 
-###### <a name="sagemaker_project_dataSourceDefaults_filterExpressions_items_expression"></a>14.4.1.3.1.1. Property `root > sagemaker > project > dataSourceDefaults > filterExpressions > filterExpressions items > expression`
+###### <a name="sagemaker_project_dataSourceDefaults_filterExpressions_items_expression"></a>14.4.2.3.1.1. Property `root > sagemaker > project > dataSourceDefaults > filterExpressions > filterExpressions items > expression`
 
 |              |          |
 | ------------ | -------- |
@@ -9578,7 +9948,7 @@ Validation: Required; 1-2048 chars
 | **Min length** | 1    |
 | **Max length** | 2048 |
 
-###### <a name="sagemaker_project_dataSourceDefaults_filterExpressions_items_type"></a>14.4.1.3.1.2. Property `root > sagemaker > project > dataSourceDefaults > filterExpressions > filterExpressions items > type`
+###### <a name="sagemaker_project_dataSourceDefaults_filterExpressions_items_type"></a>14.4.2.3.1.2. Property `root > sagemaker > project > dataSourceDefaults > filterExpressions > filterExpressions items > type`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -9595,7 +9965,7 @@ Must be one of:
 * "EXCLUDE"
 * "INCLUDE"
 
-##### <a name="sagemaker_project_dataSourceDefaults_publishOnImport"></a>14.4.1.4. Property `root > sagemaker > project > dataSourceDefaults > publishOnImport`
+##### <a name="sagemaker_project_dataSourceDefaults_publishOnImport"></a>14.4.2.4. Property `root > sagemaker > project > dataSourceDefaults > publishOnImport`
 
 |              |                                                             |
 | ------------ | ----------------------------------------------------------- |
@@ -9613,7 +9983,7 @@ AWS: AWS::DataZone::DataSource PublishOnImport
 
 Validation: Optional; boolean
 
-##### <a name="sagemaker_project_dataSourceDefaults_recommendation"></a>14.4.1.5. Property `root > sagemaker > project > dataSourceDefaults > recommendation`
+##### <a name="sagemaker_project_dataSourceDefaults_recommendation"></a>14.4.2.5. Property `root > sagemaker > project > dataSourceDefaults > recommendation`
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -9634,7 +10004,7 @@ Validation: Optional; DataSourceRecommendationProps
 | -------------------------------------------------------------------------------------------------------------------- | ------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | - [enableBusinessNameGeneration](#sagemaker_project_dataSourceDefaults_recommendation_enableBusinessNameGeneration ) | No      | boolean | No         | -          | Whether automatic business name generation is enabled for assets this data source<br />imports.<br /><br />AWS: AWS::DataZone::DataSource RecommendationConfiguration.EnableBusinessNameGeneration<br /><br />Validation: Optional; boolean |
 
-###### <a name="sagemaker_project_dataSourceDefaults_recommendation_enableBusinessNameGeneration"></a>14.4.1.5.1. Property `root > sagemaker > project > dataSourceDefaults > recommendation > enableBusinessNameGeneration`
+###### <a name="sagemaker_project_dataSourceDefaults_recommendation_enableBusinessNameGeneration"></a>14.4.2.5.1. Property `root > sagemaker > project > dataSourceDefaults > recommendation > enableBusinessNameGeneration`
 
 |              |                              |
 | ------------ | ---------------------------- |
@@ -9649,7 +10019,7 @@ AWS: AWS::DataZone::DataSource RecommendationConfiguration.EnableBusinessNameGen
 
 Validation: Optional; boolean
 
-##### <a name="sagemaker_project_dataSourceDefaults_schedule"></a>14.4.1.6. Property `root > sagemaker > project > dataSourceDefaults > schedule`
+##### <a name="sagemaker_project_dataSourceDefaults_schedule"></a>14.4.2.6. Property `root > sagemaker > project > dataSourceDefaults > schedule`
 
 |                           |                                              |
 | ------------------------- | -------------------------------------------- |
@@ -9673,7 +10043,7 @@ Validation: Optional; DataSourceScheduleProps
 | + [schedule](#sagemaker_project_dataSourceDefaults_schedule_schedule ) | No      | string           | No         | -          | Cron expression for the data source run schedule, e.g. \`cron(0 6 * * ? *)\`. DataZone's<br />cron grammar only accepts a single value in the minute and hour fields (no lists,<br />ranges, or step values, e.g. an every-6-hours step); such expressions pass synth<br />but fail at deploy.<br /><br />AWS: AWS::DataZone::DataSource ScheduleConfiguration.Schedule<br /><br />Validation: Required; valid DataZone cron expression with single-value minute/hour fields |
 | - [timezone](#sagemaker_project_dataSourceDefaults_schedule_timezone ) | No      | enum (of string) | No         | -          | Timezone the schedule is evaluated in, e.g. \`UTC\`, \`US_EASTERN\`.<br /><br />AWS: AWS::DataZone::DataSource ScheduleConfiguration.Timezone<br /><br />Validation: Optional; valid DataZone Timezone enum value                                                                                                                                                                                                                                                            |
 
-###### <a name="sagemaker_project_dataSourceDefaults_schedule_schedule"></a>14.4.1.6.1. Property `root > sagemaker > project > dataSourceDefaults > schedule > schedule`
+###### <a name="sagemaker_project_dataSourceDefaults_schedule_schedule"></a>14.4.2.6.1. Property `root > sagemaker > project > dataSourceDefaults > schedule > schedule`
 
 |              |          |
 | ------------ | -------- |
@@ -9689,7 +10059,7 @@ AWS: AWS::DataZone::DataSource ScheduleConfiguration.Schedule
 
 Validation: Required; valid DataZone cron expression with single-value minute/hour fields
 
-###### <a name="sagemaker_project_dataSourceDefaults_schedule_timezone"></a>14.4.1.6.2. Property `root > sagemaker > project > dataSourceDefaults > schedule > timezone`
+###### <a name="sagemaker_project_dataSourceDefaults_schedule_timezone"></a>14.4.2.6.2. Property `root > sagemaker > project > dataSourceDefaults > schedule > timezone`
 
 |              |                            |
 | ------------ | -------------------------- |
@@ -9769,7 +10139,7 @@ Must be one of:
 * "US_PACIFIC"
 * "UTC"
 
-#### <a name="sagemaker_project_dataSources"></a>14.4.2. Property `root > sagemaker > project > dataSources`
+#### <a name="sagemaker_project_dataSources"></a>14.4.3. Property `root > sagemaker > project > dataSources`
 
 |                           |                                                                                                            |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -9777,25 +10147,27 @@ Must be one of:
 | **Required**              | No                                                                                                         |
 | **Additional properties** | [Each additional property must conform to the schema](#sagemaker_project_dataSources_additionalProperties) |
 
-**Description:** Data sources to import into the project. Each entry is either a `databaseName`, which
-imports a Glue database and grants the project's environment user Lake Formation read
-permissions on it and its tables, or an `s3`, which creates a DataZone S3 connection and
-grants the project's environment user role IAM read (list and get) on the registered
-bucket and prefix.
+**Description:** Data sources to import into the project. Each entry is a `databaseName`, which imports a
+Glue database and grants the project's environment user Lake Formation read permissions on
+it and its tables; an `s3`, which creates a DataZone S3 connection and grants the project's
+environment user role IAM read (list and get) on the registered bucket and prefix; or a
+`redshift`, which imports Redshift tables and views over a connection declared under
+`connections`.
 
 Use cases: Importing existing Glue databases into SageMaker projects; Onboarding raw S3
-data lake locations into a SMUS project's data catalog; Data asset discovery
+data lake locations into a SMUS project's data catalog; Publishing tables from an existing
+Redshift warehouse as data products
 
-AWS: DataZone data sources with Glue run configuration; DataZone connections with S3
-properties (AWS::DataZone::Connection)
+AWS: DataZone data sources with Glue or Redshift run configuration; DataZone connections
+with S3 properties (AWS::DataZone::Connection)
 
 Validation: Optional; map of data source name to DataSourceProps
 
-| Property                                                   | Pattern | Type   | Deprecated | Definition                       | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------------------------------------------------------- | ------- | ------ | ---------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| - [](#sagemaker_project_dataSources_additionalProperties ) | No      | object | No         | In #/definitions/DataSourceProps | A project data source: either a Glue database or a raw S3 location, plus optional<br />run/publish behavior. Exactly one of \`databaseName\` or \`s3\` is required; this is<br />enforced at synth time (not via the JSON schema, since the mutually-exclusive pair<br />sits alongside other, non-exclusive optional fields here). The inherited<br />\`DataSourceDefaultsProps\` fields (and \`metadataForms\`) only apply to \`databaseName\`<br />entries; setting any of them directly on an \`s3\` entry is a synth-time error, since<br />an \`AWS::DataZone::Connection\` has no equivalent properties. Values an \`s3\` entry<br />inherits from the project's \`dataSourceDefaults\` are silently not applied instead,<br />since a project-level default is not a misconfiguration of the entry itself. |
+| Property                                                   | Pattern | Type   | Deprecated | Definition                       | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------- | ------- | ------ | ---------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [](#sagemaker_project_dataSources_additionalProperties ) | No      | object | No         | In #/definitions/DataSourceProps | A project data source: a Glue database, a raw S3 location or a Redshift connection, plus<br />optional run/publish behavior. Exactly one of \`databaseName\`, \`s3\` or \`redshift\` is<br />required; this is enforced at synth time (not via the JSON schema, since the<br />mutually-exclusive fields sit alongside other, non-exclusive optional fields here). The<br />inherited \`DataSourceDefaultsProps\` fields (and \`metadataForms\`) apply to \`databaseName\` and<br />\`redshift\` entries, except \`autoImportDataQualityResult\`, which is Glue-only. Setting a field<br />directly on an entry it does not apply to is a synth-time error, since the entry's resource<br />has no equivalent property. Values an entry inherits from the project's<br />\`dataSourceDefaults\` are silently not applied instead, since a project-level default is not<br />a misconfiguration of the entry itself. |
 
-##### <a name="sagemaker_project_dataSources_additionalProperties"></a>14.4.2.1. Property `root > sagemaker > project > dataSources > DataSourceProps`
+##### <a name="sagemaker_project_dataSources_additionalProperties"></a>14.4.3.1. Property `root > sagemaker > project > dataSources > DataSourceProps`
 
 |                           |                               |
 | ------------------------- | ----------------------------- |
@@ -9804,29 +10176,32 @@ Validation: Optional; map of data source name to DataSourceProps
 | **Additional properties** | Not allowed                   |
 | **Defined in**            | #/definitions/DataSourceProps |
 
-**Description:** A project data source: either a Glue database or a raw S3 location, plus optional
-run/publish behavior. Exactly one of `databaseName` or `s3` is required; this is
-enforced at synth time (not via the JSON schema, since the mutually-exclusive pair
-sits alongside other, non-exclusive optional fields here). The inherited
-`DataSourceDefaultsProps` fields (and `metadataForms`) only apply to `databaseName`
-entries; setting any of them directly on an `s3` entry is a synth-time error, since
-an `AWS::DataZone::Connection` has no equivalent properties. Values an `s3` entry
-inherits from the project's `dataSourceDefaults` are silently not applied instead,
-since a project-level default is not a misconfiguration of the entry itself.
+**Description:** A project data source: a Glue database, a raw S3 location or a Redshift connection, plus
+optional run/publish behavior. Exactly one of `databaseName`, `s3` or `redshift` is
+required; this is enforced at synth time (not via the JSON schema, since the
+mutually-exclusive fields sit alongside other, non-exclusive optional fields here). The
+inherited `DataSourceDefaultsProps` fields (and `metadataForms`) apply to `databaseName` and
+`redshift` entries, except `autoImportDataQualityResult`, which is Glue-only. Setting a field
+directly on an entry it does not apply to is a synth-time error, since the entry's resource
+has no equivalent property. Values an entry inherits from the project's
+`dataSourceDefaults` are silently not applied instead, since a project-level default is not
+a misconfiguration of the entry itself.
 
-| Property                                                                                                          | Pattern | Type             | Deprecated | Definition                                     | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------------------------------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| - [autoImportDataQualityResult](#sagemaker_project_dataSources_additionalProperties_autoImportDataQualityResult ) | No      | boolean          | No         | -                                              | Whether to automatically import AWS Glue Data Quality results as part of the data<br />source run.<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| - [databaseName](#sagemaker_project_dataSources_additionalProperties_databaseName )                               | No      | string           | No         | -                                              | Glue database name to use as the data source. The project's environment user<br />will be granted Lake Formation read permissions on this database and its tables.<br />Mutually exclusive with \`s3\`.<br /><br />Use cases: Glue database import; Data asset registration<br /><br />AWS: Glue database referenced as a DataZone data source<br /><br />Validation: Exactly one of databaseName or s3 is required; valid Glue database name                                                                                                                                                                                                                                                          |
-| - [enableSetting](#sagemaker_project_dataSources_additionalProperties_enableSetting )                             | No      | enum (of string) | No         | -                                              | Whether the data source is enabled to run.<br /><br />AWS: AWS::DataZone::DataSource EnableSetting<br /><br />Validation: Optional; 'ENABLED' \| 'DISABLED'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| - [filterExpressions](#sagemaker_project_dataSources_additionalProperties_filterExpressions )                     | No      | array            | No         | -                                              | Filter expressions limiting which tables in the Glue database are imported. When<br />omitted, every table in the database is imported.<br /><br />Use cases: Importing a subset of tables from a large shared database<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.RelationalFilterConfigurations[].FilterExpressions<br /><br />Validation: Optional; array of DataSourceFilterExpressionProps                                                                                                                                                                                                                                                                      |
-| - [metadataForms](#sagemaker_project_dataSources_additionalProperties_metadataForms )                             | No      | object           | No         | -                                              | Metadata forms, declared under this project's \`metadataForms\`, to attach to every<br />asset this data source imports. Map key must match a key declared under<br />\`metadataForms\`, must reference an \`ENABLED\` form, and \`content\` must satisfy that<br />form's required fields; only applies to Glue database data sources (a synth-time<br />error on an \`s3\` entry).<br /><br />Use cases: Pre-populating governance metadata on imported assets<br /><br />AWS: AWS::DataZone::DataSource AssetFormsInput<br /><br />Validation: Optional; map of declared metadataForms key to DataSourceMetadataFormProps;<br />max 10 entries; each key must exist in this project's metadataForms |
-| - [publishOnImport](#sagemaker_project_dataSources_additionalProperties_publishOnImport )                         | No      | boolean          | No         | -                                              | Whether assets imported by the data source are automatically published to the<br />project's catalog. When false, imported assets remain in the project inventory<br />and must be published by hand.<br /><br />Use cases: Publish-and-subscribe data mesh models; Automated asset catalog population<br /><br />AWS: AWS::DataZone::DataSource PublishOnImport<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                              |
-| - [recommendation](#sagemaker_project_dataSources_additionalProperties_recommendation )                           | No      | object           | No         | In #/definitions/DataSourceRecommendationProps | Business name generation recommendation configuration for assets this data source<br />imports.<br /><br />AWS: AWS::DataZone::DataSource Recommendation (AWS::DataZone::DataSource RecommendationConfiguration)<br /><br />Validation: Optional; DataSourceRecommendationProps                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| - [s3](#sagemaker_project_dataSources_additionalProperties_s3 )                                                   | No      | object           | No         | In #/definitions/S3DataSourceProps             | S3 location to register as a data source. Mutually exclusive with \`databaseName\`.<br /><br />Use cases: Onboarding raw S3 data lake locations into a SMUS project's data catalog<br /><br />AWS: DataZone connection with S3 properties (AWS::DataZone::Connection)<br /><br />Validation: Exactly one of databaseName or s3 is required                                                                                                                                                                                                                                                                                                                                                             |
-| - [schedule](#sagemaker_project_dataSources_additionalProperties_schedule )                                       | No      | object           | No         | In #/definitions/DataSourceScheduleProps       | Schedule on which the data source runs automatically. When omitted, the data source<br />never runs on its own and must be run manually or via another trigger.<br /><br />Use cases: Automated, recurring metadata import<br /><br />AWS: AWS::DataZone::DataSource Schedule (AWS::DataZone::DataSource ScheduleConfiguration)<br /><br />Validation: Optional; DataSourceScheduleProps                                                                                                                                                                                                                                                                                                               |
+| Property                                                                                                          | Pattern | Type             | Deprecated | Definition                                     | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------- | ------- | ---------------- | ---------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| - [autoImportDataQualityResult](#sagemaker_project_dataSources_additionalProperties_autoImportDataQualityResult ) | No      | boolean          | No         | -                                              | Whether to automatically import AWS Glue Data Quality results as part of the data<br />source run. Glue data sources only.<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult<br /><br />Validation: Optional; boolean; a synth-time error when set directly on an \`s3\` or<br />\`redshift\` entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| - [databaseName](#sagemaker_project_dataSources_additionalProperties_databaseName )                               | No      | string           | No         | -                                              | Glue database name to use as the data source. The project's environment user<br />will be granted Lake Formation read permissions on this database and its tables.<br />Mutually exclusive with \`s3\` and \`redshift\`.<br /><br />Use cases: Glue database import; Data asset registration<br /><br />AWS: Glue database referenced as a DataZone data source<br /><br />Validation: Exactly one of databaseName, s3 or redshift is required; valid Glue database name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| - [enableSetting](#sagemaker_project_dataSources_additionalProperties_enableSetting )                             | No      | enum (of string) | No         | -                                              | Whether the data source is enabled to run.<br /><br />AWS: AWS::DataZone::DataSource EnableSetting<br /><br />Validation: Optional; 'ENABLED' \| 'DISABLED'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| - [filterExpressions](#sagemaker_project_dataSources_additionalProperties_filterExpressions )                     | No      | array            | No         | -                                              | Filter expressions limiting which tables in the Glue database, or in each Redshift<br />schema, are imported. When omitted, every table is imported. On a Redshift data source, a<br />\`relationalFilters\` entry's own \`filterExpressions\` take precedence over this value.<br /><br />Use cases: Importing a subset of tables from a large shared database<br /><br />AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration (or RedshiftRunConfiguration).RelationalFilterConfigurations[].FilterExpressions<br /><br />Validation: Optional; array of DataSourceFilterExpressionProps                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| - [metadataForms](#sagemaker_project_dataSources_additionalProperties_metadataForms )                             | No      | object           | No         | -                                              | Metadata forms, declared under this project's \`metadataForms\`, to attach to every<br />asset this data source imports. Map key must match a key declared under<br />\`metadataForms\`, must reference an \`ENABLED\` form, and \`content\` must satisfy that<br />form's required fields; applies to Glue database and Redshift data sources (a<br />synth-time error on an \`s3\` entry).<br /><br />Use cases: Pre-populating governance metadata on imported assets<br /><br />AWS: AWS::DataZone::DataSource AssetFormsInput<br /><br />Validation: Optional; map of declared metadataForms key to DataSourceMetadataFormProps;<br />max 10 entries; each key must exist in this project's metadataForms                                                                                                                                                                                                                                                                                                                 |
+| - [nameOverride](#sagemaker_project_dataSources_additionalProperties_nameOverride )                               | No      | string           | No         | -                                              | Name to use verbatim, bypassing MDAA naming. For a \`databaseName\` or \`redshift\` entry it is<br />the data source's name, and changing it renames the data source in place. For an \`s3\` entry<br />it is the S3 connection's name, and setting or changing it replaces the connection, giving it<br />a new ID. Connection names are unique per project and a replacement is created before the<br />old connection is deleted, so renaming an \`s3\` entry's key or module while keeping its<br />override must change the override in the same deploy, or remove the old entry in an earlier<br />deploy.<br /><br />Use cases: Business-facing data source and connection names in SageMaker Unified Studio<br /><br />AWS: AWS::DataZone::DataSource Name, or AWS::DataZone::Connection Name for an \`s3\` entry<br /><br />Validation: Optional; 1-256 characters, or for an \`s3\` entry 1-64 characters matching<br />\`^[\w][\w.-]*$\`; unique among the project's data sources (or, for \`s3\`, its connections) |
+| - [publishOnImport](#sagemaker_project_dataSources_additionalProperties_publishOnImport )                         | No      | boolean          | No         | -                                              | Whether assets imported by the data source are automatically published to the<br />project's catalog. When false, imported assets remain in the project inventory<br />and must be published by hand.<br /><br />Use cases: Publish-and-subscribe data mesh models; Automated asset catalog population<br /><br />AWS: AWS::DataZone::DataSource PublishOnImport<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| - [recommendation](#sagemaker_project_dataSources_additionalProperties_recommendation )                           | No      | object           | No         | In #/definitions/DataSourceRecommendationProps | Business name generation recommendation configuration for assets this data source<br />imports.<br /><br />AWS: AWS::DataZone::DataSource Recommendation (AWS::DataZone::DataSource RecommendationConfiguration)<br /><br />Validation: Optional; DataSourceRecommendationProps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| - [redshift](#sagemaker_project_dataSources_additionalProperties_redshift )                                       | No      | object           | No         | In #/definitions/RedshiftDataSourceProps       | Redshift tables and views to import over one of the project's \`connections\`. Imports go<br />through the connection, which supplies the warehouse, database and credentials; no Lake<br />Formation grant is made. Mutually exclusive with \`databaseName\` and \`s3\`. Pointing an<br />existing data source at another connection recreates it. Subscriptions to its assets need<br />\`lakeformation-settings\` \`enableRedshiftManageAccess\` in this account, and the<br />\`AmazonDataZoneProject=<projectId>\` tag on the connection's secret, or they fail at approval.<br /><br />Use cases: Publishing Redshift tables from a bring-your-own warehouse as data products<br /><br />AWS: AWS::DataZone::DataSource of type REDSHIFT (Configuration.RedshiftRunConfiguration)<br /><br />Validation: Exactly one of databaseName, s3 or redshift is required; RedshiftDataSourceProps                                                                                                                                |
+| - [s3](#sagemaker_project_dataSources_additionalProperties_s3 )                                                   | No      | object           | No         | In #/definitions/S3DataSourceProps             | S3 location to register as a data source. Mutually exclusive with \`databaseName\` and<br />\`redshift\`.<br /><br />Use cases: Onboarding raw S3 data lake locations into a SMUS project's data catalog<br /><br />AWS: DataZone connection with S3 properties (AWS::DataZone::Connection)<br /><br />Validation: Exactly one of databaseName, s3 or redshift is required                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| - [schedule](#sagemaker_project_dataSources_additionalProperties_schedule )                                       | No      | object           | No         | In #/definitions/DataSourceScheduleProps       | Schedule on which the data source runs automatically. When omitted, the data source<br />never runs on its own and must be run manually or via another trigger.<br /><br />Use cases: Automated, recurring metadata import<br /><br />AWS: AWS::DataZone::DataSource Schedule (AWS::DataZone::DataSource ScheduleConfiguration)<br /><br />Validation: Optional; DataSourceScheduleProps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_autoImportDataQualityResult"></a>14.4.2.1.1. Property `root > sagemaker > project > dataSources > additionalProperties > autoImportDataQualityResult`
+###### <a name="sagemaker_project_dataSources_additionalProperties_autoImportDataQualityResult"></a>14.4.3.1.1. Property `root > sagemaker > project > dataSources > additionalProperties > autoImportDataQualityResult`
 
 |              |           |
 | ------------ | --------- |
@@ -9835,13 +10210,14 @@ since a project-level default is not a misconfiguration of the entry itself.
 | **Default**  | `true`    |
 
 **Description:** Whether to automatically import AWS Glue Data Quality results as part of the data
-source run.
+source run. Glue data sources only.
 
 AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult
 
-Validation: Optional; boolean
+Validation: Optional; boolean; a synth-time error when set directly on an `s3` or
+`redshift` entry
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_databaseName"></a>14.4.2.1.2. Property `root > sagemaker > project > dataSources > additionalProperties > databaseName`
+###### <a name="sagemaker_project_dataSources_additionalProperties_databaseName"></a>14.4.3.1.2. Property `root > sagemaker > project > dataSources > additionalProperties > databaseName`
 
 |              |          |
 | ------------ | -------- |
@@ -9850,15 +10226,15 @@ Validation: Optional; boolean
 
 **Description:** Glue database name to use as the data source. The project's environment user
 will be granted Lake Formation read permissions on this database and its tables.
-Mutually exclusive with `s3`.
+Mutually exclusive with `s3` and `redshift`.
 
 Use cases: Glue database import; Data asset registration
 
 AWS: Glue database referenced as a DataZone data source
 
-Validation: Exactly one of databaseName or s3 is required; valid Glue database name
+Validation: Exactly one of databaseName, s3 or redshift is required; valid Glue database name
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_enableSetting"></a>14.4.2.1.3. Property `root > sagemaker > project > dataSources > additionalProperties > enableSetting`
+###### <a name="sagemaker_project_dataSources_additionalProperties_enableSetting"></a>14.4.3.1.3. Property `root > sagemaker > project > dataSources > additionalProperties > enableSetting`
 
 |              |                                |
 | ------------ | ------------------------------ |
@@ -9876,7 +10252,7 @@ Must be one of:
 * "DISABLED"
 * "ENABLED"
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_filterExpressions"></a>14.4.2.1.4. Property `root > sagemaker > project > dataSources > additionalProperties > filterExpressions`
+###### <a name="sagemaker_project_dataSources_additionalProperties_filterExpressions"></a>14.4.3.1.4. Property `root > sagemaker > project > dataSources > additionalProperties > filterExpressions`
 
 |              |                                               |
 | ------------ | --------------------------------------------- |
@@ -9884,12 +10260,13 @@ Must be one of:
 | **Required** | No                                            |
 | **Default**  | `"- every table in the database is imported"` |
 
-**Description:** Filter expressions limiting which tables in the Glue database are imported. When
-omitted, every table in the database is imported.
+**Description:** Filter expressions limiting which tables in the Glue database, or in each Redshift
+schema, are imported. When omitted, every table is imported. On a Redshift data source, a
+`relationalFilters` entry's own `filterExpressions` take precedence over this value.
 
 Use cases: Importing a subset of tables from a large shared database
 
-AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.RelationalFilterConfigurations[].FilterExpressions
+AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration (or RedshiftRunConfiguration).RelationalFilterConfigurations[].FilterExpressions
 
 Validation: Optional; array of DataSourceFilterExpressionProps
 
@@ -9905,7 +10282,7 @@ Validation: Optional; array of DataSourceFilterExpressionProps
 | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | [DataSourceFilterExpressionProps](#sagemaker_project_dataSources_additionalProperties_filterExpressions_items) | A filter expression controls only which tables the data source imports into the ... |
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_filterExpressions_items"></a>14.4.2.1.4.1. root > sagemaker > project > dataSources > additionalProperties > filterExpressions > DataSourceFilterExpressionProps
+###### <a name="sagemaker_project_dataSources_additionalProperties_filterExpressions_items"></a>14.4.3.1.4.1. root > sagemaker > project > dataSources > additionalProperties > filterExpressions > DataSourceFilterExpressionProps
 
 |                           |                                                                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -9919,7 +10296,7 @@ catalog; it is not an access boundary. The project's environment user is still g
 Lake Formation read permissions on every table in the database (see `createDataSource`),
 so an `EXCLUDE`d table remains queryable and should not be relied on to hide sensitive data.
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_metadataForms"></a>14.4.2.1.5. Property `root > sagemaker > project > dataSources > additionalProperties > metadataForms`
+###### <a name="sagemaker_project_dataSources_additionalProperties_metadataForms"></a>14.4.3.1.5. Property `root > sagemaker > project > dataSources > additionalProperties > metadataForms`
 
 |                           |                                                                                                                                               |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -9931,8 +10308,8 @@ so an `EXCLUDE`d table remains queryable and should not be relied on to hide sen
 **Description:** Metadata forms, declared under this project's `metadataForms`, to attach to every
 asset this data source imports. Map key must match a key declared under
 `metadataForms`, must reference an `ENABLED` form, and `content` must satisfy that
-form's required fields; only applies to Glue database data sources (a synth-time
-error on an `s3` entry).
+form's required fields; applies to Glue database and Redshift data sources (a
+synth-time error on an `s3` entry).
 
 Use cases: Pre-populating governance metadata on imported assets
 
@@ -9945,7 +10322,7 @@ max 10 entries; each key must exist in this project's metadataForms
 | --------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | -------------------------------------------- | ----------------- |
 | - [](#sagemaker_project_dataSources_additionalProperties_metadataForms_additionalProperties ) | No      | object | No         | In #/definitions/DataSourceMetadataFormProps | -                 |
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_metadataForms_additionalProperties"></a>14.4.2.1.5.1. Property `root > sagemaker > project > dataSources > additionalProperties > metadataForms > DataSourceMetadataFormProps`
+###### <a name="sagemaker_project_dataSources_additionalProperties_metadataForms_additionalProperties"></a>14.4.3.1.5.1. Property `root > sagemaker > project > dataSources > additionalProperties > metadataForms > DataSourceMetadataFormProps`
 
 |                           |                                           |
 | ------------------------- | ----------------------------------------- |
@@ -9958,7 +10335,7 @@ max 10 entries; each key must exist in this project's metadataForms
 | ------------------------------------------------------------------------------------------------------------ | ------- | ------ | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | - [content](#sagemaker_project_dataSources_additionalProperties_metadataForms_additionalProperties_content ) | No      | string | No         | -          | JSON-encoded field values to pre-populate on this form when attached to each asset<br />the data source imports. Must conform to the referenced form type's field schema:<br />every field the form declares \`required: true\` must be present, and every key must<br />match a field the form declares. Validated at synth time.<br /><br />AWS: AWS::DataZone::DataSource FormInput.Content<br /><br />Validation: Optional; JSON string, max 75000 chars; required if the referenced form<br />declares any required fields; keys must match the form's declared fields |
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_metadataForms_additionalProperties_content"></a>14.4.2.1.5.1.1. Property `root > sagemaker > project > dataSources > additionalProperties > metadataForms > additionalProperties > content`
+###### <a name="sagemaker_project_dataSources_additionalProperties_metadataForms_additionalProperties_content"></a>14.4.3.1.5.1.1. Property `root > sagemaker > project > dataSources > additionalProperties > metadataForms > additionalProperties > content`
 
 |              |                                                                                                                      |
 | ------------ | -------------------------------------------------------------------------------------------------------------------- |
@@ -9980,7 +10357,35 @@ declares any required fields; keys must match the form's declared fields
 | -------------- | ----- |
 | **Max length** | 75000 |
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_publishOnImport"></a>14.4.2.1.6. Property `root > sagemaker > project > dataSources > additionalProperties > publishOnImport`
+###### <a name="sagemaker_project_dataSources_additionalProperties_nameOverride"></a>14.4.3.1.6. Property `root > sagemaker > project > dataSources > additionalProperties > nameOverride`
+
+|              |                                                                |
+| ------------ | -------------------------------------------------------------- |
+| **Type**     | `string`                                                       |
+| **Required** | No                                                             |
+| **Default**  | `"- generated from the naming config and the data source key"` |
+
+**Description:** Name to use verbatim, bypassing MDAA naming. For a `databaseName` or `redshift` entry it is
+the data source's name, and changing it renames the data source in place. For an `s3` entry
+it is the S3 connection's name, and setting or changing it replaces the connection, giving it
+a new ID. Connection names are unique per project and a replacement is created before the
+old connection is deleted, so renaming an `s3` entry's key or module while keeping its
+override must change the override in the same deploy, or remove the old entry in an earlier
+deploy.
+
+Use cases: Business-facing data source and connection names in SageMaker Unified Studio
+
+AWS: AWS::DataZone::DataSource Name, or AWS::DataZone::Connection Name for an `s3` entry
+
+Validation: Optional; 1-256 characters, or for an `s3` entry 1-64 characters matching
+`^[\w][\w.-]*$`; unique among the project's data sources (or, for `s3`, its connections)
+
+| Restrictions   |     |
+| -------------- | --- |
+| **Min length** | 1   |
+| **Max length** | 256 |
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_publishOnImport"></a>14.4.3.1.7. Property `root > sagemaker > project > dataSources > additionalProperties > publishOnImport`
 
 |              |                                                             |
 | ------------ | ----------------------------------------------------------- |
@@ -9998,7 +10403,7 @@ AWS: AWS::DataZone::DataSource PublishOnImport
 
 Validation: Optional; boolean
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_recommendation"></a>14.4.2.1.7. Property `root > sagemaker > project > dataSources > additionalProperties > recommendation`
+###### <a name="sagemaker_project_dataSources_additionalProperties_recommendation"></a>14.4.3.1.8. Property `root > sagemaker > project > dataSources > additionalProperties > recommendation`
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -10019,7 +10424,7 @@ Validation: Optional; DataSourceRecommendationProps
 | -------------------------------------------------------------------------------------------------------------------- | ------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | - [enableBusinessNameGeneration](#sagemaker_project_dataSourceDefaults_recommendation_enableBusinessNameGeneration ) | No      | boolean | No         | -          | Whether automatic business name generation is enabled for assets this data source<br />imports.<br /><br />AWS: AWS::DataZone::DataSource RecommendationConfiguration.EnableBusinessNameGeneration<br /><br />Validation: Optional; boolean |
 
-###### <a name="sagemaker_project_dataSourceDefaults_recommendation_enableBusinessNameGeneration"></a>14.4.2.1.7.1. Property `root > sagemaker > project > dataSourceDefaults > recommendation > enableBusinessNameGeneration`
+###### <a name="sagemaker_project_dataSourceDefaults_recommendation_enableBusinessNameGeneration"></a>14.4.3.1.8.1. Property `root > sagemaker > project > dataSourceDefaults > recommendation > enableBusinessNameGeneration`
 
 |              |                              |
 | ------------ | ---------------------------- |
@@ -10034,7 +10439,173 @@ AWS: AWS::DataZone::DataSource RecommendationConfiguration.EnableBusinessNameGen
 
 Validation: Optional; boolean
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_s3"></a>14.4.2.1.8. Property `root > sagemaker > project > dataSources > additionalProperties > s3`
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift"></a>14.4.3.1.9. Property `root > sagemaker > project > dataSources > additionalProperties > redshift`
+
+|                           |                                       |
+| ------------------------- | ------------------------------------- |
+| **Type**                  | `object`                              |
+| **Required**              | No                                    |
+| **Additional properties** | Not allowed                           |
+| **Defined in**            | #/definitions/RedshiftDataSourceProps |
+
+**Description:** Redshift tables and views to import over one of the project's `connections`. Imports go
+through the connection, which supplies the warehouse, database and credentials; no Lake
+Formation grant is made. Mutually exclusive with `databaseName` and `s3`. Pointing an
+existing data source at another connection recreates it. Subscriptions to its assets need
+`lakeformation-settings` `enableRedshiftManageAccess` in this account, and the
+`AmazonDataZoneProject=<projectId>` tag on the connection's secret, or they fail at approval.
+
+Use cases: Publishing Redshift tables from a bring-your-own warehouse as data products
+
+AWS: AWS::DataZone::DataSource of type REDSHIFT (Configuration.RedshiftRunConfiguration)
+
+Validation: Exactly one of databaseName, s3 or redshift is required; RedshiftDataSourceProps
+
+| Property                                                                                               | Pattern | Type   | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------ | ------- | ------ | ---------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| + [connection](#sagemaker_project_dataSources_additionalProperties_redshift_connection )               | No      | string | No         | -          | Key of the project connection to import through.<br /><br />Use cases: Reusing one connection for publishing and subscribing<br /><br />AWS: AWS::DataZone::DataSource ConnectionIdentifier<br /><br />Validation: Required; must match a key in this project's \`connections\`                                                                                                                                                                                                                                                               |
+| - [relationalFilters](#sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters ) | No      | array  | No         | -          | Databases and schemas to import. The database must be the connection's database. Keep<br />schemas that hold this project's subscription targets out of these filters, so that<br />subscribed views are not imported as the project's own assets.<br /><br />Use cases: Publishing one schema of a warehouse; Importing a subset of tables<br /><br />AWS: AWS::DataZone::DataSource Configuration.RedshiftRunConfiguration.RelationalFilterConfigurations<br /><br />Validation: Optional; non-empty array of RedshiftRelationalFilterProps |
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift_connection"></a>14.4.3.1.9.1. Property `root > sagemaker > project > dataSources > additionalProperties > redshift > connection`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** Key of the project connection to import through.
+
+Use cases: Reusing one connection for publishing and subscribing
+
+AWS: AWS::DataZone::DataSource ConnectionIdentifier
+
+Validation: Required; must match a key in this project's `connections`
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters"></a>14.4.3.1.9.2. Property `root > sagemaker > project > dataSources > additionalProperties > redshift > relationalFilters`
+
+|              |                                                 |
+| ------------ | ----------------------------------------------- |
+| **Type**     | `array`                                         |
+| **Required** | No                                              |
+| **Default**  | `"- every schema in the connection's database"` |
+
+**Description:** Databases and schemas to import. The database must be the connection's database. Keep
+schemas that hold this project's subscription targets out of these filters, so that
+subscribed views are not imported as the project's own assets.
+
+Use cases: Publishing one schema of a warehouse; Importing a subset of tables
+
+AWS: AWS::DataZone::DataSource Configuration.RedshiftRunConfiguration.RelationalFilterConfigurations
+
+Validation: Optional; non-empty array of RedshiftRelationalFilterProps
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | 1                  |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                                                       | Description                                         |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [RedshiftRelationalFilterProps](#sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items) | A database/schema filter of a Redshift data source. |
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items"></a>14.4.3.1.9.2.1. root > sagemaker > project > dataSources > additionalProperties > redshift > relationalFilters > RedshiftRelationalFilterProps
+
+|                           |                                             |
+| ------------------------- | ------------------------------------------- |
+| **Type**                  | `object`                                    |
+| **Required**              | No                                          |
+| **Additional properties** | Not allowed                                 |
+| **Defined in**            | #/definitions/RedshiftRelationalFilterProps |
+
+**Description:** A database/schema filter of a Redshift data source.
+
+| Property                                                                                                                       | Pattern | Type   | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------- | ------ | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [databaseName](#sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_databaseName )           | No      | string | No         | -          | Database to import from. DataZone rejects a database other than the connection's, so a<br />mismatch fails synth. Compared case-insensitively, as Redshift folds unquoted identifiers to<br />lower case; the data source uses the connection's spelling.<br /><br />AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.DatabaseName<br /><br />Validation: Optional; must name the connection's \`databaseName\` (case-insensitive) |
+| - [filterExpressions](#sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_filterExpressions ) | No      | array  | No         | -          | Filter expressions limiting which tables and views in the schema are imported. Takes<br />precedence over the data source's (or \`dataSourceDefaults\`') \`filterExpressions\`.<br /><br />AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.FilterExpressions<br /><br />Validation: Optional; array of DataSourceFilterExpressionProps                                                                                            |
+| - [schemaName](#sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_schemaName )               | No      | string | No         | -          | Schema to import from. It must already exist in the connection's database when the module<br />deploys: DataZone checks it when it creates the data source, and the deploy fails otherwise.<br /><br />AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.SchemaName<br /><br />Validation: Optional; 1-128 characters; must exist in the database at deploy time                                                                    |
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_databaseName"></a>14.4.3.1.9.2.1.1. Property `root > sagemaker > project > dataSources > additionalProperties > redshift > relationalFilters > relationalFilters items > databaseName`
+
+|              |                                     |
+| ------------ | ----------------------------------- |
+| **Type**     | `string`                            |
+| **Required** | No                                  |
+| **Default**  | `"- the connection's databaseName"` |
+
+**Description:** Database to import from. DataZone rejects a database other than the connection's, so a
+mismatch fails synth. Compared case-insensitively, as Redshift folds unquoted identifiers to
+lower case; the data source uses the connection's spelling.
+
+AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.DatabaseName
+
+Validation: Optional; must name the connection's `databaseName` (case-insensitive)
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_filterExpressions"></a>14.4.3.1.9.2.1.2. Property `root > sagemaker > project > dataSources > additionalProperties > redshift > relationalFilters > relationalFilters items > filterExpressions`
+
+|              |                                                                                   |
+| ------------ | --------------------------------------------------------------------------------- |
+| **Type**     | `array`                                                                           |
+| **Required** | No                                                                                |
+| **Default**  | `"- the data source's filterExpressions; every table and view when none are set"` |
+
+**Description:** Filter expressions limiting which tables and views in the schema are imported. Takes
+precedence over the data source's (or `dataSourceDefaults`') `filterExpressions`.
+
+AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.FilterExpressions
+
+Validation: Optional; array of DataSourceFilterExpressionProps
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | N/A                |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                                                                                 | Description                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [DataSourceFilterExpressionProps](#sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_filterExpressions_items) | A filter expression controls only which tables the data source imports into the ... |
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_filterExpressions_items"></a>14.4.3.1.9.2.1.2.1. root > sagemaker > project > dataSources > additionalProperties > redshift > relationalFilters > relationalFilters items > filterExpressions > DataSourceFilterExpressionProps
+
+|                           |                                                                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                                      |
+| **Required**              | No                                                                                                                            |
+| **Additional properties** | Not allowed                                                                                                                   |
+| **Same definition as**    | [sagemaker_project_dataSourceDefaults_filterExpressions_items](#sagemaker_project_dataSourceDefaults_filterExpressions_items) |
+
+**Description:** A filter expression controls only which tables the data source imports into the
+catalog; it is not an access boundary. The project's environment user is still granted
+Lake Formation read permissions on every table in the database (see `createDataSource`),
+so an `EXCLUDE`d table remains queryable and should not be relied on to hide sensitive data.
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_redshift_relationalFilters_items_schemaName"></a>14.4.3.1.9.2.1.3. Property `root > sagemaker > project > dataSources > additionalProperties > redshift > relationalFilters > relationalFilters items > schemaName`
+
+|              |                                    |
+| ------------ | ---------------------------------- |
+| **Type**     | `string`                           |
+| **Required** | No                                 |
+| **Default**  | `"- every schema in the database"` |
+
+**Description:** Schema to import from. It must already exist in the connection's database when the module
+deploys: DataZone checks it when it creates the data source, and the deploy fails otherwise.
+
+AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.SchemaName
+
+Validation: Optional; 1-128 characters; must exist in the database at deploy time
+
+| Restrictions   |     |
+| -------------- | --- |
+| **Min length** | 1   |
+| **Max length** | 128 |
+
+###### <a name="sagemaker_project_dataSources_additionalProperties_s3"></a>14.4.3.1.10. Property `root > sagemaker > project > dataSources > additionalProperties > s3`
 
 |                           |                                 |
 | ------------------------- | ------------------------------- |
@@ -10043,13 +10614,14 @@ Validation: Optional; boolean
 | **Additional properties** | Not allowed                     |
 | **Defined in**            | #/definitions/S3DataSourceProps |
 
-**Description:** S3 location to register as a data source. Mutually exclusive with `databaseName`.
+**Description:** S3 location to register as a data source. Mutually exclusive with `databaseName` and
+`redshift`.
 
 Use cases: Onboarding raw S3 data lake locations into a SMUS project's data catalog
 
 AWS: DataZone connection with S3 properties (AWS::DataZone::Connection)
 
-Validation: Exactly one of databaseName or s3 is required
+Validation: Exactly one of databaseName, s3 or redshift is required
 
 | Property                                                                                                                 | Pattern | Type    | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------------ | ------- | ------- | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -10058,7 +10630,7 @@ Validation: Exactly one of databaseName or s3 is required
 | - [registerS3AccessGrantLocation](#sagemaker_project_dataSources_additionalProperties_s3_registerS3AccessGrantLocation ) | No      | boolean | No         | -          | Whether to register an S3 Access Grants location for the connection.<br /><br />AWS: AWS::DataZone::Connection S3Properties.RegisterS3AccessGrantLocation<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                  |
 | - [s3AccessGrantLocationId](#sagemaker_project_dataSources_additionalProperties_s3_s3AccessGrantLocationId )             | No      | string  | No         | -          | S3 Access Grants location ID to associate with the connection.<br /><br />AWS: AWS::DataZone::Connection S3Properties.S3AccessGrantLocationId<br /><br />Validation: Optional; valid S3 Access Grants location ID                                                                                                                                                                                                                   |
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_s3_bucketName"></a>14.4.2.1.8.1. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > bucketName`
+###### <a name="sagemaker_project_dataSources_additionalProperties_s3_bucketName"></a>14.4.3.1.10.1. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > bucketName`
 
 |              |          |
 | ------------ | -------- |
@@ -10073,7 +10645,7 @@ AWS: AWS::DataZone::Connection S3Properties.S3Uri (bucket component)
 
 Validation: Required; valid S3 bucket name, or an `ssm-org:`/`ssm-domain:` reference
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_s3_prefix"></a>14.4.2.1.8.2. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > prefix`
+###### <a name="sagemaker_project_dataSources_additionalProperties_s3_prefix"></a>14.4.3.1.10.2. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > prefix`
 
 |              |          |
 | ------------ | -------- |
@@ -10089,7 +10661,7 @@ AWS: AWS::DataZone::Connection S3Properties.S3Uri (prefix component)
 
 Validation: Optional; S3 key prefix
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_s3_registerS3AccessGrantLocation"></a>14.4.2.1.8.3. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > registerS3AccessGrantLocation`
+###### <a name="sagemaker_project_dataSources_additionalProperties_s3_registerS3AccessGrantLocation"></a>14.4.3.1.10.3. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > registerS3AccessGrantLocation`
 
 |              |           |
 | ------------ | --------- |
@@ -10102,7 +10674,7 @@ AWS: AWS::DataZone::Connection S3Properties.RegisterS3AccessGrantLocation
 
 Validation: Optional; boolean
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_s3_s3AccessGrantLocationId"></a>14.4.2.1.8.4. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > s3AccessGrantLocationId`
+###### <a name="sagemaker_project_dataSources_additionalProperties_s3_s3AccessGrantLocationId"></a>14.4.3.1.10.4. Property `root > sagemaker > project > dataSources > additionalProperties > s3 > s3AccessGrantLocationId`
 
 |              |          |
 | ------------ | -------- |
@@ -10115,7 +10687,7 @@ AWS: AWS::DataZone::Connection S3Properties.S3AccessGrantLocationId
 
 Validation: Optional; valid S3 Access Grants location ID
 
-###### <a name="sagemaker_project_dataSources_additionalProperties_schedule"></a>14.4.2.1.9. Property `root > sagemaker > project > dataSources > additionalProperties > schedule`
+###### <a name="sagemaker_project_dataSources_additionalProperties_schedule"></a>14.4.3.1.11. Property `root > sagemaker > project > dataSources > additionalProperties > schedule`
 
 |                           |                                              |
 | ------------------------- | -------------------------------------------- |
@@ -10139,7 +10711,7 @@ Validation: Optional; DataSourceScheduleProps
 | + [schedule](#sagemaker_project_dataSourceDefaults_schedule_schedule ) | No      | string           | No         | -          | Cron expression for the data source run schedule, e.g. \`cron(0 6 * * ? *)\`. DataZone's<br />cron grammar only accepts a single value in the minute and hour fields (no lists,<br />ranges, or step values, e.g. an every-6-hours step); such expressions pass synth<br />but fail at deploy.<br /><br />AWS: AWS::DataZone::DataSource ScheduleConfiguration.Schedule<br /><br />Validation: Required; valid DataZone cron expression with single-value minute/hour fields |
 | - [timezone](#sagemaker_project_dataSourceDefaults_schedule_timezone ) | No      | enum (of string) | No         | -          | Timezone the schedule is evaluated in, e.g. \`UTC\`, \`US_EASTERN\`.<br /><br />AWS: AWS::DataZone::DataSource ScheduleConfiguration.Timezone<br /><br />Validation: Optional; valid DataZone Timezone enum value                                                                                                                                                                                                                                                            |
 
-###### <a name="sagemaker_project_dataSourceDefaults_schedule_schedule"></a>14.4.2.1.9.1. Property `root > sagemaker > project > dataSourceDefaults > schedule > schedule`
+###### <a name="sagemaker_project_dataSourceDefaults_schedule_schedule"></a>14.4.3.1.11.1. Property `root > sagemaker > project > dataSourceDefaults > schedule > schedule`
 
 |              |          |
 | ------------ | -------- |
@@ -10155,7 +10727,7 @@ AWS: AWS::DataZone::DataSource ScheduleConfiguration.Schedule
 
 Validation: Required; valid DataZone cron expression with single-value minute/hour fields
 
-###### <a name="sagemaker_project_dataSourceDefaults_schedule_timezone"></a>14.4.2.1.9.2. Property `root > sagemaker > project > dataSourceDefaults > schedule > timezone`
+###### <a name="sagemaker_project_dataSourceDefaults_schedule_timezone"></a>14.4.3.1.11.2. Property `root > sagemaker > project > dataSourceDefaults > schedule > timezone`
 
 |              |                            |
 | ------------ | -------------------------- |
@@ -10235,7 +10807,7 @@ Must be one of:
 * "US_PACIFIC"
 * "UTC"
 
-#### <a name="sagemaker_project_domainUnit"></a>14.4.3. Property `root > sagemaker > project > domainUnit`
+#### <a name="sagemaker_project_domainUnit"></a>14.4.4. Property `root > sagemaker > project > domainUnit`
 
 |              |          |
 | ------------ | -------- |
@@ -10250,7 +10822,7 @@ AWS: DataZone domain unit for project placement
 
 Validation: Optional; slash-delimited domain unit path
 
-#### <a name="sagemaker_project_environmentConfigs"></a>14.4.4. Property `root > sagemaker > project > environmentConfigs`
+#### <a name="sagemaker_project_environmentConfigs"></a>14.4.5. Property `root > sagemaker > project > environmentConfigs`
 
 |                           |                                                                                                                   |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -10270,7 +10842,7 @@ Validation: Optional; map of environment name to ProjectEnvironmentConfiguration
 | ----------------------------------------------------------------- | ------- | ------ | ---------- | ------------------------------------------------ | ----------------- |
 | - [](#sagemaker_project_environmentConfigs_additionalProperties ) | No      | object | No         | In #/definitions/ProjectEnvironmentConfiguration | -                 |
 
-##### <a name="sagemaker_project_environmentConfigs_additionalProperties"></a>14.4.4.1. Property `root > sagemaker > project > environmentConfigs > ProjectEnvironmentConfiguration`
+##### <a name="sagemaker_project_environmentConfigs_additionalProperties"></a>14.4.5.1. Property `root > sagemaker > project > environmentConfigs > ProjectEnvironmentConfiguration`
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -10284,7 +10856,7 @@ Validation: Optional; map of environment name to ProjectEnvironmentConfiguration
 | - [environmentId](#sagemaker_project_environmentConfigs_additionalProperties_environmentId ) | No      | string | No         | -          | ID of an already-provisioned DataZone environment to target for this configuration,<br />in place of addressing it by its configuration name. Required once the environment<br />exists, since DataZone rejects an update that still addresses it by configuration<br />name alone.<br /><br />The first deploy that creates this entry also resolves the environment's live ID and<br />publishes it to an SSM parameter at<br />\`<naming.ssmPath>/project/<name>-env-<configKey>/environment-id\`, within a short retry<br />budget - best-effort, and a one-time attempt: the underlying custom resource has no<br />way to tell CloudFormation to invoke it again on a later deploy, since none of its<br />own properties change between deploys. If the environment is still provisioning once<br />that budget runs out (environments commonly take several minutes), the parameter is<br />left holding a placeholder (\`UNRESOLVED\`) rather than a real ID, permanently, until<br />something else (e.g. a config change prompting the resource to run again) causes a<br />re-resolution. Check the parameter's actual value - or look the ID up directly via<br />\`aws datazone list-environments\` - before pointing this property at it with an<br />\`ssm:<path>\` config value. Leave unset for first-time environment provisioning.<br /><br />Use cases: Updating environment parameters, or making any other change (including<br />\`nameOverride\`), on an already-deployed project whose environments are ACTIVE<br /><br />AWS: AWS::DataZone::Project UserParameters EnvironmentId<br /><br />Validation: Optional; leave unset for first-time environment provisioning, where<br />\`environmentConfigurationName\` is required instead. Find the value via the<br />DataZone/SMUS console, \`aws datazone list-environments\`, or the published SSM<br />parameter described above. |
 | - [parameters](#sagemaker_project_environmentConfigs_additionalProperties_parameters )       | No      | object | No         | -          | -                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
-###### <a name="sagemaker_project_environmentConfigs_additionalProperties_environmentId"></a>14.4.4.1.1. Property `root > sagemaker > project > environmentConfigs > additionalProperties > environmentId`
+###### <a name="sagemaker_project_environmentConfigs_additionalProperties_environmentId"></a>14.4.5.1.1. Property `root > sagemaker > project > environmentConfigs > additionalProperties > environmentId`
 
 |              |          |
 | ------------ | -------- |
@@ -10319,7 +10891,7 @@ Validation: Optional; leave unset for first-time environment provisioning, where
 DataZone/SMUS console, `aws datazone list-environments`, or the published SSM
 parameter described above.
 
-###### <a name="sagemaker_project_environmentConfigs_additionalProperties_parameters"></a>14.4.4.1.2. Property `root > sagemaker > project > environmentConfigs > additionalProperties > parameters`
+###### <a name="sagemaker_project_environmentConfigs_additionalProperties_parameters"></a>14.4.5.1.2. Property `root > sagemaker > project > environmentConfigs > additionalProperties > parameters`
 
 |                           |                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -10331,14 +10903,14 @@ parameter described above.
 | ------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#sagemaker_project_environmentConfigs_additionalProperties_parameters_additionalProperties ) | No      | string | No         | -          | -                 |
 
-###### <a name="sagemaker_project_environmentConfigs_additionalProperties_parameters_additionalProperties"></a>14.4.4.1.2.1. Property `root > sagemaker > project > environmentConfigs > additionalProperties > parameters > additionalProperties`
+###### <a name="sagemaker_project_environmentConfigs_additionalProperties_parameters_additionalProperties"></a>14.4.5.1.2.1. Property `root > sagemaker > project > environmentConfigs > additionalProperties > parameters > additionalProperties`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="sagemaker_project_glossaries"></a>14.4.5. Property `root > sagemaker > project > glossaries`
+#### <a name="sagemaker_project_glossaries"></a>14.4.6. Property `root > sagemaker > project > glossaries`
 
 |                           |                                                                                                           |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -10364,7 +10936,7 @@ Validation: Optional; map of glossary name to GlossaryProps
 | --------------------------------------------------------- | ------- | ------ | ---------- | ------------------------------ | ----------------- |
 | - [](#sagemaker_project_glossaries_additionalProperties ) | No      | object | No         | In #/definitions/GlossaryProps | -                 |
 
-##### <a name="sagemaker_project_glossaries_additionalProperties"></a>14.4.5.1. Property `root > sagemaker > project > glossaries > GlossaryProps`
+##### <a name="sagemaker_project_glossaries_additionalProperties"></a>14.4.6.1. Property `root > sagemaker > project > glossaries > GlossaryProps`
 
 |                           |                             |
 | ------------------------- | --------------------------- |
@@ -10379,7 +10951,7 @@ Validation: Optional; map of glossary name to GlossaryProps
 | - [status](#sagemaker_project_glossaries_additionalProperties_status )           | No      | enum (of string) | No         | -          | Glossary status. DISABLED glossaries are retained but not attachable.<br /><br />Use cases: Staged glossary rollout; Temporarily retiring a glossary<br /><br />AWS: DataZone glossary status<br /><br />Validation: Optional; 'ENABLED' \| 'DISABLED'                                                                                                                                                                   |
 | - [terms](#sagemaker_project_glossaries_additionalProperties_terms )             | No      | object           | No         | -          | Terms to create under this glossary. The map key is used as the term's stable<br />identifier and is the name referenced by a form field's \`glossaryId\` as<br />\`"<glossaryName>.<termName>"\`.<br /><br />Use cases: Standardized business terminology; Terms linked to metadata form fields<br /><br />AWS: DataZone business glossary terms<br /><br />Validation: Optional; map of term name to GlossaryTermProps |
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_description"></a>14.4.5.1.1. Property `root > sagemaker > project > glossaries > additionalProperties > description`
+###### <a name="sagemaker_project_glossaries_additionalProperties_description"></a>14.4.6.1.1. Property `root > sagemaker > project > glossaries > additionalProperties > description`
 
 |              |          |
 | ------------ | -------- |
@@ -10394,7 +10966,7 @@ AWS: DataZone glossary description
 
 Validation: Optional; string
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_status"></a>14.4.5.1.2. Property `root > sagemaker > project > glossaries > additionalProperties > status`
+###### <a name="sagemaker_project_glossaries_additionalProperties_status"></a>14.4.6.1.2. Property `root > sagemaker > project > glossaries > additionalProperties > status`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -10414,7 +10986,7 @@ Must be one of:
 * "DISABLED"
 * "ENABLED"
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_terms"></a>14.4.5.1.3. Property `root > sagemaker > project > glossaries > additionalProperties > terms`
+###### <a name="sagemaker_project_glossaries_additionalProperties_terms"></a>14.4.6.1.3. Property `root > sagemaker > project > glossaries > additionalProperties > terms`
 
 |                           |                                                                                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -10437,7 +11009,7 @@ Validation: Optional; map of term name to GlossaryTermProps
 | ------------------------------------------------------------------------------------ | ------- | ------ | ---------- | ---------------------------------- | ----------------- |
 | - [](#sagemaker_project_glossaries_additionalProperties_terms_additionalProperties ) | No      | object | No         | In #/definitions/GlossaryTermProps | -                 |
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties"></a>14.4.5.1.3.1. Property `root > sagemaker > project > glossaries > additionalProperties > terms > GlossaryTermProps`
+###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties"></a>14.4.6.1.3.1. Property `root > sagemaker > project > glossaries > additionalProperties > terms > GlossaryTermProps`
 
 |                           |                                 |
 | ------------------------- | ------------------------------- |
@@ -10453,7 +11025,7 @@ Validation: Optional; map of term name to GlossaryTermProps
 | - [relatesTo](#sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_relatesTo )     | No      | array of string  | No         | -          | Other declared terms this term "is a type of" (DataZone's \`termRelations.isA\`).<br />Each entry is a bare \`"<termName>"\` for a term in this same glossary, or<br />\`"<glossaryName>.<termName>"\` for a term in another glossary declared by the same<br />project; a bare entry matching no declared term is passed through as a literal,<br />pre-existing term ID. SageMaker Unified Studio shows the inverse relationship<br />("Has Types") on the related term automatically.<br /><br />This \`MdaaDatazoneGlossary\` construct only validates this field (count,<br />self-reference) - it never resolves a reference or creates the DataZone<br />relationship itself. Resolving names and creating the relationship (via a<br />follow-up \`MdaaDatazoneGlossaryTermRelations\`, since a related term may belong to<br />a different, independently-constructed glossary) is done by the L3 layer<br />(\`SagemakerProjectL3Construct\`); a plain \`MdaaDatazoneGlossary\` consumer that sets<br />\`relatesTo\` directly gets no relationship in DataZone unless it also builds that<br />wiring itself.<br /><br />Validation: Optional; array of string; max 10 entries; no self-reference; rejects<br />cycles across declared terms (enforced by the L3 layer) |
 | - [status](#sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_status )           | No      | enum (of string) | No         | -          | Term status. DISABLED terms are retained but not attachable to assets or fields.<br /><br />Validation: Optional; 'ENABLED' \| 'DISABLED'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_description"></a>14.4.5.1.3.1.1. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > description`
+###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_description"></a>14.4.6.1.3.1.1. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > description`
 
 |              |          |
 | ------------ | -------- |
@@ -10469,7 +11041,7 @@ Validation: Optional; string; max 1024 chars
 | -------------- | ---- |
 | **Max length** | 1024 |
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_readme"></a>14.4.5.1.3.1.2. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > readme`
+###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_readme"></a>14.4.6.1.3.1.2. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > readme`
 
 |              |          |
 | ------------ | -------- |
@@ -10486,7 +11058,7 @@ Validation: Optional; string; max 4096 chars
 | -------------- | ---- |
 | **Max length** | 4096 |
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_relatesTo"></a>14.4.5.1.3.1.3. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > relatesTo`
+###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_relatesTo"></a>14.4.6.1.3.1.3. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > relatesTo`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -10524,14 +11096,14 @@ cycles across declared terms (enforced by the L3 layer)
 | ---------------------------------------------------------------------------------------------------------------- | ----------- |
 | [relatesTo items](#sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_relatesTo_items) | -           |
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_relatesTo_items"></a>14.4.5.1.3.1.3.1. root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > relatesTo > relatesTo items
+###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_relatesTo_items"></a>14.4.6.1.3.1.3.1. root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > relatesTo > relatesTo items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_status"></a>14.4.5.1.3.1.4. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > status`
+###### <a name="sagemaker_project_glossaries_additionalProperties_terms_additionalProperties_status"></a>14.4.6.1.3.1.4. Property `root > sagemaker > project > glossaries > additionalProperties > terms > additionalProperties > status`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -10547,7 +11119,7 @@ Must be one of:
 * "DISABLED"
 * "ENABLED"
 
-#### <a name="sagemaker_project_groups"></a>14.4.6. Property `root > sagemaker > project > groups`
+#### <a name="sagemaker_project_groups"></a>14.4.7. Property `root > sagemaker > project > groups`
 
 |                           |                                                                                                       |
 | ------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -10568,14 +11140,14 @@ Validation: Optional; map of ID to group config name; names must exist in module
 | ----------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#sagemaker_project_groups_additionalProperties ) | No      | string | No         | -          | -                 |
 
-##### <a name="sagemaker_project_groups_additionalProperties"></a>14.4.6.1. Property `root > sagemaker > project > groups > additionalProperties`
+##### <a name="sagemaker_project_groups_additionalProperties"></a>14.4.7.1. Property `root > sagemaker > project > groups > additionalProperties`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="sagemaker_project_metadataForms"></a>14.4.7. Property `root > sagemaker > project > metadataForms`
+#### <a name="sagemaker_project_metadataForms"></a>14.4.8. Property `root > sagemaker > project > metadataForms`
 
 |                           |                                                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -10599,7 +11171,7 @@ Validation: Optional; map of form name to MetadataFormProps; form name must be a
 | ------------------------------------------------------------ | ------- | ------ | ---------- | ---------------------------------- | ----------------- |
 | - [](#sagemaker_project_metadataForms_additionalProperties ) | No      | object | No         | In #/definitions/MetadataFormProps | -                 |
 
-##### <a name="sagemaker_project_metadataForms_additionalProperties"></a>14.4.7.1. Property `root > sagemaker > project > metadataForms > MetadataFormProps`
+##### <a name="sagemaker_project_metadataForms_additionalProperties"></a>14.4.8.1. Property `root > sagemaker > project > metadataForms > MetadataFormProps`
 
 |                           |                                 |
 | ------------------------- | ------------------------------- |
@@ -10614,7 +11186,7 @@ Validation: Optional; map of form name to MetadataFormProps; form name must be a
 | + [fields](#sagemaker_project_metadataForms_additionalProperties_fields )           | No      | object           | No         | -          | Field definitions for the form. Each entry becomes a member of the generated<br />Smithy structure; declaration order is preserved.<br /><br />Use cases: Custom metadata attributes; Required governance fields; Searchable attributes<br /><br />AWS: Smithy structure members in a DataZone form type model<br /><br />Validation: Required; non-empty map of field name to FormFieldProps |
 | - [status](#sagemaker_project_metadataForms_additionalProperties_status )           | No      | enum (of string) | No         | -          | Form type status. DISABLED form types are retained but not attachable.<br /><br />Use cases: Staged form rollout; Temporarily retiring a form<br /><br />AWS: DataZone form type status<br /><br />Validation: Optional; 'ENABLED' \| 'DISABLED'                                                                                                                                              |
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_description"></a>14.4.7.1.1. Property `root > sagemaker > project > metadataForms > additionalProperties > description`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_description"></a>14.4.8.1.1. Property `root > sagemaker > project > metadataForms > additionalProperties > description`
 
 |              |          |
 | ------------ | -------- |
@@ -10629,7 +11201,7 @@ AWS: DataZone form type description
 
 Validation: Optional; string
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields"></a>14.4.7.1.2. Property `root > sagemaker > project > metadataForms > additionalProperties > fields`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields"></a>14.4.8.1.2. Property `root > sagemaker > project > metadataForms > additionalProperties > fields`
 
 |                           |                                                                                                                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -10650,7 +11222,7 @@ Validation: Required; non-empty map of field name to FormFieldProps
 | ---------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ------------------------------- | ----------------- |
 | - [](#sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties ) | No      | object | No         | In #/definitions/FormFieldProps | -                 |
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties"></a>14.4.7.1.2.1. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > FormFieldProps`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties"></a>14.4.8.1.2.1. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > FormFieldProps`
 
 |                           |                              |
 | ------------------------- | ---------------------------- |
@@ -10667,7 +11239,7 @@ Validation: Required; non-empty map of field name to FormFieldProps
 | - [searchable](#sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_searchable )   | No      | array of enum (of string) | No         | -          | Search indexing modes for the field, annotated via \`@amazon.datazone#searchable\`.<br />LEXICAL enables stemmed/partial matches (disables semantic search); TECHNICAL<br />indexes for technical identifier search. Omit for no explicit indexing.<br /><br />Validation: Optional; array of 'LEXICAL' \| 'TECHNICAL'                                                                                                                                                                                                                          |
 | + [type](#sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_type )               | No      | enum (of string)          | No         | -          | Smithy prelude type for the field (e.g. String, Boolean, Integer).<br /><br />Validation: Required; one of String \| Boolean \| Integer \| Long \| Float \| Double \| Timestamp                                                                                                                                                                                                                                                                                                                                                                 |
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_description"></a>14.4.7.1.2.1.1. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > description`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_description"></a>14.4.8.1.2.1.1. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > description`
 
 |              |                      |
 | ------------ | -------------------- |
@@ -10680,7 +11252,7 @@ trait. Lets stewards see what the field means when the form is attached to an as
 
 Validation: Optional; string
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_glossaryId"></a>14.4.7.1.2.1.2. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > glossaryId`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_glossaryId"></a>14.4.8.1.2.1.2. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > glossaryId`
 
 |              |          |
 | ------------ | -------- |
@@ -10697,7 +11269,7 @@ until deploy.
 Validation: Optional; valid DataZone glossary ID (unless resolved from a
 deploy-time `glossaries` reference)
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_required"></a>14.4.7.1.2.1.3. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > required`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_required"></a>14.4.8.1.2.1.3. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > required`
 
 |              |           |
 | ------------ | --------- |
@@ -10710,7 +11282,7 @@ form is attached to an asset.
 
 Validation: Optional; boolean
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_searchable"></a>14.4.7.1.2.1.4. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > searchable`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_searchable"></a>14.4.8.1.2.1.4. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > searchable`
 
 |              |                             |
 | ------------ | --------------------------- |
@@ -10735,7 +11307,7 @@ Validation: Optional; array of 'LEXICAL' | 'TECHNICAL'
 | ---------------------------------------------------------------------------------------------------------------------- | ----------- |
 | [searchable items](#sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_searchable_items) | -           |
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_searchable_items"></a>14.4.7.1.2.1.4.1. root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > searchable > searchable items
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_searchable_items"></a>14.4.8.1.2.1.4.1. root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > searchable > searchable items
 
 |              |                    |
 | ------------ | ------------------ |
@@ -10746,7 +11318,7 @@ Must be one of:
 * "LEXICAL"
 * "TECHNICAL"
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_type"></a>14.4.7.1.2.1.5. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > type`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_fields_additionalProperties_type"></a>14.4.8.1.2.1.5. Property `root > sagemaker > project > metadataForms > additionalProperties > fields > additionalProperties > type`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -10766,7 +11338,7 @@ Must be one of:
 * "String"
 * "Timestamp"
 
-###### <a name="sagemaker_project_metadataForms_additionalProperties_status"></a>14.4.7.1.3. Property `root > sagemaker > project > metadataForms > additionalProperties > status`
+###### <a name="sagemaker_project_metadataForms_additionalProperties_status"></a>14.4.8.1.3. Property `root > sagemaker > project > metadataForms > additionalProperties > status`
 
 |              |                    |
 | ------------ | ------------------ |
@@ -10786,7 +11358,7 @@ Must be one of:
 * "DISABLED"
 * "ENABLED"
 
-#### <a name="sagemaker_project_nameOverride"></a>14.4.8. Property `root > sagemaker > project > nameOverride`
+#### <a name="sagemaker_project_nameOverride"></a>14.4.9. Property `root > sagemaker > project > nameOverride`
 
 |              |          |
 | ------------ | -------- |
@@ -10803,7 +11375,7 @@ AWS: AWS::DataZone::Project Name
 Validation: Optional; 1-64 chars matching `^[\w -]+$` (spaces and mixed case
 allowed); must be unique within the DataZone domain.
 
-#### <a name="sagemaker_project_ownerGroups"></a>14.4.9. Property `root > sagemaker > project > ownerGroups`
+#### <a name="sagemaker_project_ownerGroups"></a>14.4.10. Property `root > sagemaker > project > ownerGroups`
 
 |                           |                                                                                                            |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -10825,14 +11397,14 @@ Validation: Optional; map of ID to group config name; names must exist in module
 | ---------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#sagemaker_project_ownerGroups_additionalProperties ) | No      | string | No         | -          | -                 |
 
-##### <a name="sagemaker_project_ownerGroups_additionalProperties"></a>14.4.9.1. Property `root > sagemaker > project > ownerGroups > additionalProperties`
+##### <a name="sagemaker_project_ownerGroups_additionalProperties"></a>14.4.10.1. Property `root > sagemaker > project > ownerGroups > additionalProperties`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="sagemaker_project_ownerUsers"></a>14.4.10. Property `root > sagemaker > project > ownerUsers`
+#### <a name="sagemaker_project_ownerUsers"></a>14.4.11. Property `root > sagemaker > project > ownerUsers`
 
 |                           |                                                                                                           |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -10854,14 +11426,14 @@ Validation: Optional; map of ID to user config name; names must exist in module 
 | --------------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#sagemaker_project_ownerUsers_additionalProperties ) | No      | string | No         | -          | -                 |
 
-##### <a name="sagemaker_project_ownerUsers_additionalProperties"></a>14.4.10.1. Property `root > sagemaker > project > ownerUsers > additionalProperties`
+##### <a name="sagemaker_project_ownerUsers_additionalProperties"></a>14.4.11.1. Property `root > sagemaker > project > ownerUsers > additionalProperties`
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="sagemaker_project_profileName"></a>14.4.11. Property `root > sagemaker > project > profileName`
+#### <a name="sagemaker_project_profileName"></a>14.4.12. Property `root > sagemaker > project > profileName`
 
 |              |          |
 | ------------ | -------- |
@@ -10877,7 +11449,271 @@ AWS: DataZone project profile reference
 
 Validation: Required; string; must match a key in projectProfiles config
 
-#### <a name="sagemaker_project_users"></a>14.4.12. Property `root > sagemaker > project > users`
+#### <a name="sagemaker_project_subscriptionTargets"></a>14.4.13. Property `root > sagemaker > project > subscriptionTargets`
+
+|                           |                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Type**                  | `object`                                                                                                           |
+| **Required**              | No                                                                                                                 |
+| **Additional properties** | [Each additional property must conform to the schema](#sagemaker_project_subscriptionTargets_additionalProperties) |
+
+**Description:** Redshift subscription targets, telling DataZone where to materialize Redshift tables this
+project subscribes to. Each entry creates one subscription target in the project's Tooling
+environment, bound to one schema of a declared connection's database; approved
+subscriptions land there as views. Needs Redshift permissions on the account's
+manage-access role (`lakeformation-settings` `enableRedshiftManageAccess`), or grants fail
+at subscription approval time rather than at deploy.
+
+Use cases: Subscribing to Redshift data products of other domains; Materializing
+subscribed tables next to the project's own tables
+
+AWS: AWS::DataZone::SubscriptionTarget (RedshiftServerlessSubscriptionTargetType or RedshiftSubscriptionTargetType)
+
+Validation: Optional; map of target name to RedshiftSubscriptionTargetProps; each must
+reference a connection with `authentication.type: secret`; no two targets on the same
+database and schema; a target's schema must not be covered by one of the project's
+Redshift data sources
+
+| Property                                                           | Pattern | Type   | Deprecated | Definition                                       | Title/Description                                                |
+| ------------------------------------------------------------------ | ------- | ------ | ---------- | ------------------------------------------------ | ---------------------------------------------------------------- |
+| - [](#sagemaker_project_subscriptionTargets_additionalProperties ) | No      | object | No         | In #/definitions/RedshiftSubscriptionTargetProps | A Redshift subscription target on a declared project connection. |
+
+##### <a name="sagemaker_project_subscriptionTargets_additionalProperties"></a>14.4.13.1. Property `root > sagemaker > project > subscriptionTargets > RedshiftSubscriptionTargetProps`
+
+|                           |                                               |
+| ------------------------- | --------------------------------------------- |
+| **Type**                  | `object`                                      |
+| **Required**              | No                                            |
+| **Additional properties** | Not allowed                                   |
+| **Defined in**            | #/definitions/RedshiftSubscriptionTargetProps |
+
+**Description:** A Redshift subscription target on a declared project connection.
+
+| Property                                                                                                    | Pattern | Type   | Deprecated | Definition                   | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | ------- | ------ | ---------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [applicableAssetTypes](#sagemaker_project_subscriptionTargets_additionalProperties_applicableAssetTypes ) | No      | array  | No         | -                            | Asset types the target accepts.<br /><br />AWS: AWS::DataZone::SubscriptionTarget ApplicableAssetTypes<br /><br />Validation: Optional; non-empty array of 'RedshiftTableAssetType' \| 'RedshiftViewAssetType'                                                                                                                                                                                                                                                                                                                                    |
+| + [connection](#sagemaker_project_subscriptionTargets_additionalProperties_connection )                     | No      | string | No         | -                            | Key of the project connection supplying the workgroup or cluster, the database and the<br />secret. The connection must use \`authentication.type: secret\`.<br /><br />AWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig (Redshift config form)<br /><br />Validation: Required; must match a key in this project's \`connections\`                                                                                                                                                                                                |
+| - [manageAccessRole](#sagemaker_project_subscriptionTargets_additionalProperties_manageAccessRole )         | No      | object | No         | In #/definitions/MdaaRoleRef | Role DataZone assumes to fulfill subscriptions into this target. Needs Redshift and Secrets<br />Manager permissions, which \`lakeformation-settings\` \`enableRedshiftManageAccess\` grants to<br />its manage-access role.<br /><br />Use cases: Using a manage-access role other than the account's lakeformation-settings one<br /><br />AWS: AWS::DataZone::SubscriptionTarget ManageAccessRole<br /><br />Validation: Optional; MdaaRoleRef                                                                                                 |
+| - [nameOverride](#sagemaker_project_subscriptionTargets_additionalProperties_nameOverride )                 | No      | string | No         | -                            | Subscription target name to use verbatim, bypassing MDAA naming. Shown to subscribers when<br />they pick where a subscription lands. Changing it renames the target in place.<br /><br />Use cases: Business-facing subscription target names<br /><br />AWS: AWS::DataZone::SubscriptionTarget Name<br /><br />Validation: Optional; 1-256 characters; unique among the project's subscription targets                                                                                                                                          |
+| + [schemaName](#sagemaker_project_subscriptionTargets_additionalProperties_schemaName )                     | No      | string | No         | -                            | Schema in the connection's database where subscribed tables are materialized as views.<br />DataZone binds a subscription target to one database and schema, so subscribing into<br />several schemas needs one target each. Changing it updates the target in place.<br /><br />Use cases: Keeping each producer domain's subscribed tables in their own schema<br /><br />AWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig content schemaName<br /><br />Validation: Required; non-empty; unique per database within the project |
+
+###### <a name="sagemaker_project_subscriptionTargets_additionalProperties_applicableAssetTypes"></a>14.4.13.1.1. Property `root > sagemaker > project > subscriptionTargets > additionalProperties > applicableAssetTypes`
+
+|              |                                                         |
+| ------------ | ------------------------------------------------------- |
+| **Type**     | `array`                                                 |
+| **Required** | No                                                      |
+| **Default**  | `"['RedshiftTableAssetType', 'RedshiftViewAssetType']"` |
+
+**Description:** Asset types the target accepts.
+
+AWS: AWS::DataZone::SubscriptionTarget ApplicableAssetTypes
+
+Validation: Optional; non-empty array of 'RedshiftTableAssetType' | 'RedshiftViewAssetType'
+
+|                      | Array restrictions |
+| -------------------- | ------------------ |
+| **Min items**        | 1                  |
+| **Max items**        | N/A                |
+| **Items unicity**    | False              |
+| **Additional items** | False              |
+| **Tuple validation** | See below          |
+
+| Each item of this array must be                                                                                         | Description                                              |
+| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [RedshiftSubscriptionAssetType](#sagemaker_project_subscriptionTargets_additionalProperties_applicableAssetTypes_items) | An asset type a Redshift subscription target can accept. |
+
+###### <a name="sagemaker_project_subscriptionTargets_additionalProperties_applicableAssetTypes_items"></a>14.4.13.1.1.1. root > sagemaker > project > subscriptionTargets > additionalProperties > applicableAssetTypes > RedshiftSubscriptionAssetType
+
+|                |                                             |
+| -------------- | ------------------------------------------- |
+| **Type**       | `enum (of string)`                          |
+| **Required**   | No                                          |
+| **Defined in** | #/definitions/RedshiftSubscriptionAssetType |
+
+**Description:** An asset type a Redshift subscription target can accept.
+
+Must be one of:
+* "RedshiftTableAssetType"
+* "RedshiftViewAssetType"
+
+###### <a name="sagemaker_project_subscriptionTargets_additionalProperties_connection"></a>14.4.13.1.2. Property `root > sagemaker > project > subscriptionTargets > additionalProperties > connection`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** Key of the project connection supplying the workgroup or cluster, the database and the
+secret. The connection must use `authentication.type: secret`.
+
+AWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig (Redshift config form)
+
+Validation: Required; must match a key in this project's `connections`
+
+###### <a name="sagemaker_project_subscriptionTargets_additionalProperties_manageAccessRole"></a>14.4.13.1.3. Property `root > sagemaker > project > subscriptionTargets > additionalProperties > manageAccessRole`
+
+|                           |                                                                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Type**                  | `object`                                                                                                                      |
+| **Required**              | No                                                                                                                            |
+| **Additional properties** | Not allowed                                                                                                                   |
+| **Default**               | `"- the lakeformation-settings manage-access role, read from SSM at /lakeformation-settings/datazone-manage-access-role-arn"` |
+| **Defined in**            | #/definitions/MdaaRoleRef                                                                                                     |
+
+**Description:** Role DataZone assumes to fulfill subscriptions into this target. Needs Redshift and Secrets
+Manager permissions, which `lakeformation-settings` `enableRedshiftManageAccess` grants to
+its manage-access role.
+
+Use cases: Using a manage-access role other than the account's lakeformation-settings one
+
+AWS: AWS::DataZone::SubscriptionTarget ManageAccessRole
+
+Validation: Optional; MdaaRoleRef
+
+| Property                                        | Pattern | Type    | Deprecated | Definition | Title/Description                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------- | ------- | ------- | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| - [arn](#dataAdminRoles_items_arn )             | No      | string  | No         | -          | Full IAM role ARN for cross-account role references and explicit role identification.<br /><br />Use cases: Cross-account role references; Explicit role binding; Multi-account deployments<br /><br />AWS: Full IAM role ARN (arn:aws:iam::ACCOUNT:role/ROLE-NAME)<br /><br />Validation: Optional; must be a valid IAM role ARN if provided                                                    |
+| - [id](#dataAdminRoles_items_id )               | No      | string  | No         | -          | IAM role unique identifier for role resolution using the role's AWS-generated ID.<br /><br />Use cases: Stable role references; Role resolution by unique ID; Immutable role binding<br /><br />AWS: IAM role unique ID (e.g., AROA...)<br /><br />Validation: Optional; must be a valid IAM role unique ID if provided                                                                          |
+| - [immutable](#dataAdminRoles_items_immutable ) | No      | boolean | No         | -          | Flag indicating whether the referenced role should be treated as immutable and not modified by MDAA operations.<br /><br />Use cases: Pre-existing role protection; Externally managed roles; Read-only role references<br /><br />AWS: Controls whether MDAA attaches policies or modifies the referenced IAM role<br /><br />Validation: Optional boolean; defaults to false                   |
+| - [name](#dataAdminRoles_items_name )           | No      | string  | No         | -          | IAM role name for role resolution within the same AWS account.<br /><br />Use cases: Same-account role references; Role name-based resolution; Local IAM role binding<br /><br />AWS: IAM role name resolved via GetRole within the deployment account<br /><br />Validation: Optional; must be a valid IAM role name; mutually preferred with arn/id for resolution                             |
+| - [refId](#dataAdminRoles_items_refId )         | No      | string  | No         | -          | Unique identifier for the role reference within a configuration scope, enabling role lookup and deduplication.<br /><br />Use cases: Role reference identification; Configuration deduplication; Role lookup key<br /><br />AWS: Logical identifier for IAM role references within MDAA configuration<br /><br />Validation: Optional; must be unique within the configuration scope if provided |
+| - [sso](#dataAdminRoles_items_sso )             | No      | boolean | No         | -          | Flag indicating the role should be resolved as an AWS SSO auto-generated role.<br /><br />Use cases: AWS IAM Identity Center integration; SSO permission set role binding; Federated access<br /><br />AWS: Resolves role via AWS SSO/Identity Center auto-generated role naming convention<br /><br />Validation: Optional boolean; defaults to false                                           |
+
+###### <a name="dataAdminRoles_items_arn"></a>14.4.13.1.3.1. Property `root > dataAdminRoles > dataAdminRoles items > arn`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** Full IAM role ARN for cross-account role references and explicit role identification.
+
+Use cases: Cross-account role references; Explicit role binding; Multi-account deployments
+
+AWS: Full IAM role ARN (arn:aws:iam::ACCOUNT:role/ROLE-NAME)
+
+Validation: Optional; must be a valid IAM role ARN if provided
+
+###### <a name="dataAdminRoles_items_id"></a>14.4.13.1.3.2. Property `root > dataAdminRoles > dataAdminRoles items > id`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** IAM role unique identifier for role resolution using the role's AWS-generated ID.
+
+Use cases: Stable role references; Role resolution by unique ID; Immutable role binding
+
+AWS: IAM role unique ID (e.g., AROA...)
+
+Validation: Optional; must be a valid IAM role unique ID if provided
+
+###### <a name="dataAdminRoles_items_immutable"></a>14.4.13.1.3.3. Property `root > dataAdminRoles > dataAdminRoles items > immutable`
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `boolean` |
+| **Required** | No        |
+
+**Description:** Flag indicating whether the referenced role should be treated as immutable and not modified by MDAA operations.
+
+Use cases: Pre-existing role protection; Externally managed roles; Read-only role references
+
+AWS: Controls whether MDAA attaches policies or modifies the referenced IAM role
+
+Validation: Optional boolean; defaults to false
+
+###### <a name="dataAdminRoles_items_name"></a>14.4.13.1.3.4. Property `root > dataAdminRoles > dataAdminRoles items > name`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** IAM role name for role resolution within the same AWS account.
+
+Use cases: Same-account role references; Role name-based resolution; Local IAM role binding
+
+AWS: IAM role name resolved via GetRole within the deployment account
+
+Validation: Optional; must be a valid IAM role name; mutually preferred with arn/id for resolution
+
+###### <a name="dataAdminRoles_items_refId"></a>14.4.13.1.3.5. Property `root > dataAdminRoles > dataAdminRoles items > refId`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | No       |
+
+**Description:** Unique identifier for the role reference within a configuration scope, enabling role lookup and deduplication.
+
+Use cases: Role reference identification; Configuration deduplication; Role lookup key
+
+AWS: Logical identifier for IAM role references within MDAA configuration
+
+Validation: Optional; must be unique within the configuration scope if provided
+
+###### <a name="dataAdminRoles_items_sso"></a>14.4.13.1.3.6. Property `root > dataAdminRoles > dataAdminRoles items > sso`
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `boolean` |
+| **Required** | No        |
+
+**Description:** Flag indicating the role should be resolved as an AWS SSO auto-generated role.
+
+Use cases: AWS IAM Identity Center integration; SSO permission set role binding; Federated access
+
+AWS: Resolves role via AWS SSO/Identity Center auto-generated role naming convention
+
+Validation: Optional boolean; defaults to false
+
+###### <a name="sagemaker_project_subscriptionTargets_additionalProperties_nameOverride"></a>14.4.13.1.4. Property `root > sagemaker > project > subscriptionTargets > additionalProperties > nameOverride`
+
+|              |                                                           |
+| ------------ | --------------------------------------------------------- |
+| **Type**     | `string`                                                  |
+| **Required** | No                                                        |
+| **Default**  | `"- generated from the naming config and the target key"` |
+
+**Description:** Subscription target name to use verbatim, bypassing MDAA naming. Shown to subscribers when
+they pick where a subscription lands. Changing it renames the target in place.
+
+Use cases: Business-facing subscription target names
+
+AWS: AWS::DataZone::SubscriptionTarget Name
+
+Validation: Optional; 1-256 characters; unique among the project's subscription targets
+
+| Restrictions   |     |
+| -------------- | --- |
+| **Min length** | 1   |
+| **Max length** | 256 |
+
+###### <a name="sagemaker_project_subscriptionTargets_additionalProperties_schemaName"></a>14.4.13.1.5. Property `root > sagemaker > project > subscriptionTargets > additionalProperties > schemaName`
+
+|              |          |
+| ------------ | -------- |
+| **Type**     | `string` |
+| **Required** | Yes      |
+
+**Description:** Schema in the connection's database where subscribed tables are materialized as views.
+DataZone binds a subscription target to one database and schema, so subscribing into
+several schemas needs one target each. Changing it updates the target in place.
+
+Use cases: Keeping each producer domain's subscribed tables in their own schema
+
+AWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig content schemaName
+
+Validation: Required; non-empty; unique per database within the project
+
+| Restrictions   |   |
+| -------------- | - |
+| **Min length** | 1 |
+
+#### <a name="sagemaker_project_users"></a>14.4.14. Property `root > sagemaker > project > users`
 
 |                           |                                                                                                      |
 | ------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -10898,7 +11734,7 @@ Validation: Optional; map of ID to user config name; names must exist in module 
 | ---------------------------------------------------- | ------- | ------ | ---------- | ---------- | ----------------- |
 | - [](#sagemaker_project_users_additionalProperties ) | No      | string | No         | -          | -                 |
 
-##### <a name="sagemaker_project_users_additionalProperties"></a>14.4.12.1. Property `root > sagemaker > project > users > additionalProperties`
+##### <a name="sagemaker_project_users_additionalProperties"></a>14.4.14.1. Property `root > sagemaker > project > users > additionalProperties`
 
 |              |          |
 | ------------ | -------- |

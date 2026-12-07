@@ -9,6 +9,9 @@ import { ConfigurationElement } from '@aws-mdaa/config';
 import { MdaaStringParameter } from '@aws-mdaa/construct';
 import { NagSuppressions } from 'cdk-nag';
 import {
+  checkUniqueResourceNames,
+  dataZoneResourceName,
+  generatedDataSourceName,
   DomainConfig,
   MdaaDatazoneEnvironment,
   MdaaDatazoneEnvironmentProps,
@@ -234,6 +237,22 @@ export interface DatabaseProps {
 
   /** Auto-create SageMaker data sources for this database. */
   readonly createSagemakerDatasource?: boolean;
+
+  /**
+   * Name to use verbatim for the data source created by `createDatazoneDatasource` or
+   * `createSagemakerDatasource`, bypassing MDAA naming. Separate from `verbatimName`, which
+   * names the Glue database itself. Changing it renames the data source in place.
+   *
+   * Use cases: Business-facing data source names in SageMaker Unified Studio or DataZone
+   *
+   * AWS: AWS::DataZone::DataSource Name
+   *
+   * Validation: Optional; 1-256 characters; unique among the project's data sources, including
+   * `sagemaker.project.dataSources`; only used with createDatazoneDatasource or createSagemakerDatasource
+   *
+   * @default - generated from the naming config and the database key
+   */
+  readonly datasourceNameOverride?: string;
 
   /** Auto-create Glue Crawler for this database. */
   readonly crawler?: DatabaseCrawlerProps;
@@ -661,6 +680,15 @@ interface DatazoneResources {
   readonly envUserRoleArn?: string;
   /** Only set in SMUS (sagemaker) mode, from the project's own `dataSourceDefaults`. */
   readonly dataSourceDefaults?: DataSourceDefaultsProps;
+}
+
+/** Internal, non-jsii-exported options for `createDataZoneDatasource`. */
+interface CreateDatabaseDatasourceOptions {
+  readonly databaseName: string;
+  readonly databaseResourceName: string;
+  readonly database: CfnDatabase;
+  readonly datazoneResources?: DatazoneResources;
+  readonly nameOverride?: string;
 }
 
 export class DataOpsProjectL3Construct extends MdaaL3Construct {
@@ -1336,6 +1364,7 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     securityConfiguration: SecurityConfiguration,
     datazoneResources?: DatazoneResources,
   ) {
+    this.checkDatasourceNames(databases);
     // Build our databases
     Object.entries(databases).forEach(entry => {
       const databaseName = entry[0];
@@ -1360,7 +1389,13 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
       });
 
       if (databaseProps.createDatazoneDatasource || databaseProps.createSagemakerDatasource) {
-        this.createDataZoneDatasource(databaseName, dbResourceName, database, datazoneResources);
+        this.createDataZoneDatasource({
+          databaseName,
+          databaseResourceName: dbResourceName,
+          database,
+          datazoneResources,
+          nameOverride: databaseProps.datasourceNameOverride,
+        });
       }
 
       // Use LF Access Control L3 Contruct to create LF grants and Resource Links for the database
@@ -1412,12 +1447,30 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
     new MdaaCfnCrawler(database, 'crawler', crawlerProps);
   }
 
-  private createDataZoneDatasource(
-    databaseName: string,
-    databaseResourceName: string,
-    database: CfnDatabase,
-    datazoneResources?: DatazoneResources,
-  ) {
+  /**
+   * Fails synth when two data sources of the project would get the same name: database data
+   * sources and `sagemaker.project.dataSources` entries that are data sources (not `s3`
+   * connections), each named by its override or by MDAA naming from its key.
+   */
+  private checkDatasourceNames(databases: NamedDatabaseProps): void {
+    const generatedName = (key: string) => generatedDataSourceName(this.props.naming, key);
+    const databaseEntries = Object.entries(databases)
+      .filter(([, props]) => props.createDatazoneDatasource || props.createSagemakerDatasource)
+      .map(([key, props]) => ({
+        entry: `databases.${key}`,
+        name: props.datasourceNameOverride ?? generatedName(key),
+      }));
+    const projectEntries = Object.entries(this.props.sagemaker?.project.dataSources ?? {})
+      .filter(([, props]) => !props.s3)
+      .map(([key, props]) => ({
+        entry: `sagemaker.project.dataSources.${key}`,
+        name: props.nameOverride ?? generatedName(key),
+      }));
+    checkUniqueResourceNames('DataOps project', 'data source', [...databaseEntries, ...projectEntries]);
+  }
+
+  private createDataZoneDatasource(options: CreateDatabaseDatasourceOptions) {
+    const { databaseName, databaseResourceName, database, datazoneResources, nameOverride } = options;
     if (!datazoneResources) {
       throw new Error('DataZone/SageMaker Project must be defined if creating a DataZone Data Source');
     }
@@ -1430,7 +1483,12 @@ export class DataOpsProjectL3Construct extends MdaaL3Construct {
       domainIdentifier: datazoneResources.datazoneProject.project.attrDomainId,
       environmentIdentifier: datazoneResources.datazoneEnvId, //Not required for SMUS projects
       connectionIdentifier: datazoneResources.glueConnectionId, //Need to pass glue connection id for SMUS projects
-      name: this.props.naming.withResourceType(MdaaResourceType.DATAZONE_DATASOURCE).resourceName(databaseName),
+      name: dataZoneResourceName({
+        resourceType: 'dataSource',
+        context: `Database '${databaseName}' data source`,
+        generatedName: generatedDataSourceName(this.props.naming, databaseName),
+        nameOverride,
+      }),
       projectIdentifier: datazoneResources.datazoneProject.project.attrId,
       type: 'glue',
       publishOnImport: resolved.publishOnImport,

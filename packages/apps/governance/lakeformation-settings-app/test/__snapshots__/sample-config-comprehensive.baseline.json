@@ -103,6 +103,18 @@
                 ":iam::aws:policy/service-role/AmazonDataZoneGlueManageAccessRolePolicy"
               ]
             ]
+          },
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition"
+                },
+                ":iam::aws:policy/service-role/AmazonDataZoneRedshiftManageAccessRolePolicy"
+              ]
+            ]
           }
         ],
         "RoleName": "test-org-test-env-test-domain-test-lakeformation-setti--39c0c0e0",
@@ -134,7 +146,17 @@
           "rules_to_suppress": [
             {
               "reason": "[MDAA:@aws-mdaa/governance/lakeformation-settings-l3-construct/lib/lakeformation-settings-l3-construct.ts] Permissions are restricted to this AWS Account.",
-              "id": "AwsSolutions-IAM4"
+              "id": "AwsSolutions-IAM4",
+              "applies_to": [
+                "Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AmazonDataZoneGlueManageAccessRolePolicy"
+              ]
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/governance/lakeformation-settings-l3-construct/lib/lakeformation-settings-l3-construct.ts] AmazonDataZoneRedshiftManageAccessRolePolicy is the AWS managed policy DataZone requires on a manage-access role to grant subscribed Redshift tables (https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonDataZoneRedshiftManageAccessRolePolicy.html); it is attached only with enableRedshiftManageAccess, and its statement scoping is defined and maintained by AWS.",
+              "id": "AwsSolutions-IAM4",
+              "applies_to": [
+                "Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AmazonDataZoneRedshiftManageAccessRolePolicy"
+              ]
             }
           ]
         }
@@ -213,6 +235,160 @@
           "Fn::GetAtt": [
             "constructdatazonemanageaccessrole6EE1C157",
             "Arn"
+          ]
+        }
+      }
+    },
+    "constructdatazoneredshiftmanageaccesspolicy338D5DC6": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-lakeformation-setti--57c76d44",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "secretsmanager:GetSecretValue",
+                "secretsmanager:DescribeSecret"
+              ],
+              "Condition": {
+                "Null": {
+                  "aws:ResourceTag/AmazonDataZoneDomain": "false"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:secretsmanager:test-region:test-account:secret:*",
+              "Sid": "ReadDataZoneRedshiftSecrets"
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:DescribeKey"
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "secretsmanager.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:kms:test-region:test-account:key/*",
+              "Sid": "DecryptDataZoneRedshiftSecrets"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "constructdatazonemanageaccessrole6EE1C157"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/governance/lakeformation-settings-l3-construct/lib/lakeformation-settings-l3-construct.ts] Connection secrets and their customer-managed KMS keys are owned outside MDAA and not known at synth, so resources are every secret and every key in this account and region. secretsmanager:GetSecretValue and secretsmanager:DescribeSecret are further limited to secrets tagged with a DataZone domain (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html); kms:Decrypt and kms:DescribeKey to calls made through Secrets Manager via kms:ViaService (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html). Opt-in via enableRedshiftManageAccess.",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.*:secretsmanager:.*:secret:\\*$/"
+                },
+                {
+                  "regex": "/^Resource::arn:.*:kms:.*:key\\/\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "constructdatazoneredshiftmanageaccesspolicymanagedpolicydatazoneredshiftmanageaccessarnssm646DE136": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-lakeformation-settings-main/managed-policy/datazone-redshift-manage-access/arn",
+        "Tags": {
+          "mdaa_cdk_app": "lakeformation-settings",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-lakeformation-settings-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "constructdatazoneredshiftmanageaccesspolicy338D5DC6"
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/governance/lakeformation-settings-l3-construct/lib/lakeformation-settings-l3-construct.ts] Connection secrets and their customer-managed KMS keys are owned outside MDAA and not known at synth, so resources are every secret and every key in this account and region. secretsmanager:GetSecretValue and secretsmanager:DescribeSecret are further limited to secrets tagged with a DataZone domain (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html); kms:Decrypt and kms:DescribeKey to calls made through Secrets Manager via kms:ViaService (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html). Opt-in via enableRedshiftManageAccess.",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.*:secretsmanager:.*:secret:\\*$/"
+                },
+                {
+                  "regex": "/^Resource::arn:.*:kms:.*:key\\/\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "constructdatazoneredshiftmanageaccesspolicymanagedpolicydatazoneredshiftmanageaccessnamessmCDDC4D32": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-lakeformation-settings-main/managed-policy/datazone-redshift-manage-access/name",
+        "Tags": {
+          "mdaa_cdk_app": "lakeformation-settings",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-lakeformation-settings-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "constructdatazoneredshiftmanageaccesspolicy338D5DC6"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/governance/lakeformation-settings-l3-construct/lib/lakeformation-settings-l3-construct.ts] Connection secrets and their customer-managed KMS keys are owned outside MDAA and not known at synth, so resources are every secret and every key in this account and region. secretsmanager:GetSecretValue and secretsmanager:DescribeSecret are further limited to secrets tagged with a DataZone domain (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecretsmanager.html); kms:Decrypt and kms:DescribeKey to calls made through Secrets Manager via kms:ViaService (https://docs.aws.amazon.com/service-authorization/latest/reference/list_awskeymanagementservice.html). Opt-in via enableRedshiftManageAccess.",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.*:secretsmanager:.*:secret:\\*$/"
+                },
+                {
+                  "regex": "/^Resource::arn:.*:kms:.*:key\\/\\*$/"
+                }
+              ]
+            }
           ]
         }
       }
@@ -2649,6 +2825,42 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-lakeformation-settings-main:role:datazonemanageaccess:name"
+      }
+    },
+    "constructdatazoneredshiftmanageaccesspolicymanagedpolicydatazoneredshiftmanageaccessarnout67B248FA": {
+      "Value": {
+        "Ref": "constructdatazoneredshiftmanageaccesspolicy338D5DC6"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-lakeformation-settings-main:managed-policy:datazoneredshiftmanageaccess:arn"
+      }
+    },
+    "constructdatazoneredshiftmanageaccesspolicymanagedpolicydatazoneredshiftmanageaccessnameout8DEFA430": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "constructdatazoneredshiftmanageaccesspolicy338D5DC6"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-lakeformation-settings-main:managed-policy:datazoneredshiftmanageaccess:name"
       }
     },
     "customlakeformationsettingshandlerfunctionlambdalakeformationsettingshandlernameoutA9F217C0": {

@@ -67,6 +67,25 @@ describe('MDAA Compliance Stack Tests', () => {
                 s3AccessGrantLocationId: 'compliance-access-grant-location-id',
               },
             },
+            'compliance-redshift-source': {
+              redshift: { connection: 'compliance-redshift', relationalFilters: [{ schemaName: 'compliance_gold' }] },
+            },
+          },
+          connections: {
+            'compliance-redshift': {
+              redshift: {
+                workgroupName: 'compliance-wg',
+                host: 'compliance-wg.test-account.test-region.redshift-serverless.amazonaws.com',
+                databaseName: 'dev',
+                authentication: {
+                  secretArn: 'arn:test-partition:secretsmanager:test-region:test-account:secret:compliance-secret',
+                  secretKmsKeyArn: 'arn:test-partition:kms:test-region:test-account:key/compliance-key-id',
+                },
+              },
+            },
+          },
+          subscriptionTargets: {
+            'compliance-target': { connection: 'compliance-redshift', schemaName: 'compliance_sub' },
           },
         },
       },

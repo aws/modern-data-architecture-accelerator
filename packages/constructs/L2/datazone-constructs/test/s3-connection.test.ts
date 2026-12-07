@@ -44,6 +44,34 @@ describe('MdaaDatazoneS3Connection', () => {
     });
   });
 
+  it('uses nameOverride verbatim as the connection name', () => {
+    new MdaaDatazoneS3Connection(testApp.testStack, 'test-connection', {
+      naming: testApp.naming,
+      name: 'test-source',
+      nameOverride: 'raw_landing',
+      domainIdentifier: 'test-domain-id',
+      projectIdentifier: 'test-project-id',
+      bucketName: 'test-bucket',
+    });
+
+    const template = Template.fromStack(testApp.testStack);
+    template.hasResourceProperties('AWS::DataZone::Connection', { Name: 'raw_landing' });
+  });
+
+  it('rejects an invalid nameOverride', () => {
+    expect(
+      () =>
+        new MdaaDatazoneS3Connection(testApp.testStack, 'test-connection', {
+          naming: testApp.naming,
+          name: 'test-source',
+          nameOverride: 'raw landing',
+          domainIdentifier: 'test-domain-id',
+          projectIdentifier: 'test-project-id',
+          bucketName: 'test-bucket',
+        }),
+    ).toThrow(/^S3 connection 'test-source': nameOverride 'raw landing' is invalid/);
+  });
+
   it('should default to the whole bucket when prefix is omitted', () => {
     new MdaaDatazoneS3Connection(testApp.testStack, 'test-connection', {
       naming: testApp.naming,

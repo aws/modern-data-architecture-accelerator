@@ -644,7 +644,7 @@ describe('SagemakerProjectL3Construct', () => {
           },
         },
       });
-    }).toThrow(/specify exactly one of 'databaseName' or 's3'/);
+    }).toThrow(/specify exactly one of 'databaseName', 's3' or 'redshift'/);
   });
 
   it('throws when a dataSource specifies both databaseName and s3', () => {
@@ -675,7 +675,7 @@ describe('SagemakerProjectL3Construct', () => {
           },
         },
       });
-    }).toThrow(/specify exactly one of 'databaseName' or 's3'/);
+    }).toThrow(/specify exactly one of 'databaseName', 's3' or 'redshift'/);
   });
 
   it('forwards publishOnImport, enableSetting, schedule, recommendation and filterExpressions to the DataSource', () => {
@@ -1224,7 +1224,7 @@ describe('SagemakerProjectL3Construct', () => {
           },
         },
       });
-    }).toThrow(/\[metadataForms\] only apply to Glue \('databaseName'\) data sources/);
+    }).toThrow(/\[metadataForms\] only apply to Glue \('databaseName'\) and Redshift \('redshift'\) data sources/);
   });
 
   it('throws listing every Glue-only field set directly on an s3 data source', () => {

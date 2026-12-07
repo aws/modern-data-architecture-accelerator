@@ -163,7 +163,10 @@
           "rules_to_suppress": [
             {
               "reason": "[MDAA:@aws-mdaa/governance/lakeformation-settings-l3-construct/lib/lakeformation-settings-l3-construct.ts] Permissions are restricted to this AWS Account.",
-              "id": "AwsSolutions-IAM4"
+              "id": "AwsSolutions-IAM4",
+              "applies_to": [
+                "Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AmazonDataZoneGlueManageAccessRolePolicy"
+              ]
             }
           ]
         }

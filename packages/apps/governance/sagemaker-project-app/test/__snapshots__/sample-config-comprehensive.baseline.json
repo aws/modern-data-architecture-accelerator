@@ -5,6 +5,46 @@
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/test-org/test-domain/caef-bootstrap/role-helper-service-token"
     },
+    "SsmParameterValuetestorgsharedcustomerredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/customer-redshift/workgroup-name"
+    },
+    "SsmParameterValuetestorgsharedcustomerredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/customer-redshift/host"
+    },
+    "SsmParameterValuetestorgsharedcustomerredshiftsecretarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/customer-redshift/secret-arn"
+    },
+    "SsmParameterValuetestorgsharedcustomerredshiftsecretkmskeyarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/customer-redshift/secret-kms-key-arn"
+    },
+    "SsmParameterValuetestorgsharedlegacyredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/legacy-redshift/host"
+    },
+    "SsmParameterValuetestorgsharedlegacyredshiftaccessrolearnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/legacy-redshift/access-role-arn"
+    },
+    "SsmParameterValuetestorgsharedsandboxredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/sandbox-redshift/host"
+    },
+    "SsmParameterValuetestorgsharedanalyticsredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/analytics-redshift/workgroup-name"
+    },
+    "SsmParameterValuetestorgsharedanalyticsredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/analytics-redshift/host"
+    },
+    "SsmParameterValuetestorgsharedanalyticsredshiftsecretarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/shared/analytics-redshift/secret-arn"
+    },
     "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1": {
       "Type": "AWS::SSM::Parameter::Value<String>",
       "Default": "/test-org/test-domain/test-module/domain/test-sus-domain/config/id"
@@ -40,6 +80,10 @@
     "sagemakerprojectdomainconfigparserssmgluecatalogresourcearns2174ECBD": {
       "Type": "AWS::SSM::Parameter::Value<List<String>>",
       "Default": "/test-org/test-domain/test-module/domain/test-sus-domain/config/glue_catalog_resource_arns"
+    },
+    "SsmParameterValuelakeformationsettingsdatazonemanageaccessrolearnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/lakeformation-settings/datazone-manage-access-role-arn"
     },
     "BootstrapVersion": {
       "Type": "AWS::SSM::Parameter::Value<String>",
@@ -1161,6 +1205,332 @@
       "UpdateReplacePolicy": "Delete",
       "DeletionPolicy": "Delete"
     },
+    "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftconnectionA7190846": {
+      "Type": "AWS::DataZone::Connection",
+      "Properties": {
+        "Description": "Customer domain warehouse",
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+            "environmentId"
+          ]
+        },
+        "Name": "CustomerWarehouse",
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "Id"
+          ]
+        },
+        "Props": {
+          "RedshiftProperties": {
+            "Credentials": {
+              "SecretArn": {
+                "Ref": "SsmParameterValuetestorgsharedcustomerredshiftsecretarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+              }
+            },
+            "DatabaseName": "dev",
+            "Host": {
+              "Ref": "SsmParameterValuetestorgsharedcustomerredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter"
+            },
+            "Port": 5439,
+            "Storage": {
+              "WorkgroupName": {
+                "Ref": "SsmParameterValuetestorgsharedcustomerredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftgrantrolePolicyAEC5BE20": {
+      "Type": "AWS::IAM::Policy",
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "secretsmanager.",
+                        {
+                          "Ref": "AWS::Region"
+                        },
+                        ".amazonaws.com"
+                      ]
+                    ]
+                  }
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "SsmParameterValuetestorgsharedcustomerredshiftsecretkmskeyarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "PolicyName": "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftgrantrolePolicyAEC5BE20",
+        "Roles": [
+          {
+            "Fn::Select": [
+              1,
+              {
+                "Fn::Split": [
+                  "/",
+                  {
+                    "Fn::Select": [
+                      5,
+                      {
+                        "Fn::Split": [
+                          ":",
+                          {
+                            "Fn::GetAtt": [
+                              "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+                              "userRoleArn"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/datazone-constructs/lib/redshift-connection.ts] Inline policy is specific to this role and the single KMS key encrypting this connection secret: the grant is applied via role.addToPrincipalPolicy() on a role imported with Role.fromRoleArn(..., { mutable: true }), which necessarily produces a role-scoped inline policy, and it is removed with the connection.",
+              "id": "NIST.800.53.R5-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/datazone-constructs/lib/redshift-connection.ts] Inline policy is specific to this role and the single KMS key encrypting this connection secret: the grant is applied via role.addToPrincipalPolicy() on a role imported with Role.fromRoleArn(..., { mutable: true }), which necessarily produces a role-scoped inline policy, and it is removed with the connection.",
+              "id": "HIPAA.Security-IAMNoInlinePolicy"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/datazone-constructs/lib/redshift-connection.ts] Inline policy is specific to this role and the single KMS key encrypting this connection secret: the grant is applied via role.addToPrincipalPolicy() on a role imported with Role.fromRoleArn(..., { mutable: true }), which necessarily produces a role-scoped inline policy, and it is removed with the connection.",
+              "id": "PCI.DSS.321-IAMNoInlinePolicy"
+            }
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectioncustomerredshiftconnectionidssm81766DE8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-full-connection-customer-redshift/connection-id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftconnectionA7190846",
+            "ConnectionId"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftanalystsconnection1DEA052A": {
+      "Type": "AWS::DataZone::Connection",
+      "Properties": {
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnableTrustedIdentityPropagation": true,
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+            "environmentId"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-m--238e2a8d",
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "Id"
+          ]
+        },
+        "Props": {
+          "RedshiftProperties": {
+            "DatabaseName": "dev",
+            "Host": {
+              "Ref": "SsmParameterValuetestorgsharedcustomerredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter"
+            },
+            "Port": 5439,
+            "Storage": {
+              "WorkgroupName": {
+                "Ref": "SsmParameterValuetestorgsharedcustomerredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectioncustomerredshiftanalystsconnectionidssm6090288A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-full-connection-customer-redshift-analysts/connection-id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftanalystsconnection1DEA052A",
+            "ConnectionId"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullconnectionlegacyclusterconnection355B343D": {
+      "Type": "AWS::DataZone::Connection",
+      "Properties": {
+        "AwsLocation": {
+          "AccessRole": {
+            "Ref": "SsmParameterValuetestorgsharedlegacyredshiftaccessrolearnC96584B6F00A464EAD1953AFF4B05118Parameter"
+          }
+        },
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+            "environmentId"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-ma-56f8a52b",
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "Id"
+          ]
+        },
+        "Props": {
+          "RedshiftProperties": {
+            "DatabaseName": "legacy",
+            "Host": {
+              "Ref": "SsmParameterValuetestorgsharedlegacyredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter"
+            },
+            "Port": 5440,
+            "Storage": {
+              "ClusterName": "legacy-cluster"
+            }
+          }
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectionlegacyclusterconnectionidssm5BE56675": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-full-connection-legacy-cluster/connection-id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullconnectionlegacyclusterconnection355B343D",
+            "ConnectionId"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullconnectionsandboxredshiftconnection844CA58A": {
+      "Type": "AWS::DataZone::Connection",
+      "Properties": {
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+            "environmentId"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-m--4ec10934",
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "Id"
+          ]
+        },
+        "Props": {
+          "RedshiftProperties": {
+            "Credentials": {
+              "UsernamePassword": {
+                "Password": "{{resolve:secretsmanager:sandbox-redshift-password:SecretString:password}}",
+                "Username": "sandbox_user"
+              }
+            },
+            "DatabaseName": "sandbox",
+            "Host": {
+              "Ref": "SsmParameterValuetestorgsharedsandboxredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter"
+            },
+            "Port": 5439,
+            "Storage": {
+              "WorkgroupName": "sandbox-workgroup"
+            }
+          }
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectionsandboxredshiftconnectionidssm24D0DEE6": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-full-connection-sandbox-redshift/connection-id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullconnectionsandboxredshiftconnection844CA58A",
+            "ConnectionId"
+          ]
+        }
+      }
+    },
     "sagemakerprojectprojecttestprojectfulltestsourcedatazonedatasource4A4BDFB2": {
       "Type": "AWS::DataZone::DataSource",
       "Properties": {
@@ -1399,7 +1769,7 @@
             "environmentId"
           ]
         },
-        "Name": "test-org-test-env-test-domain-test-sagemaker-project-ma-34e7de13",
+        "Name": "raw_landing",
         "ProjectIdentifier": {
           "Fn::GetAtt": [
             "sagemakerprojectprojecttestprojectfullprojectC620150B",
@@ -1534,6 +1904,236 @@
             }
           ]
         }
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullredshiftsourcedatazonedatasource91451D28": {
+      "Type": "AWS::DataZone::DataSource",
+      "Properties": {
+        "Configuration": {
+          "RedshiftRunConfiguration": {
+            "RelationalFilterConfigurations": [
+              {
+                "DatabaseName": "dev",
+                "FilterExpressions": [
+                  {
+                    "Expression": "*",
+                    "Type": "INCLUDE"
+                  }
+                ],
+                "SchemaName": "customer_gold"
+              }
+            ]
+          }
+        },
+        "ConnectionIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftconnectionA7190846",
+            "ConnectionId"
+          ]
+        },
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnableSetting": "ENABLED",
+        "Name": "Customer Gold",
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "Id"
+          ]
+        },
+        "PublishOnImport": false,
+        "Recommendation": {
+          "EnableBusinessNameGeneration": true
+        },
+        "Schedule": {
+          "Schedule": "cron(0 6 * * ? *)",
+          "Timezone": "AMERICA_MONTREAL"
+        },
+        "Type": "REDSHIFT"
+      },
+      "DependsOn": [
+        "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftconnectionA7190846",
+        "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftgrantrolePolicyAEC5BE20"
+      ]
+    },
+    "sagemakerprojectprojecttestprojectfulllegacysourcedatazonedatasourceAB7474B3": {
+      "Type": "AWS::DataZone::DataSource",
+      "Properties": {
+        "Configuration": {
+          "RedshiftRunConfiguration": {
+            "RelationalFilterConfigurations": [
+              {
+                "DatabaseName": "legacy"
+              }
+            ]
+          }
+        },
+        "ConnectionIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullconnectionlegacyclusterconnection355B343D",
+            "ConnectionId"
+          ]
+        },
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnableSetting": "ENABLED",
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-main-legacy-source",
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "Id"
+          ]
+        },
+        "PublishOnImport": true,
+        "Recommendation": {
+          "EnableBusinessNameGeneration": true
+        },
+        "Schedule": {
+          "Schedule": "cron(0 6 * * ? *)",
+          "Timezone": "AMERICA_MONTREAL"
+        },
+        "Type": "REDSHIFT"
+      },
+      "DependsOn": [
+        "sagemakerprojectprojecttestprojectfullconnectionlegacyclusterconnection355B343D"
+      ]
+    },
+    "sagemakerprojectprojecttestprojectfullsubscriptiontargetfromlegacysubscriptiontargetEE24105E": {
+      "Type": "AWS::DataZone::SubscriptionTarget",
+      "Properties": {
+        "ApplicableAssetTypes": [
+          "RedshiftTableAssetType"
+        ],
+        "AuthorizedPrincipals": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "datazone_env_",
+                {
+                  "Fn::GetAtt": [
+                    "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+                    "environmentId"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+            "environmentId"
+          ]
+        },
+        "ManageAccessRole": {
+          "Fn::GetAtt": [
+            "RoleRestestprojectfullfromlegacymanageaccess",
+            "arn"
+          ]
+        },
+        "Name": "Legacy domain subscriptions",
+        "Provider": "Amazon SageMaker",
+        "SubscriptionTargetConfig": [
+          {
+            "Content": {
+              "Fn::Join": [
+                "",
+                [
+                  "{\"databaseName\":\"dev\",\"schemaName\":\"customer_sub_legacy\",\"secretManagerArn\":\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgsharedcustomerredshiftsecretarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\",\"workgroupName\":\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgsharedcustomerredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\"}"
+                ]
+              ]
+            },
+            "FormName": "RedshiftServerlessSubscriptionTargetConfigForm"
+          }
+        ],
+        "Type": "RedshiftServerlessSubscriptionTargetType"
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullsubscriptiontargetfromcommercialsubscriptiontarget02CE550D": {
+      "Type": "AWS::DataZone::SubscriptionTarget",
+      "Properties": {
+        "ApplicableAssetTypes": [
+          "RedshiftTableAssetType",
+          "RedshiftViewAssetType"
+        ],
+        "AuthorizedPrincipals": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "datazone_env_",
+                {
+                  "Fn::GetAtt": [
+                    "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+                    "environmentId"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullprojectC620150B",
+            "DomainId"
+          ]
+        },
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectfullenvdeploymentmonitor46B25A8C",
+            "environmentId"
+          ]
+        },
+        "ManageAccessRole": {
+          "Ref": "SsmParameterValuelakeformationsettingsdatazonemanageaccessrolearnC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-main-from-commercial",
+        "Provider": "Amazon SageMaker",
+        "SubscriptionTargetConfig": [
+          {
+            "Content": {
+              "Fn::Join": [
+                "",
+                [
+                  "{\"databaseName\":\"dev\",\"schemaName\":\"customer_sub_commercial\",\"secretManagerArn\":\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgsharedcustomerredshiftsecretarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\",\"workgroupName\":\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgsharedcustomerredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\"}"
+                ]
+              ]
+            },
+            "FormName": "RedshiftServerlessSubscriptionTargetConfigForm"
+          }
+        ],
+        "Type": "RedshiftServerlessSubscriptionTargetType"
       }
     },
     "sagemakerprojectprojecttestprojectminimalproject110A53D8": {
@@ -1712,6 +2312,311 @@
             }
           ]
         }
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberproject6D4907DF": {
+      "Type": "AWS::DataZone::Project",
+      "Properties": {
+        "DomainIdentifier": {
+          "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1"
+        },
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-ma-205c5722",
+        "ProjectProfileId": {
+          "Fn::GetAtt": [
+            "sagemakerprojecttestprofileminimalBC0BE0BB",
+            "Id"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscribertestprojectsubscriberssm43CC0946": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-subscriber/test-project-subscriber",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "test-org-test-env-test-domain-test-sagemaker-project-ma-205c5722"
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberuserprofilemanagermonitorhandlerroleCD6D484B": {
+      "Type": "Custom::UserProfileManager",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "customUserProfileManagerproviderframeworkonEvent7063FDCB",
+            "Arn"
+          ]
+        },
+        "domain_id": {
+          "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1"
+        },
+        "user_identifier": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:test-partition:iam::test-account:role/",
+              {
+                "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmcustomresourceroleParameter5AA01E60"
+              }
+            ]
+          ]
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
+    "sagemakerprojectprojecttestprojectsubscribermonitorcrprojectmembershipDBF1706D": {
+      "Type": "AWS::DataZone::ProjectMembership",
+      "Properties": {
+        "Designation": "PROJECT_OWNER",
+        "DomainIdentifier": {
+          "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1"
+        },
+        "Member": {
+          "UserIdentifier": {
+            "Fn::GetAtt": [
+              "sagemakerprojectprojecttestprojectsubscriberuserprofilemanagermonitorhandlerroleCD6D484B",
+              "id"
+            ]
+          }
+        },
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberproject6D4907DF",
+            "Id"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7": {
+      "Type": "Custom::EnvDeploymentMonitor",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "customEnvDeploymentMonitorproviderframeworkonEvent32E39E2B",
+            "Arn"
+          ]
+        },
+        "domainId": {
+          "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainidParameter178D8BA1"
+        },
+        "projectId": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberproject6D4907DF",
+            "Id"
+          ]
+        },
+        "envName": "Tooling",
+        "connectionName": "LAKEHOUSE",
+        "kmsPolicyArn": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:test-partition:iam::test-account:policy/",
+              {
+                "Ref": "sagemakerprojectdomainconfigparserdomainconfigparserssmdomainkmsusagepolicynameParameter2FABE028"
+              }
+            ]
+          ]
+        }
+      },
+      "DependsOn": [
+        "sagemakerprojectprojecttestprojectsubscribermonitorcrprojectmembershipDBF1706D"
+      ],
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscriberuserrolearnssm209884FB": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-subscriber/user-role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7",
+            "userRoleArn"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscriberuserrolenamessm6CF5B630": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-subscriber/user-role-name",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Fn::GetAtt": [
+                            "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7",
+                            "userRoleArn"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberconnectionanalyticsredshiftconnection3D74360B": {
+      "Type": "AWS::DataZone::Connection",
+      "Properties": {
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberproject6D4907DF",
+            "DomainId"
+          ]
+        },
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7",
+            "environmentId"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-ma-2f43d7ad",
+        "ProjectIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberproject6D4907DF",
+            "Id"
+          ]
+        },
+        "Props": {
+          "RedshiftProperties": {
+            "Credentials": {
+              "SecretArn": {
+                "Ref": "SsmParameterValuetestorgsharedanalyticsredshiftsecretarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+              }
+            },
+            "DatabaseName": "analytics",
+            "Host": {
+              "Ref": "SsmParameterValuetestorgsharedanalyticsredshifthostC96584B6F00A464EAD1953AFF4B05118Parameter"
+            },
+            "Port": 5439,
+            "Storage": {
+              "WorkgroupName": {
+                "Ref": "SsmParameterValuetestorgsharedanalyticsredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscriberconnectionanalyticsredshiftconnectionidssm6CDCBBCD": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-sagemaker-project-main/project/test-project-subscriber-connection-analytics-redshift/connection-id",
+        "Tags": {
+          "mdaa_cdk_app": "sagemaker-project",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-sagemaker-project-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberconnectionanalyticsredshiftconnection3D74360B",
+            "ConnectionId"
+          ]
+        }
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscribersubscriptiontargetfromcustomersubscriptiontargetF0E68772": {
+      "Type": "AWS::DataZone::SubscriptionTarget",
+      "Properties": {
+        "ApplicableAssetTypes": [
+          "RedshiftTableAssetType",
+          "RedshiftViewAssetType"
+        ],
+        "AuthorizedPrincipals": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "datazone_env_",
+                {
+                  "Fn::GetAtt": [
+                    "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7",
+                    "environmentId"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "DomainIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberproject6D4907DF",
+            "DomainId"
+          ]
+        },
+        "EnvironmentIdentifier": {
+          "Fn::GetAtt": [
+            "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7",
+            "environmentId"
+          ]
+        },
+        "ManageAccessRole": {
+          "Ref": "SsmParameterValuelakeformationsettingsdatazonemanageaccessrolearnC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "Name": "test-org-test-env-test-domain-test-sagemaker-project-main-from-customer",
+        "Provider": "Amazon SageMaker",
+        "SubscriptionTargetConfig": [
+          {
+            "Content": {
+              "Fn::Join": [
+                "",
+                [
+                  "{\"databaseName\":\"analytics\",\"schemaName\":\"sub_customer\",\"secretManagerArn\":\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgsharedanalyticsredshiftsecretarnC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\",\"workgroupName\":\"",
+                  {
+                    "Ref": "SsmParameterValuetestorgsharedanalyticsredshiftworkgroupnameC96584B6F00A464EAD1953AFF4B05118Parameter"
+                  },
+                  "\"}"
+                ]
+              ]
+            },
+            "FormName": "RedshiftServerlessSubscriptionTargetConfigForm"
+          }
+        ],
+        "Type": "RedshiftServerlessSubscriptionTargetType"
       }
     },
     "customDomainConfighandlerrole74F440EA": {
@@ -6604,6 +7509,20 @@
           ]
         }
       }
+    },
+    "RoleRestestprojectfullfromlegacymanageaccess": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "roleRef": {
+          "refId": "test-project-full-from-legacy-manage-access",
+          "name": "custom-datazone-manage-access"
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
     }
   },
   "Outputs": {
@@ -6677,6 +7596,50 @@
         "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectfull:user-role-name"
       }
     },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectioncustomerredshiftconnectionidout9D30C3BF": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftconnectionA7190846",
+          "ConnectionId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectfullconnectioncustomerredshift:connection-id"
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectioncustomerredshiftanalystsconnectionidout217B7FE1": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojecttestprojectfullconnectioncustomerredshiftanalystsconnection1DEA052A",
+          "ConnectionId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectfullconnectioncustomerredshiftanalysts:connection-id"
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectionlegacyclusterconnectionidoutC79BCB49": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojecttestprojectfullconnectionlegacyclusterconnection355B343D",
+          "ConnectionId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectfullconnectionlegacycluster:connection-id"
+      }
+    },
+    "sagemakerprojectprojecttestprojectfullprojecttestprojectfullconnectionsandboxredshiftconnectionidout6028387A": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojecttestprojectfullconnectionsandboxredshiftconnection844CA58A",
+          "ConnectionId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectfullconnectionsandboxredshift:connection-id"
+      }
+    },
     "sagemakerprojectprojecttestprojectminimalprojecttestprojectminimaltestprojectminimalout3333C8CA": {
       "Value": "test-org-test-env-test-domain-test-sagemaker-project-m--64d472d9",
       "Export": {
@@ -6723,6 +7686,65 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectminimal:user-role-name"
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscribertestprojectsubscriberoutE2250482": {
+      "Value": "test-org-test-env-test-domain-test-sagemaker-project-ma-205c5722",
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectsubscriber:test-project-subscriber"
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscriberuserrolearnoutD540C236": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7",
+          "userRoleArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectsubscriber:user-role-arn"
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscriberuserrolenameout3AF0B8C4": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Fn::GetAtt": [
+                          "sagemakerprojectprojecttestprojectsubscriberenvdeploymentmonitor80D994D7",
+                          "userRoleArn"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectsubscriber:user-role-name"
+      }
+    },
+    "sagemakerprojectprojecttestprojectsubscriberprojecttestprojectsubscriberconnectionanalyticsredshiftconnectionidout777BB1DA": {
+      "Value": {
+        "Fn::GetAtt": [
+          "sagemakerprojectprojecttestprojectsubscriberconnectionanalyticsredshiftconnection3D74360B",
+          "ConnectionId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-sagemaker-project-main:project:testprojectsubscriberconnectionanalyticsredshift:connection-id"
       }
     },
     "customDomainConfighandlerfunctionlambdaDomainConfighandlernameout4B81B055": {

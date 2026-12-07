@@ -6,17 +6,27 @@
 import {
   DomainConfig,
   SageMakerDomainConfig,
+  checkUniqueResourceNames,
+  dataZoneResourceName,
+  generatedDataSourceName,
   FormFieldProps,
   GlossaryTermProps,
+  isUnresolvedAtSynth,
   MdaaDatazoneFormType,
   MdaaDatazoneGlossary,
   MdaaDatazoneGlossaryTermRelations,
   MdaaDatazoneProjectProps,
+  MdaaDatazoneRedshiftConnection,
+  MdaaDatazoneRedshiftSubscriptionTarget,
   MdaaDatazoneS3Connection,
   MdaaDatazoneS3ConnectionProps,
   MdaaSageMakerProject,
   ProjectEnvironmentConfiguration,
+  RedshiftConnectionProps,
 } from '@aws-mdaa/datazone-constructs';
+import { MdaaStringParameter } from '@aws-mdaa/construct';
+import { MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
+import { LakeFormationSettingsL3Construct } from '@aws-mdaa/lakeformation-settings-l3-construct';
 import { Annotations, Arn, ArnFormat, CustomResource, Token } from 'aws-cdk-lib';
 
 import { MdaaL3Construct, MdaaL3ConstructProps } from '@aws-mdaa/l3-construct';
@@ -133,29 +143,71 @@ export interface SageMakerProjectProps {
   readonly groups?: { [id: string]: string };
 
   /**
-   * Data sources to import into the project. Each entry is either a `databaseName`, which
-   * imports a Glue database and grants the project's environment user Lake Formation read
-   * permissions on it and its tables, or an `s3`, which creates a DataZone S3 connection and
-   * grants the project's environment user role IAM read (list and get) on the registered
-   * bucket and prefix.
+   * Data sources to import into the project. Each entry is a `databaseName`, which imports a
+   * Glue database and grants the project's environment user Lake Formation read permissions on
+   * it and its tables; an `s3`, which creates a DataZone S3 connection and grants the project's
+   * environment user role IAM read (list and get) on the registered bucket and prefix; or a
+   * `redshift`, which imports Redshift tables and views over a connection declared under
+   * `connections`.
    *
    * Use cases: Importing existing Glue databases into SageMaker projects; Onboarding raw S3
-   * data lake locations into a SMUS project's data catalog; Data asset discovery
+   * data lake locations into a SMUS project's data catalog; Publishing tables from an existing
+   * Redshift warehouse as data products
    *
-   * AWS: DataZone data sources with Glue run configuration; DataZone connections with S3
-   * properties (AWS::DataZone::Connection)
+   * AWS: DataZone data sources with Glue or Redshift run configuration; DataZone connections
+   * with S3 properties (AWS::DataZone::Connection)
    *
    * Validation: Optional; map of data source name to DataSourceProps
    */
   readonly dataSources?: { [name: string]: DataSourceProps };
 
   /**
+   * Connections from the project to existing warehouses, created in the project's Tooling
+   * environment. Each entry creates one connection, shown in SageMaker Unified Studio under
+   * both Data -> Connections and Compute, and publishes its ID to SSM at
+   * `<ssmPath>/project/<projectKey>-connection-<key>/connection-id`. One connection can back
+   * the project's Redshift data sources (to publish) and its subscription targets (to
+   * subscribe). Renaming the map key replaces the connection and changes its ID; without a
+   * `nameOverride` the key is also part of the connection's name. Changing the database,
+   * secret, host or port updates it in place.
+   *
+   * Use cases: Linking a bring-your-own Redshift warehouse to a project; Publishing and
+   * subscribing on the same warehouse; Per-user Redshift access with IAM or IAM Identity Center
+   *
+   * AWS: AWS::DataZone::Connection with Redshift properties
+   *
+   * Validation: Optional; map of connection key to ProjectConnectionProps
+   */
+  readonly connections?: { [name: string]: ProjectConnectionProps };
+
+  /**
+   * Redshift subscription targets, telling DataZone where to materialize Redshift tables this
+   * project subscribes to. Each entry creates one subscription target in the project's Tooling
+   * environment, bound to one schema of a declared connection's database; approved
+   * subscriptions land there as views. Needs Redshift permissions on the account's
+   * manage-access role (`lakeformation-settings` `enableRedshiftManageAccess`), or grants fail
+   * at subscription approval time rather than at deploy.
+   *
+   * Use cases: Subscribing to Redshift data products of other domains; Materializing
+   * subscribed tables next to the project's own tables
+   *
+   * AWS: AWS::DataZone::SubscriptionTarget (RedshiftServerlessSubscriptionTargetType or RedshiftSubscriptionTargetType)
+   *
+   * Validation: Optional; map of target name to RedshiftSubscriptionTargetProps; each must
+   * reference a connection with `authentication.type: secret`; no two targets on the same
+   * database and schema; a target's schema must not be covered by one of the project's
+   * Redshift data sources
+   */
+  readonly subscriptionTargets?: { [name: string]: RedshiftSubscriptionTargetProps };
+
+  /**
    * Default values for `publishOnImport`, `enableSetting`, `schedule`, `recommendation`,
    * `autoImportDataQualityResult`, and `filterExpressions`, inherited by every Glue
-   * (`databaseName`) entry in `dataSources`. A data source that specifies one of these
-   * fields itself overrides the default for that field entirely (fields are not
-   * deep-merged). Has no effect on an `s3` data source, which has no equivalent
-   * properties.
+   * (`databaseName`) and Redshift (`redshift`) entry in `dataSources`. A data source that
+   * specifies one of these fields itself overrides the default for that field entirely
+   * (fields are not deep-merged). Has no effect on an `s3` data source, which has no
+   * equivalent properties, and `autoImportDataQualityResult` has no effect on a Redshift
+   * data source.
    *
    * Use cases: Consistent run schedule/publishing behavior across many data sources in a
    * producer project
@@ -336,23 +388,25 @@ export interface DataSourceDefaultsProps {
 
   /**
    * Whether to automatically import AWS Glue Data Quality results as part of the data
-   * source run.
+   * source run. Glue data sources only.
    *
    * AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult
    *
-   * Validation: Optional; boolean
+   * Validation: Optional; boolean; a synth-time error when set directly on an `s3` or
+   * `redshift` entry
    *
    * @default true
    */
   readonly autoImportDataQualityResult?: boolean;
 
   /**
-   * Filter expressions limiting which tables in the Glue database are imported. When
-   * omitted, every table in the database is imported.
+   * Filter expressions limiting which tables in the Glue database, or in each Redshift
+   * schema, are imported. When omitted, every table is imported. On a Redshift data source, a
+   * `relationalFilters` entry's own `filterExpressions` take precedence over this value.
    *
    * Use cases: Importing a subset of tables from a large shared database
    *
-   * AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.RelationalFilterConfigurations[].FilterExpressions
+   * AWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration (or RedshiftRunConfiguration).RelationalFilterConfigurations[].FilterExpressions
    *
    * Validation: Optional; array of DataSourceFilterExpressionProps
    *
@@ -516,47 +570,86 @@ export interface DataSourceMetadataFormProps {
 }
 
 /**
- * A project data source: either a Glue database or a raw S3 location, plus optional
- * run/publish behavior. Exactly one of `databaseName` or `s3` is required; this is
- * enforced at synth time (not via the JSON schema, since the mutually-exclusive pair
- * sits alongside other, non-exclusive optional fields here). The inherited
- * `DataSourceDefaultsProps` fields (and `metadataForms`) only apply to `databaseName`
- * entries; setting any of them directly on an `s3` entry is a synth-time error, since
- * an `AWS::DataZone::Connection` has no equivalent properties. Values an `s3` entry
- * inherits from the project's `dataSourceDefaults` are silently not applied instead,
- * since a project-level default is not a misconfiguration of the entry itself.
+ * A project data source: a Glue database, a raw S3 location or a Redshift connection, plus
+ * optional run/publish behavior. Exactly one of `databaseName`, `s3` or `redshift` is
+ * required; this is enforced at synth time (not via the JSON schema, since the
+ * mutually-exclusive fields sit alongside other, non-exclusive optional fields here). The
+ * inherited `DataSourceDefaultsProps` fields (and `metadataForms`) apply to `databaseName` and
+ * `redshift` entries, except `autoImportDataQualityResult`, which is Glue-only. Setting a field
+ * directly on an entry it does not apply to is a synth-time error, since the entry's resource
+ * has no equivalent property. Values an entry inherits from the project's
+ * `dataSourceDefaults` are silently not applied instead, since a project-level default is not
+ * a misconfiguration of the entry itself.
  */
 export interface DataSourceProps extends DataSourceDefaultsProps {
   /**
+   * Name to use verbatim, bypassing MDAA naming. For a `databaseName` or `redshift` entry it is
+   * the data source's name, and changing it renames the data source in place. For an `s3` entry
+   * it is the S3 connection's name, and setting or changing it replaces the connection, giving it
+   * a new ID. Connection names are unique per project and a replacement is created before the
+   * old connection is deleted, so renaming an `s3` entry's key or module while keeping its
+   * override must change the override in the same deploy, or remove the old entry in an earlier
+   * deploy.
+   *
+   * Use cases: Business-facing data source and connection names in SageMaker Unified Studio
+   *
+   * AWS: AWS::DataZone::DataSource Name, or AWS::DataZone::Connection Name for an `s3` entry
+   *
+   * Validation: Optional; 1-256 characters, or for an `s3` entry 1-64 characters matching
+   * `^[\w][\w.-]*$`; unique among the project's data sources (or, for `s3`, its connections)
+   *
+   * @minLength 1
+   * @maxLength 256
+   * @default - generated from the naming config and the data source key
+   */
+  readonly nameOverride?: string;
+  /**
    * Glue database name to use as the data source. The project's environment user
    * will be granted Lake Formation read permissions on this database and its tables.
-   * Mutually exclusive with `s3`.
+   * Mutually exclusive with `s3` and `redshift`.
    *
    * Use cases: Glue database import; Data asset registration
    *
    * AWS: Glue database referenced as a DataZone data source
    *
-   * Validation: Exactly one of databaseName or s3 is required; valid Glue database name
+   * Validation: Exactly one of databaseName, s3 or redshift is required; valid Glue database name
    */
   readonly databaseName?: string;
 
   /**
-   * S3 location to register as a data source. Mutually exclusive with `databaseName`.
+   * S3 location to register as a data source. Mutually exclusive with `databaseName` and
+   * `redshift`.
    *
    * Use cases: Onboarding raw S3 data lake locations into a SMUS project's data catalog
    *
    * AWS: DataZone connection with S3 properties (AWS::DataZone::Connection)
    *
-   * Validation: Exactly one of databaseName or s3 is required
+   * Validation: Exactly one of databaseName, s3 or redshift is required
    */
   readonly s3?: S3DataSourceProps;
+
+  /**
+   * Redshift tables and views to import over one of the project's `connections`. Imports go
+   * through the connection, which supplies the warehouse, database and credentials; no Lake
+   * Formation grant is made. Mutually exclusive with `databaseName` and `s3`. Pointing an
+   * existing data source at another connection recreates it. Subscriptions to its assets need
+   * `lakeformation-settings` `enableRedshiftManageAccess` in this account, and the
+   * `AmazonDataZoneProject=<projectId>` tag on the connection's secret, or they fail at approval.
+   *
+   * Use cases: Publishing Redshift tables from a bring-your-own warehouse as data products
+   *
+   * AWS: AWS::DataZone::DataSource of type REDSHIFT (Configuration.RedshiftRunConfiguration)
+   *
+   * Validation: Exactly one of databaseName, s3 or redshift is required; RedshiftDataSourceProps
+   */
+  readonly redshift?: RedshiftDataSourceProps;
 
   /**
    * Metadata forms, declared under this project's `metadataForms`, to attach to every
    * asset this data source imports. Map key must match a key declared under
    * `metadataForms`, must reference an `ENABLED` form, and `content` must satisfy that
-   * form's required fields; only applies to Glue database data sources (a synth-time
-   * error on an `s3` entry).
+   * form's required fields; applies to Glue database and Redshift data sources (a
+   * synth-time error on an `s3` entry).
    *
    * Use cases: Pre-populating governance metadata on imported assets
    *
@@ -569,6 +662,203 @@ export interface DataSourceProps extends DataSourceDefaultsProps {
    * @default - no metadata forms are attached
    */
   readonly metadataForms?: { [formName: string]: DataSourceMetadataFormProps };
+}
+
+/** A Redshift data source over a declared project connection. */
+export interface RedshiftDataSourceProps {
+  /**
+   * Key of the project connection to import through.
+   *
+   * Use cases: Reusing one connection for publishing and subscribing
+   *
+   * AWS: AWS::DataZone::DataSource ConnectionIdentifier
+   *
+   * Validation: Required; must match a key in this project's `connections`
+   */
+  readonly connection: string;
+  /**
+   * Databases and schemas to import. The database must be the connection's database. Keep
+   * schemas that hold this project's subscription targets out of these filters, so that
+   * subscribed views are not imported as the project's own assets.
+   *
+   * Use cases: Publishing one schema of a warehouse; Importing a subset of tables
+   *
+   * AWS: AWS::DataZone::DataSource Configuration.RedshiftRunConfiguration.RelationalFilterConfigurations
+   *
+   * Validation: Optional; non-empty array of RedshiftRelationalFilterProps
+   *
+   * @minItems 1
+   * @default - every schema in the connection's database
+   */
+  readonly relationalFilters?: RedshiftRelationalFilterProps[];
+}
+
+/** A database/schema filter of a Redshift data source. */
+export interface RedshiftRelationalFilterProps {
+  /**
+   * Database to import from. DataZone rejects a database other than the connection's, so a
+   * mismatch fails synth. Compared case-insensitively, as Redshift folds unquoted identifiers to
+   * lower case; the data source uses the connection's spelling.
+   *
+   * AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.DatabaseName
+   *
+   * Validation: Optional; must name the connection's `databaseName` (case-insensitive)
+   *
+   * @default - the connection's databaseName
+   */
+  readonly databaseName?: string;
+  /**
+   * Schema to import from. It must already exist in the connection's database when the module
+   * deploys: DataZone checks it when it creates the data source, and the deploy fails otherwise.
+   *
+   * AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.SchemaName
+   *
+   * Validation: Optional; 1-128 characters; must exist in the database at deploy time
+   *
+   * @minLength 1
+   * @maxLength 128
+   * @default - every schema in the database
+   */
+  readonly schemaName?: string;
+  /**
+   * Filter expressions limiting which tables and views in the schema are imported. Takes
+   * precedence over the data source's (or `dataSourceDefaults`') `filterExpressions`.
+   *
+   * AWS: AWS::DataZone::DataSource RelationalFilterConfiguration.FilterExpressions
+   *
+   * Validation: Optional; array of DataSourceFilterExpressionProps
+   *
+   * @default - the data source's filterExpressions; every table and view when none are set
+   */
+  readonly filterExpressions?: DataSourceFilterExpressionProps[];
+}
+
+/** A project connection to an existing warehouse. Only Redshift connections are supported. */
+export interface ProjectConnectionProps {
+  /**
+   * Connection name to use verbatim, bypassing MDAA naming. Changing it replaces the connection,
+   * giving it a new ID that anything built on the old one must pick up. Renaming the connection
+   * key or the module also replaces it, since either changes the connection's CloudFormation
+   * resource. Connection names are unique per project and the new connection is created before
+   * the old one is deleted, so with an override set, a key rename, module rename or
+   * `authentication.type` switch must change the override in the same deploy, or remove the old
+   * entry in an earlier deploy.
+   *
+   * Use cases: Business-facing connection names in SageMaker Unified Studio; Names independent
+   * of the org, environment and domain prefix MDAA naming adds
+   *
+   * AWS: AWS::DataZone::Connection Name
+   *
+   * Validation: Optional; 1-64 characters matching `^[\w][\w.-]*$`; unique among the project's
+   * connections (including `s3` data sources)
+   *
+   * @minLength 1
+   * @default - generated from the naming config and the connection key
+   */
+  readonly nameOverride?: string;
+  /**
+   * Description of the connection, shown in the SageMaker Unified Studio portal.
+   *
+   * AWS: AWS::DataZone::Connection Description
+   *
+   * Validation: Optional; at most 128 characters
+   */
+  readonly description?: string;
+  /**
+   * Existing Redshift Serverless workgroup or provisioned cluster to connect to. MDAA does not
+   * create or tag the warehouse: the workgroup and namespace need the
+   * `for-use-with-all-datazone-projects=true` tag and no `AmazonDataZoneEnvironment` tag, and
+   * the secret needs the tags described on `authentication.secretArn`.
+   *
+   * Use cases: Bring-your-own Redshift provisioned by another team or IaC tool
+   *
+   * AWS: AWS::DataZone::Connection Props.RedshiftProperties
+   *
+   * Validation: Required; RedshiftConnectionProps
+   */
+  readonly redshift: RedshiftConnectionProps;
+  /**
+   * IAM role DataZone assumes to reach a warehouse in another account. Not supported with
+   * `redshift.authentication.type: idc`, which requires the project and the warehouse to be in
+   * the same account.
+   *
+   * Use cases: Cross-account Redshift access
+   *
+   * AWS: AWS::DataZone::Connection AwsLocation.AccessRole
+   *
+   * Validation: Optional; MdaaRoleRef (use `arn` for a role in another account)
+   */
+  readonly accessRole?: MdaaRoleRef;
+}
+
+/** An asset type a Redshift subscription target can accept. */
+export type RedshiftSubscriptionAssetType = 'RedshiftTableAssetType' | 'RedshiftViewAssetType';
+
+/** A Redshift subscription target on a declared project connection. */
+export interface RedshiftSubscriptionTargetProps {
+  /**
+   * Subscription target name to use verbatim, bypassing MDAA naming. Shown to subscribers when
+   * they pick where a subscription lands. Changing it renames the target in place.
+   *
+   * Use cases: Business-facing subscription target names
+   *
+   * AWS: AWS::DataZone::SubscriptionTarget Name
+   *
+   * Validation: Optional; 1-256 characters; unique among the project's subscription targets
+   *
+   * @minLength 1
+   * @maxLength 256
+   * @default - generated from the naming config and the target key
+   */
+  readonly nameOverride?: string;
+  /**
+   * Key of the project connection supplying the workgroup or cluster, the database and the
+   * secret. The connection must use `authentication.type: secret`.
+   *
+   * AWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig (Redshift config form)
+   *
+   * Validation: Required; must match a key in this project's `connections`
+   */
+  readonly connection: string;
+  /**
+   * Schema in the connection's database where subscribed tables are materialized as views.
+   * DataZone binds a subscription target to one database and schema, so subscribing into
+   * several schemas needs one target each. Changing it updates the target in place.
+   *
+   * Use cases: Keeping each producer domain's subscribed tables in their own schema
+   *
+   * AWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig content schemaName
+   *
+   * Validation: Required; non-empty; unique per database within the project
+   *
+   * @minLength 1
+   */
+  readonly schemaName: string;
+  /**
+   * Asset types the target accepts.
+   *
+   * AWS: AWS::DataZone::SubscriptionTarget ApplicableAssetTypes
+   *
+   * Validation: Optional; non-empty array of 'RedshiftTableAssetType' | 'RedshiftViewAssetType'
+   *
+   * @minItems 1
+   * @default ['RedshiftTableAssetType', 'RedshiftViewAssetType']
+   */
+  readonly applicableAssetTypes?: RedshiftSubscriptionAssetType[];
+  /**
+   * Role DataZone assumes to fulfill subscriptions into this target. Needs Redshift and Secrets
+   * Manager permissions, which `lakeformation-settings` `enableRedshiftManageAccess` grants to
+   * its manage-access role.
+   *
+   * Use cases: Using a manage-access role other than the account's lakeformation-settings one
+   *
+   * AWS: AWS::DataZone::SubscriptionTarget ManageAccessRole
+   *
+   * Validation: Optional; MdaaRoleRef
+   *
+   * @default - the lakeformation-settings manage-access role, read from SSM at /lakeformation-settings/datazone-manage-access-role-arn
+   */
+  readonly manageAccessRole?: MdaaRoleRef;
 }
 
 export interface S3DataSourceProps {
@@ -630,6 +920,42 @@ interface CreateDataSourceOptions {
   readonly dataSourceProps: DataSourceProps;
   readonly dataSourceDefaults: DataSourceDefaultsProps | undefined;
   readonly declaredMetadataForms: { [formName: string]: DeclaredMetadataForm };
+  readonly declaredConnections: ReadonlyMap<string, MdaaDatazoneRedshiftConnection>;
+}
+
+/** Internal, non-jsii-exported options for `createProjectDataResources`. */
+interface CreateProjectDataResourcesOptions {
+  readonly projectName: string;
+  readonly project: MdaaSageMakerProject;
+  readonly projectProps: SageMakerProjectProps;
+  readonly declaredMetadataForms: { [formName: string]: DeclaredMetadataForm };
+}
+
+/** Internal, non-jsii-exported options for `buildRedshiftRelationalFilters`. */
+interface BuildRedshiftRelationalFiltersOptions {
+  readonly context: string;
+  readonly connection: MdaaDatazoneRedshiftConnection;
+  readonly filters: RedshiftRelationalFilterProps[] | undefined;
+  readonly defaultFilterExpressions: DataSourceFilterExpressionProps[] | undefined;
+}
+
+/** Internal, non-jsii-exported options for `createSubscriptionTargets`. */
+interface CreateSubscriptionTargetsOptions {
+  readonly projectName: string;
+  readonly project: MdaaSageMakerProject;
+  readonly projectProps: SageMakerProjectProps;
+  readonly declaredConnections: ReadonlyMap<string, MdaaDatazoneRedshiftConnection>;
+}
+
+/**
+ * A Redshift database/schema location: covered by a data source filter (`schemaName` undefined
+ * means every schema of the database), or claimed by a subscription target.
+ */
+interface RedshiftLocation {
+  readonly owner: string;
+  readonly connection: MdaaDatazoneRedshiftConnection;
+  readonly databaseName: string;
+  readonly schemaName?: string;
 }
 
 /** Internal, non-jsii-exported options for `resolveDataSourceMetadataForms`. */
@@ -659,10 +985,10 @@ interface RelatesToContext {
 }
 
 /**
- * Data source fields that only apply to a Glue (`databaseName`) data source. An
- * `AWS::DataZone::Connection` (the `s3` entry's resource) has no equivalent properties.
+ * Data source fields that only apply to a Glue (`databaseName`) or Redshift (`redshift`) data
+ * source. An `AWS::DataZone::Connection` (the `s3` entry's resource) has no equivalent properties.
  */
-const GLUE_ONLY_DATASOURCE_FIELDS: ReadonlyArray<keyof DataSourceProps> = [
+const NON_S3_DATASOURCE_FIELDS: ReadonlyArray<keyof DataSourceProps> = [
   'publishOnImport',
   'enableSetting',
   'schedule',
@@ -671,6 +997,57 @@ const GLUE_ONLY_DATASOURCE_FIELDS: ReadonlyArray<keyof DataSourceProps> = [
   'filterExpressions',
   'metadataForms',
 ];
+
+/** Data source fields with no equivalent on a Redshift data source's run configuration. */
+const NON_REDSHIFT_DATASOURCE_FIELDS: ReadonlyArray<keyof DataSourceProps> = ['autoImportDataQualityResult'];
+
+/**
+ * Whether two Redshift identifiers are known to be the same at synth time. Identical strings
+ * match even when unresolved (the same SSM reference); otherwise only resolved values are
+ * compared, case-insensitively as Redshift folds unquoted identifiers to lower case.
+ */
+function sameRedshiftIdentifier(a: string, b: string): boolean {
+  return a === b || (!isUnresolvedAtSynth(a) && !isUnresolvedAtSynth(b) && a.toLowerCase() === b.toLowerCase());
+}
+
+/**
+ * Whether two connections reach the same warehouse. Workgroup and cluster names are unique only
+ * per account and Region, so the endpoint host must match too.
+ */
+function sameWarehouse(a: MdaaDatazoneRedshiftConnection, b: MdaaDatazoneRedshiftConnection): boolean {
+  if (!sameRedshiftIdentifier(a.redshift.host, b.redshift.host)) {
+    return false;
+  }
+  const aWorkgroup = a.redshift.workgroupName;
+  const bWorkgroup = b.redshift.workgroupName;
+  if (aWorkgroup !== undefined || bWorkgroup !== undefined) {
+    return aWorkgroup !== undefined && bWorkgroup !== undefined && sameRedshiftIdentifier(aWorkgroup, bWorkgroup);
+  }
+  return sameRedshiftIdentifier(a.redshift.clusterName ?? '', b.redshift.clusterName ?? '');
+}
+
+const MAX_SCHEMA_NAME_LENGTH = 128;
+
+/** Throws unless a relational filter's `schemaName` is unset, unresolved at synth, or 1-128 characters. */
+function checkRelationalFilterSchema(context: string, schemaName: string | undefined): void {
+  if (
+    schemaName !== undefined &&
+    !isUnresolvedAtSynth(schemaName) &&
+    (schemaName.trim().length === 0 || schemaName.length > MAX_SCHEMA_NAME_LENGTH)
+  ) {
+    throw new Error(`${context}: relationalFilters 'schemaName' must be 1-${MAX_SCHEMA_NAME_LENGTH} characters.`);
+  }
+}
+
+/** Whether `inner` (a subscription target's schema) falls within `outer`. */
+function locationCovers(outer: RedshiftLocation, inner: RedshiftLocation): boolean {
+  return (
+    sameWarehouse(outer.connection, inner.connection) &&
+    sameRedshiftIdentifier(outer.databaseName, inner.databaseName) &&
+    (outer.schemaName === undefined ||
+      (inner.schemaName !== undefined && sameRedshiftIdentifier(outer.schemaName, inner.schemaName)))
+  );
+}
 
 /**
  * Per-field merge of a data source's run/publish options against the project's
@@ -1136,6 +1513,23 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
       }),
     );
 
+    this.createProjectDataResources({
+      projectName,
+      project,
+      projectProps,
+      declaredMetadataForms: createdMetadataForms,
+    });
+
+    return project;
+  }
+
+  /** Creates a project's connections, data sources and subscription targets, in that order. */
+  private createProjectDataResources(options: CreateProjectDataResourcesOptions): void {
+    const { projectName, project, projectProps, declaredMetadataForms } = options;
+    this.checkProjectResourceNames(projectName, projectProps);
+    // Created before dataSources and subscriptionTargets, which reference these by key.
+    const declaredConnections = this.createConnections(projectName, project, projectProps.connections || {});
+
     const createdDataSources = Object.entries(projectProps.dataSources || {}).map(
       ([dataSourceName, dataSourceProps]) => {
         return this.createDataSource({
@@ -1144,13 +1538,209 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
           dataSourceName,
           dataSourceProps,
           dataSourceDefaults: projectProps.dataSourceDefaults,
-          declaredMetadataForms: createdMetadataForms,
+          declaredMetadataForms,
+          declaredConnections,
         });
       },
     );
     console.debug(`Created ${createdDataSources.length} datasources`);
 
-    return project;
+    this.createSubscriptionTargets({ projectName, project, projectProps, declaredConnections });
+  }
+
+  /**
+   * Fails synth when two entries of the same resource type in a project would get the same name,
+   * from a `nameOverride` or from MDAA naming (a `connections` entry and an `s3` data source with
+   * the same key generate the same connection name).
+   */
+  private checkProjectResourceNames(projectName: string, projectProps: SageMakerProjectProps): void {
+    const dataSources = Object.entries(projectProps.dataSources || {});
+    const context = `Project '${projectName}'`;
+    const named = (section: string, type: MdaaResourceType, maxLength?: number) => {
+      const naming = this.props.naming.withResourceType(type);
+      return ([key, props]: [string, { nameOverride?: string }]) => ({
+        entry: `${section}.${key}`,
+        name: props.nameOverride ?? naming.resourceName(key, maxLength),
+      });
+    };
+    checkUniqueResourceNames(context, 'connection', [
+      ...Object.entries(projectProps.connections || {}).map(
+        named('connections', MdaaResourceType.DATAZONE_CONNECTION, 64),
+      ),
+      ...dataSources
+        .filter(([, props]) => props.s3)
+        .map(named('dataSources', MdaaResourceType.DATAZONE_CONNECTION, 64)),
+    ]);
+    checkUniqueResourceNames(
+      context,
+      'data source',
+      dataSources
+        .filter(([, props]) => !props.s3)
+        .map(([key, props]) => ({
+          entry: `dataSources.${key}`,
+          name: props.nameOverride ?? generatedDataSourceName(this.props.naming, key),
+        })),
+    );
+    checkUniqueResourceNames(
+      context,
+      'subscription target',
+      Object.entries(projectProps.subscriptionTargets || {}).map(
+        named('subscriptionTargets', MdaaResourceType.DATAZONE_SUBSCRIPTION_TARGET, 256),
+      ),
+    );
+  }
+
+  /** The data source's name: its `nameOverride` verbatim, or the generated name. */
+  private dataSourceResourceName(
+    projectName: string,
+    dataSourceName: string,
+    dataSourceProps: DataSourceProps,
+  ): string {
+    return dataZoneResourceName({
+      resourceType: 'dataSource',
+      context: `Data source '${dataSourceName}' in project '${projectName}'`,
+      generatedName: generatedDataSourceName(this.props.naming, dataSourceName),
+      nameOverride: dataSourceProps.nameOverride,
+    });
+  }
+
+  /** Re-throws a construct's validation error prefixed with the project it belongs to. */
+  private static withProjectContext<T>(projectName: string, build: () => T): T {
+    try {
+      return build();
+    } catch (error) {
+      const message = `Project '${projectName}': ${error instanceof Error ? error.message : String(error)}`;
+      throw Object.assign(new Error(message), { cause: error });
+    }
+  }
+
+  private createConnections(
+    projectName: string,
+    project: MdaaSageMakerProject,
+    connections: { [name: string]: ProjectConnectionProps },
+  ): ReadonlyMap<string, MdaaDatazoneRedshiftConnection> {
+    return new Map(
+      Object.entries(connections).map(([connectionName, connectionProps]) => {
+        const connection = SagemakerProjectL3Construct.withProjectContext(
+          projectName,
+          () =>
+            new MdaaDatazoneRedshiftConnection(project, `connection-${connectionName}`, {
+              naming: this.props.naming,
+              name: connectionName,
+              nameOverride: connectionProps.nameOverride,
+              description: connectionProps.description,
+              domainIdentifier: project.project.attrDomainId,
+              projectIdentifier: project.project.attrId,
+              environmentIdentifier: project.toolingEnvId,
+              redshift: connectionProps.redshift,
+              accessRoleArn: this.resolveRoleArn(connectionProps.accessRole, `${projectName}-${connectionName}-access`),
+              grantDecryptRoleArn: project.envUserArn,
+            }),
+        );
+        project.publishConnectionId(connectionName, connection.connectionId);
+        return [connectionName, connection];
+      }),
+    );
+  }
+
+  private static resolveConnection(
+    context: string,
+    declaredConnections: ReadonlyMap<string, MdaaDatazoneRedshiftConnection>,
+    connectionName: string,
+  ): MdaaDatazoneRedshiftConnection {
+    const connection = declaredConnections.get(connectionName);
+    if (!connection) {
+      throw new Error(
+        `${context} references connection '${connectionName}', which is not declared under this project's connections.`,
+      );
+    }
+    return connection;
+  }
+
+  /** The locations each Redshift data source of the project imports from. */
+  private static redshiftDataSourceLocations(
+    dataSources: { [name: string]: DataSourceProps },
+    declaredConnections: ReadonlyMap<string, MdaaDatazoneRedshiftConnection>,
+  ): RedshiftLocation[] {
+    return Object.entries(dataSources).flatMap(([dataSourceName, dataSourceProps]) => {
+      const redshift = dataSourceProps.redshift;
+      const connection = redshift ? declaredConnections.get(redshift.connection) : undefined;
+      if (!redshift || !connection) {
+        return [];
+      }
+      return (redshift.relationalFilters ?? [{}]).map(filter => ({
+        owner: `data source '${dataSourceName}'`,
+        connection,
+        databaseName: filter.databaseName ?? connection.redshift.databaseName,
+        schemaName: filter.schemaName,
+      }));
+    });
+  }
+
+  private createSubscriptionTargets(options: CreateSubscriptionTargetsOptions): void {
+    const { projectName, project, projectProps, declaredConnections } = options;
+    const dataSourceLocations = SagemakerProjectL3Construct.redshiftDataSourceLocations(
+      projectProps.dataSources || {},
+      declaredConnections,
+    );
+    const claimedLocations: RedshiftLocation[] = [];
+    Object.entries(projectProps.subscriptionTargets || {}).forEach(([targetName, targetProps]) => {
+      const context = `Subscription target '${targetName}' in project '${projectName}'`;
+      const connection = SagemakerProjectL3Construct.resolveConnection(
+        context,
+        declaredConnections,
+        targetProps.connection,
+      );
+      const location: RedshiftLocation = {
+        owner: `subscription target '${targetName}'`,
+        connection,
+        databaseName: connection.redshift.databaseName,
+        schemaName: targetProps.schemaName,
+      };
+      const overlap = [...dataSourceLocations, ...claimedLocations].find(other => locationCovers(other, location));
+      if (overlap) {
+        throw new Error(
+          `${context}: schema '${targetProps.schemaName}' of database '${location.databaseName}' is also used by ` +
+            `${overlap.owner}. Keep subscription schemas apart from the schemas the project's data sources import ` +
+            '(a filter without schemaName covers every schema of its database), and use one target per schema.',
+        );
+      }
+      claimedLocations.push(location);
+      SagemakerProjectL3Construct.withProjectContext(
+        projectName,
+        () =>
+          new MdaaDatazoneRedshiftSubscriptionTarget(project, `subscription-target-${targetName}`, {
+            naming: this.props.naming,
+            name: targetName,
+            nameOverride: targetProps.nameOverride,
+            domainIdentifier: project.project.attrDomainId,
+            environmentIdentifier: project.toolingEnvId,
+            connection,
+            schemaName: targetProps.schemaName,
+            applicableAssetTypes: targetProps.applicableAssetTypes,
+            manageAccessRoleArn:
+              this.resolveRoleArn(targetProps.manageAccessRole, `${projectName}-${targetName}-manage-access`) ??
+              this.defaultManageAccessRoleArn(),
+          }),
+      );
+    });
+  }
+
+  /** The ARN of a configured role reference, if one is set. */
+  private resolveRoleArn(roleRef: MdaaRoleRef | undefined, refId: string): string | undefined {
+    return roleRef ? this.props.roleHelper.resolveRoleRefWithRefId(roleRef, refId).arn() : undefined;
+  }
+
+  /**
+   * The manage-access role `lakeformation-settings` publishes to SSM, which is also the role
+   * MDAA's SMUS blueprint configurations use by default. Read only when a subscription target
+   * needs it, so templates without one are unchanged.
+   */
+  private defaultManageAccessRoleArn(): string {
+    return MdaaStringParameter.valueForStringParameter(
+      this,
+      LakeFormationSettingsL3Construct.DZ_MANAGE_ACCESS_ROLE_SSM_PATH,
+    );
   }
 
   private createGlossary(
@@ -1520,12 +2110,19 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
   private createDataSource(options: CreateDataSourceOptions) {
     const { projectName, project, dataSourceName, dataSourceProps, dataSourceDefaults, declaredMetadataForms } =
       options;
-    if (!!dataSourceProps.s3 === !!dataSourceProps.databaseName) {
-      throw new Error(`Data source '${dataSourceName}': specify exactly one of 'databaseName' or 's3'`);
+    const kinds = [dataSourceProps.databaseName, dataSourceProps.s3, dataSourceProps.redshift].filter(Boolean);
+    if (kinds.length !== 1) {
+      throw new Error(`Data source '${dataSourceName}': specify exactly one of 'databaseName', 's3' or 'redshift'`);
     }
     if (dataSourceProps.s3) {
       this.rejectGlueOnlyFieldsOnS3DataSource(dataSourceName, dataSourceProps);
-      return this.createS3Connection(project, dataSourceName, dataSourceProps.s3);
+      const s3Props = dataSourceProps.s3;
+      return SagemakerProjectL3Construct.withProjectContext(projectName, () =>
+        this.createS3Connection(options, s3Props),
+      );
+    }
+    if (dataSourceProps.redshift) {
+      return this.createRedshiftDataSource(options, dataSourceProps.redshift);
     }
     const databaseName = dataSourceProps.databaseName as string;
     const resolved = resolveDataSourceDefaults(dataSourceDefaults, dataSourceProps);
@@ -1537,7 +2134,7 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
     });
     const datasourceProps = this.buildGlueDataSourceCfnProps(
       project,
-      dataSourceName,
+      this.dataSourceResourceName(projectName, dataSourceName, dataSourceProps),
       databaseName,
       resolved,
       assetFormsInput,
@@ -1555,18 +2152,101 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
    * applying across heterogeneous data sources, not a mistake in this entry.
    */
   private rejectGlueOnlyFieldsOnS3DataSource(dataSourceName: string, dataSourceProps: DataSourceProps): void {
-    const setFields = GLUE_ONLY_DATASOURCE_FIELDS.filter(field => dataSourceProps[field] !== undefined);
+    const setFields = NON_S3_DATASOURCE_FIELDS.filter(field => dataSourceProps[field] !== undefined);
     if (setFields.length > 0) {
       throw new Error(
-        `Data source '${dataSourceName}': [${setFields.join(', ')}] only apply to Glue ('databaseName') data ` +
-          "sources and cannot be set on an 's3' entry.",
+        `Data source '${dataSourceName}': [${setFields.join(', ')}] only apply to Glue ('databaseName') and ` +
+          "Redshift ('redshift') data sources and cannot be set on an 's3' entry.",
       );
     }
   }
 
+  private createRedshiftDataSource(options: CreateDataSourceOptions, redshiftProps: RedshiftDataSourceProps) {
+    const { projectName, project, dataSourceName, dataSourceProps, dataSourceDefaults, declaredMetadataForms } =
+      options;
+    const context = `Data source '${dataSourceName}' in project '${projectName}'`;
+    const unsupported = NON_REDSHIFT_DATASOURCE_FIELDS.filter(field => dataSourceProps[field] !== undefined);
+    if (unsupported.length > 0) {
+      throw new Error(
+        `${context}: [${unsupported.join(', ')}] only apply to Glue data sources and cannot be set on a 'redshift' entry.`,
+      );
+    }
+    const connection = SagemakerProjectL3Construct.resolveConnection(
+      context,
+      options.declaredConnections,
+      redshiftProps.connection,
+    );
+    const resolved = resolveDataSourceDefaults(dataSourceDefaults, dataSourceProps);
+    const assetFormsInput = this.resolveDataSourceMetadataForms({
+      projectName,
+      dataSourceName,
+      formRefs: dataSourceProps.metadataForms,
+      declaredForms: declaredMetadataForms,
+    });
+    const datasource = new CfnDataSource(project, `${dataSourceName}-datazone-datasource`, {
+      domainIdentifier: project.project.attrDomainId,
+      // The connection supplies the warehouse, database and credentials, so no environmentIdentifier,
+      // redshiftCredentialConfiguration or redshiftStorage.
+      connectionIdentifier: connection.connectionId,
+      name: this.dataSourceResourceName(projectName, dataSourceName, dataSourceProps),
+      projectIdentifier: project.project.attrId,
+      type: 'REDSHIFT',
+      publishOnImport: resolved.publishOnImport,
+      enableSetting: resolved.enableSetting,
+      schedule: resolved.schedule,
+      recommendation: resolved.recommendation,
+      assetFormsInput: assetFormsInput.length > 0 ? assetFormsInput : undefined,
+      configuration: {
+        redshiftRunConfiguration: {
+          relationalFilterConfigurations: SagemakerProjectL3Construct.buildRedshiftRelationalFilters({
+            context,
+            connection,
+            filters: redshiftProps.relationalFilters,
+            defaultFilterExpressions: resolved.filterExpressions,
+          }),
+        },
+      },
+    });
+    // DataZone reads the connection's secret, as the project's user role, when it creates the data
+    // source, so the connection's secretKmsKeyArn grant must exist first.
+    datasource.node.addDependency(connection);
+    return { dataSourceName: dataSourceName, dataSource: datasource, props: dataSourceProps };
+  }
+
+  private static buildRedshiftRelationalFilters(
+    options: BuildRedshiftRelationalFiltersOptions,
+  ): CfnDataSource.RelationalFilterConfigurationProperty[] {
+    const { context, connection, filters, defaultFilterExpressions } = options;
+    if (filters?.length === 0) {
+      throw new Error(
+        `${context}: 'redshift.relationalFilters' must not be empty when set; omit it to import every schema.`,
+      );
+    }
+    const connectionDatabase = connection.redshift.databaseName;
+    return (filters ?? [{}]).map(filter => {
+      const databaseName = filter.databaseName ?? connectionDatabase;
+      checkRelationalFilterSchema(context, filter.schemaName);
+      const sameDatabase = sameRedshiftIdentifier(databaseName, connectionDatabase);
+      if (!sameDatabase && !isUnresolvedAtSynth(databaseName) && !isUnresolvedAtSynth(connectionDatabase)) {
+        throw new Error(
+          `${context}: relationalFilters databaseName '${databaseName}' does not match its connection's ` +
+            `databaseName '${connectionDatabase}'; DataZone only imports from the connection's database.`,
+        );
+      }
+      return {
+        // A name differing only in case is the same Redshift database; DataZone matches the
+        // connection's spelling.
+        databaseName: sameDatabase ? connectionDatabase : databaseName,
+        schemaName: filter.schemaName,
+        // DataSourceFilterExpressionProps mirrors FilterExpressionProperty 1:1.
+        filterExpressions: filter.filterExpressions ?? defaultFilterExpressions,
+      };
+    });
+  }
+
   private buildGlueDataSourceCfnProps(
     project: MdaaSageMakerProject,
-    dataSourceName: string,
+    resourceName: string,
     databaseName: string,
     resolved: DataSourceDefaultsProps,
     assetFormsInput: CfnDataSource.FormInputProperty[],
@@ -1574,7 +2254,7 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
     return {
       domainIdentifier: project.project.attrDomainId,
       connectionIdentifier: project.glueConnectionId, //Need to pass glue connection id for SMUS projects
-      name: this.props.naming.withResourceType(MdaaResourceType.DATAZONE_DATASOURCE).resourceName(dataSourceName),
+      name: resourceName,
       projectIdentifier: project.project.attrId,
       type: 'glue',
       publishOnImport: resolved.publishOnImport,
@@ -1711,10 +2391,12 @@ export class SagemakerProjectL3Construct extends MdaaL3Construct {
     }
   }
 
-  private createS3Connection(project: MdaaSageMakerProject, dataSourceName: string, s3Props: S3DataSourceProps) {
+  private createS3Connection(options: CreateDataSourceOptions, s3Props: S3DataSourceProps) {
+    const { project, dataSourceName, dataSourceProps } = options;
     const connectionProps: MdaaDatazoneS3ConnectionProps = {
       naming: this.props.naming,
       name: dataSourceName,
+      nameOverride: dataSourceProps.nameOverride,
       domainIdentifier: project.project.attrDomainId,
       projectIdentifier: project.project.attrId,
       environmentIdentifier: project.toolingEnvId,

@@ -318,6 +318,123 @@ describe('DataOps Project Edge Cases', () => {
     });
   });
 
+  describe('databases.<db>.datasourceNameOverride', () => {
+    const build = (
+      databases: DataOpsProjectL3ConstructProps['databases'],
+      dataSources?: NonNullable<DataOpsProjectL3ConstructProps['sagemaker']>['project']['dataSources'],
+    ): Template => {
+      const app = new MdaaTestApp();
+      const stack = new Stack(app, 'test-datasource-name-override-stack');
+      new DataOpsProjectL3Construct(stack, 'test-construct', {
+        naming: app.naming,
+        roleHelper: new MdaaRoleHelper(
+          stack,
+          app.naming,
+          path.dirname(require.resolve('@aws-mdaa/iam-role-helper/package.json')),
+        ),
+        projectExecutionRoleRefs: [testGlueRoleRef],
+        dataEngineerRoleRefs: [],
+        dataAdminRoleRefs: [],
+        sagemaker: {
+          domainConfigSSMParam: '/test/sagemaker/config',
+          project: { profileName: 'test-profile', dataSources },
+        },
+        databases,
+      });
+      return Template.fromStack(stack);
+    };
+
+    test('names the database data source verbatim', () => {
+      const template = build({
+        'test-db': {
+          description: 'Test database',
+          createSagemakerDatasource: true,
+          datasourceNameOverride: 'Fraud Transactions',
+        },
+      });
+
+      template.hasResourceProperties('AWS::DataZone::DataSource', { Name: 'Fraud Transactions' });
+    });
+
+    test('uses the generated name without an override', () => {
+      const template = build({ 'test-db': { description: 'Test database', createSagemakerDatasource: true } });
+
+      template.hasResourceProperties('AWS::DataZone::DataSource', {
+        Name: new MdaaTestApp().naming.withResourceType(MdaaResourceType.DATAZONE_DATASOURCE).resourceName('test-db'),
+      });
+    });
+
+    test('rejects two databases with the same override', () => {
+      expect(() =>
+        build({
+          'first-db': {
+            description: 'First database',
+            createSagemakerDatasource: true,
+            datasourceNameOverride: 'Shared',
+          },
+          'second-db': {
+            description: 'Second database',
+            createSagemakerDatasource: true,
+            datasourceNameOverride: 'Shared',
+          },
+        }),
+      ).toThrow(
+        "DataOps project: databases.first-db and databases.second-db both get data source name 'Shared'; names must be unique.",
+      );
+    });
+
+    test('rejects an invalid override, naming the database', () => {
+      expect(() =>
+        build({
+          'test-db': { description: 'Test database', createSagemakerDatasource: true, datasourceNameOverride: '' },
+        }),
+      ).toThrow(/^Database 'test-db' data source: nameOverride '' is invalid; expected 1-256 characters/);
+    });
+
+    test('rejects a name shared with a sagemaker.project data source', () => {
+      expect(() =>
+        build(
+          {
+            'test-db': {
+              description: 'Test database',
+              createSagemakerDatasource: true,
+              datasourceNameOverride: 'Shared',
+            },
+          },
+          { external: { databaseName: 'external_db', nameOverride: 'Shared' } },
+        ),
+      ).toThrow(
+        "DataOps project: databases.test-db and sagemaker.project.dataSources.external both get data source name 'Shared'; names must be unique.",
+      );
+    });
+
+    test('rejects a database and a sagemaker.project data source with the same key, which generate the same name', () => {
+      expect(() =>
+        build(
+          { shared: { description: 'Test database', createSagemakerDatasource: true } },
+          { shared: { databaseName: 'external_db' } },
+        ),
+      ).toThrow(
+        /^DataOps project: databases.shared and sagemaker.project.dataSources.shared both get data source name/,
+      );
+    });
+
+    test('ignores an s3 entry, which names a connection rather than a data source', () => {
+      expect(() =>
+        build(
+          {
+            'test-db': {
+              description: 'Test database',
+              createSagemakerDatasource: true,
+              datasourceNameOverride: 'Shared',
+            },
+          },
+          { raw: { s3: { bucketName: 'test-bucket' }, nameOverride: 'Shared' } },
+        ),
+      ).not.toThrow();
+    });
+  });
+
   test('should create SageMaker resources with createDataAdminOwners', () => {
     const stack = new Stack(testApp, 'test-sagemaker-owners-stack');
     const roleHelper = new MdaaRoleHelper(

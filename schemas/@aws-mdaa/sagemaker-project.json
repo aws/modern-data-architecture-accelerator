@@ -579,7 +579,7 @@
             "properties": {
                 "autoImportDataQualityResult": {
                     "default": true,
-                    "description": "Whether to automatically import AWS Glue Data Quality results as part of the data\nsource run.\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult\n\nValidation: Optional; boolean",
+                    "description": "Whether to automatically import AWS Glue Data Quality results as part of the data\nsource run. Glue data sources only.\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult\n\nValidation: Optional; boolean; a synth-time error when set directly on an `s3` or\n`redshift` entry",
                     "type": "boolean"
                 },
                 "enableSetting": {
@@ -593,7 +593,7 @@
                 },
                 "filterExpressions": {
                     "default": "- every table in the database is imported",
-                    "description": "Filter expressions limiting which tables in the Glue database are imported. When\nomitted, every table in the database is imported.\n\nUse cases: Importing a subset of tables from a large shared database\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.RelationalFilterConfigurations[].FilterExpressions\n\nValidation: Optional; array of DataSourceFilterExpressionProps",
+                    "description": "Filter expressions limiting which tables in the Glue database, or in each Redshift\nschema, are imported. When omitted, every table is imported. On a Redshift data source, a\n`relationalFilters` entry's own `filterExpressions` take precedence over this value.\n\nUse cases: Importing a subset of tables from a large shared database\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration (or RedshiftRunConfiguration).RelationalFilterConfigurations[].FilterExpressions\n\nValidation: Optional; array of DataSourceFilterExpressionProps",
                     "items": {
                         "$ref": "#/definitions/DataSourceFilterExpressionProps"
                     },
@@ -656,15 +656,15 @@
         },
         "DataSourceProps": {
             "additionalProperties": false,
-            "description": "A project data source: either a Glue database or a raw S3 location, plus optional\nrun/publish behavior. Exactly one of `databaseName` or `s3` is required; this is\nenforced at synth time (not via the JSON schema, since the mutually-exclusive pair\nsits alongside other, non-exclusive optional fields here). The inherited\n`DataSourceDefaultsProps` fields (and `metadataForms`) only apply to `databaseName`\nentries; setting any of them directly on an `s3` entry is a synth-time error, since\nan `AWS::DataZone::Connection` has no equivalent properties. Values an `s3` entry\ninherits from the project's `dataSourceDefaults` are silently not applied instead,\nsince a project-level default is not a misconfiguration of the entry itself.",
+            "description": "A project data source: a Glue database, a raw S3 location or a Redshift connection, plus\noptional run/publish behavior. Exactly one of `databaseName`, `s3` or `redshift` is\nrequired; this is enforced at synth time (not via the JSON schema, since the\nmutually-exclusive fields sit alongside other, non-exclusive optional fields here). The\ninherited `DataSourceDefaultsProps` fields (and `metadataForms`) apply to `databaseName` and\n`redshift` entries, except `autoImportDataQualityResult`, which is Glue-only. Setting a field\ndirectly on an entry it does not apply to is a synth-time error, since the entry's resource\nhas no equivalent property. Values an entry inherits from the project's\n`dataSourceDefaults` are silently not applied instead, since a project-level default is not\na misconfiguration of the entry itself.",
             "properties": {
                 "autoImportDataQualityResult": {
                     "default": true,
-                    "description": "Whether to automatically import AWS Glue Data Quality results as part of the data\nsource run.\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult\n\nValidation: Optional; boolean",
+                    "description": "Whether to automatically import AWS Glue Data Quality results as part of the data\nsource run. Glue data sources only.\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.AutoImportDataQualityResult\n\nValidation: Optional; boolean; a synth-time error when set directly on an `s3` or\n`redshift` entry",
                     "type": "boolean"
                 },
                 "databaseName": {
-                    "description": "Glue database name to use as the data source. The project's environment user\nwill be granted Lake Formation read permissions on this database and its tables.\nMutually exclusive with `s3`.\n\nUse cases: Glue database import; Data asset registration\n\nAWS: Glue database referenced as a DataZone data source\n\nValidation: Exactly one of databaseName or s3 is required; valid Glue database name",
+                    "description": "Glue database name to use as the data source. The project's environment user\nwill be granted Lake Formation read permissions on this database and its tables.\nMutually exclusive with `s3` and `redshift`.\n\nUse cases: Glue database import; Data asset registration\n\nAWS: Glue database referenced as a DataZone data source\n\nValidation: Exactly one of databaseName, s3 or redshift is required; valid Glue database name",
                     "type": "string"
                 },
                 "enableSetting": {
@@ -678,7 +678,7 @@
                 },
                 "filterExpressions": {
                     "default": "- every table in the database is imported",
-                    "description": "Filter expressions limiting which tables in the Glue database are imported. When\nomitted, every table in the database is imported.\n\nUse cases: Importing a subset of tables from a large shared database\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration.RelationalFilterConfigurations[].FilterExpressions\n\nValidation: Optional; array of DataSourceFilterExpressionProps",
+                    "description": "Filter expressions limiting which tables in the Glue database, or in each Redshift\nschema, are imported. When omitted, every table is imported. On a Redshift data source, a\n`relationalFilters` entry's own `filterExpressions` take precedence over this value.\n\nUse cases: Importing a subset of tables from a large shared database\n\nAWS: AWS::DataZone::DataSource Configuration.GlueRunConfiguration (or RedshiftRunConfiguration).RelationalFilterConfigurations[].FilterExpressions\n\nValidation: Optional; array of DataSourceFilterExpressionProps",
                     "items": {
                         "$ref": "#/definitions/DataSourceFilterExpressionProps"
                     },
@@ -689,9 +689,16 @@
                         "$ref": "#/definitions/DataSourceMetadataFormProps"
                     },
                     "default": "- no metadata forms are attached",
-                    "description": "Metadata forms, declared under this project's `metadataForms`, to attach to every\nasset this data source imports. Map key must match a key declared under\n`metadataForms`, must reference an `ENABLED` form, and `content` must satisfy that\nform's required fields; only applies to Glue database data sources (a synth-time\nerror on an `s3` entry).\n\nUse cases: Pre-populating governance metadata on imported assets\n\nAWS: AWS::DataZone::DataSource AssetFormsInput\n\nValidation: Optional; map of declared metadataForms key to DataSourceMetadataFormProps;\nmax 10 entries; each key must exist in this project's metadataForms",
+                    "description": "Metadata forms, declared under this project's `metadataForms`, to attach to every\nasset this data source imports. Map key must match a key declared under\n`metadataForms`, must reference an `ENABLED` form, and `content` must satisfy that\nform's required fields; applies to Glue database and Redshift data sources (a\nsynth-time error on an `s3` entry).\n\nUse cases: Pre-populating governance metadata on imported assets\n\nAWS: AWS::DataZone::DataSource AssetFormsInput\n\nValidation: Optional; map of declared metadataForms key to DataSourceMetadataFormProps;\nmax 10 entries; each key must exist in this project's metadataForms",
                     "maxProperties": 10,
                     "type": "object"
+                },
+                "nameOverride": {
+                    "default": "- generated from the naming config and the data source key",
+                    "description": "Name to use verbatim, bypassing MDAA naming. For a `databaseName` or `redshift` entry it is\nthe data source's name, and changing it renames the data source in place. For an `s3` entry\nit is the S3 connection's name, and setting or changing it replaces the connection, giving it\na new ID. Connection names are unique per project and a replacement is created before the\nold connection is deleted, so renaming an `s3` entry's key or module while keeping its\noverride must change the override in the same deploy, or remove the old entry in an earlier\ndeploy.\n\nUse cases: Business-facing data source and connection names in SageMaker Unified Studio\n\nAWS: AWS::DataZone::DataSource Name, or AWS::DataZone::Connection Name for an `s3` entry\n\nValidation: Optional; 1-256 characters, or for an `s3` entry 1-64 characters matching\n`^[\\w][\\w.-]*$`; unique among the project's data sources (or, for `s3`, its connections)",
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
                 },
                 "publishOnImport": {
                     "default": "false (DataZone default; assets are not auto-published)",
@@ -703,9 +710,13 @@
                     "default": "- business name generation is not enabled",
                     "description": "Business name generation recommendation configuration for assets this data source\nimports.\n\nAWS: AWS::DataZone::DataSource Recommendation (AWS::DataZone::DataSource RecommendationConfiguration)\n\nValidation: Optional; DataSourceRecommendationProps"
                 },
+                "redshift": {
+                    "$ref": "#/definitions/RedshiftDataSourceProps",
+                    "description": "Redshift tables and views to import over one of the project's `connections`. Imports go\nthrough the connection, which supplies the warehouse, database and credentials; no Lake\nFormation grant is made. Mutually exclusive with `databaseName` and `s3`. Pointing an\nexisting data source at another connection recreates it. Subscriptions to its assets need\n`lakeformation-settings` `enableRedshiftManageAccess` in this account, and the\n`AmazonDataZoneProject=<projectId>` tag on the connection's secret, or they fail at approval.\n\nUse cases: Publishing Redshift tables from a bring-your-own warehouse as data products\n\nAWS: AWS::DataZone::DataSource of type REDSHIFT (Configuration.RedshiftRunConfiguration)\n\nValidation: Exactly one of databaseName, s3 or redshift is required; RedshiftDataSourceProps"
+                },
                 "s3": {
                     "$ref": "#/definitions/S3DataSourceProps",
-                    "description": "S3 location to register as a data source. Mutually exclusive with `databaseName`.\n\nUse cases: Onboarding raw S3 data lake locations into a SMUS project's data catalog\n\nAWS: DataZone connection with S3 properties (AWS::DataZone::Connection)\n\nValidation: Exactly one of databaseName or s3 is required"
+                    "description": "S3 location to register as a data source. Mutually exclusive with `databaseName` and\n`redshift`.\n\nUse cases: Onboarding raw S3 data lake locations into a SMUS project's data catalog\n\nAWS: DataZone connection with S3 properties (AWS::DataZone::Connection)\n\nValidation: Exactly one of databaseName, s3 or redshift is required"
                 },
                 "schedule": {
                     "$ref": "#/definitions/DataSourceScheduleProps",
@@ -2868,6 +2879,34 @@
             },
             "type": "object"
         },
+        "ProjectConnectionProps": {
+            "additionalProperties": false,
+            "description": "A project connection to an existing warehouse. Only Redshift connections are supported.",
+            "properties": {
+                "accessRole": {
+                    "$ref": "#/definitions/MdaaRoleRef",
+                    "description": "IAM role DataZone assumes to reach a warehouse in another account. Not supported with\n`redshift.authentication.type: idc`, which requires the project and the warehouse to be in\nthe same account.\n\nUse cases: Cross-account Redshift access\n\nAWS: AWS::DataZone::Connection AwsLocation.AccessRole\n\nValidation: Optional; MdaaRoleRef (use `arn` for a role in another account)"
+                },
+                "description": {
+                    "description": "Description of the connection, shown in the SageMaker Unified Studio portal.\n\nAWS: AWS::DataZone::Connection Description\n\nValidation: Optional; at most 128 characters",
+                    "type": "string"
+                },
+                "nameOverride": {
+                    "default": "- generated from the naming config and the connection key",
+                    "description": "Connection name to use verbatim, bypassing MDAA naming. Changing it replaces the connection,\ngiving it a new ID that anything built on the old one must pick up. Renaming the connection\nkey or the module also replaces it, since either changes the connection's CloudFormation\nresource. Connection names are unique per project and the new connection is created before\nthe old one is deleted, so with an override set, a key rename, module rename or\n`authentication.type` switch must change the override in the same deploy, or remove the old\nentry in an earlier deploy.\n\nUse cases: Business-facing connection names in SageMaker Unified Studio; Names independent\nof the org, environment and domain prefix MDAA naming adds\n\nAWS: AWS::DataZone::Connection Name\n\nValidation: Optional; 1-64 characters matching `^[\\w][\\w.-]*$`; unique among the project's\nconnections (including `s3` data sources)",
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "redshift": {
+                    "$ref": "#/definitions/RedshiftConnectionProps",
+                    "description": "Existing Redshift Serverless workgroup or provisioned cluster to connect to. MDAA does not\ncreate or tag the warehouse: the workgroup and namespace need the\n`for-use-with-all-datazone-projects=true` tag and no `AmazonDataZoneEnvironment` tag, and\nthe secret needs the tags described on `authentication.secretArn`.\n\nUse cases: Bring-your-own Redshift provisioned by another team or IaC tool\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties\n\nValidation: Required; RedshiftConnectionProps"
+                }
+            },
+            "required": [
+                "redshift"
+            ],
+            "type": "object"
+        },
         "ProjectEnvironmentConfiguration": {
             "additionalProperties": false,
             "properties": {
@@ -2935,6 +2974,178 @@
         },
         "Record<string,string>": {
             "additionalProperties": false,
+            "type": "object"
+        },
+        "RedshiftConnectionAuthenticationProps": {
+            "additionalProperties": false,
+            "description": "Authentication for a Redshift connection. `type` selects the mode, and each mode accepts only\nits own fields: `secretArn` (and optionally `secretKmsKeyArn`) for `secret`, `username` and\n`password` for `usernamePassword`, and none for `iam` or `idc`. Changing `type` on a deployed\nconnection needs a new connection key: `idc` forces replacement, and DataZone cannot remove\nstored credentials from an existing connection. With a `nameOverride` set, change it in the\nsame deploy too, since connection names are unique per project and the new connection is\ncreated before the old one is deleted.",
+            "properties": {
+                "password": {
+                    "description": "Database password, as a CloudFormation dynamic reference to Secrets Manager\n(`{{resolve:secretsmanager:...}}`), so no password lands in config or in the synthesized\ntemplate. A literal value is rejected, and so is an `ssm:` reference, whose resolved value\nCloudFormation shows to anyone who can describe the stack.\n\nUse cases: Quick setups without a pre-created secret\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.UsernamePassword.Password\n\nValidation: Required for `usernamePassword`, not allowed otherwise; `{{resolve:secretsmanager:...}}` reference",
+                    "type": "string"
+                },
+                "secretArn": {
+                    "description": "ARN of the Secrets Manager secret holding the database user's credentials. The project role\nreads it through the `AmazonDataZoneProject=<projectId>` or\n`for-use-with-all-datazone-projects=true` tag, and the manage-access role through the\n`AmazonDataZoneDomain=<domainId>` tag. Fulfilling subscriptions to assets published over this\nconnection requires `AmazonDataZoneProject=<projectId>`, which the all-projects tag does not\nsatisfy. DataZone reads the secret as the project role when it creates a Redshift data source\non this connection, so behind a data source it must be readable when the module deploys.\n\nUse cases: Fixed database user for data sources, datashares and subscription targets\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.SecretArn\n\nValidation: Required for `secret`, not allowed otherwise; Secrets Manager secret ARN",
+                    "type": "string"
+                },
+                "secretKmsKeyArn": {
+                    "description": "ARN of the customer-managed KMS key that encrypts `secretArn`. When set, the project's\nuser role is granted `kms:Decrypt` on this key for calls made through Secrets Manager. A key\nin another account must also allow the project user role in its key policy, and can't back\nsubscriptions: the `lakeformation-settings` manage-access role is granted only its own\naccount's keys.\n\nUse cases: Secrets encrypted with a key owned by another team or IaC tool\n\nAWS: IAM policy on the project user role (kms:Decrypt, kms:ViaService condition)\n\nValidation: Optional, only for `secret`; KMS key ARN (not an alias)",
+                    "type": "string"
+                },
+                "type": {
+                    "default": "secret",
+                    "description": "Authentication mode. `secret` uses the database user stored in a Secrets Manager secret,\nand is the only mode a subscription target accepts. `usernamePassword` has DataZone store\nthe given credentials in Secrets Manager. `iam` authenticates each project member as\n`IAMR:<identity>`. `idc` enables trusted identity propagation, so queries run as the\nmember's IAM Identity Center identity; it requires the project and the warehouse to be in\nthe same account.\n\nUse cases: Publishing and subscribing with a fixed database user (secret); Per-user\nquerying without managed passwords (iam); Per-user fine-grained access with SSO (idc)\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials and EnableTrustedIdentityPropagation\n\nValidation: Optional; 'secret' | 'usernamePassword' | 'iam' | 'idc'",
+                    "enum": [
+                        "iam",
+                        "idc",
+                        "secret",
+                        "usernamePassword"
+                    ],
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Database user name, stored by DataZone in Secrets Manager. DataZone creates and manages\nthat secret, so its encryption key can't be chosen; to use a customer-managed key, store\nthe credentials yourself and use `secret` with `secretKmsKeyArn`.\n\nUse cases: Quick setups without a pre-created secret\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials.UsernamePassword.Username\n\nValidation: Required for `usernamePassword`, not allowed otherwise; 1-127 characters, no whitespace",
+                    "type": "string"
+                }
+            },
+            "type": "object"
+        },
+        "RedshiftConnectionProps": {
+            "additionalProperties": false,
+            "description": "An existing Redshift Serverless workgroup or provisioned cluster to connect a project to.\nExactly one of `workgroupName` or `clusterName` is required. Values unresolved at synth (SSM\nreferences) skip their format checks.",
+            "properties": {
+                "authentication": {
+                    "$ref": "#/definitions/RedshiftConnectionAuthenticationProps",
+                    "description": "How the connection authenticates to Redshift.\n\nUse cases: Fixed database user; Per-user IAM or IAM Identity Center access\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Credentials\n\nValidation: Required; RedshiftConnectionAuthenticationProps"
+                },
+                "clusterName": {
+                    "description": "Identifier of the provisioned Redshift cluster. Mutually exclusive with `workgroupName`.\n\nUse cases: Bring-your-own provisioned Redshift cluster\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Storage.ClusterName\n\nValidation: Exactly one of workgroupName or clusterName; 1-63 characters matching `^[a-z0-9-]+$`",
+                    "type": "string"
+                },
+                "databaseName": {
+                    "description": "Database the connection opens. Redshift data sources on this connection must filter on\nthis database, and subscription targets on it materialize subscribed tables in it. Changes\nupdate the connection in place.\n\nUse cases: Per-environment database names (e.g. `dev` vs `prd`)\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.DatabaseName\n\nValidation: Required; 1-64 characters matching `^[a-z0-9_-]+$`",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Endpoint host name of the workgroup or cluster. DataZone requires it even though the\nworkgroup or cluster name already identifies the warehouse.\n\nUse cases: Connecting to the warehouse endpoint\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Host\n\nValidation: Required; 1-256 characters, no whitespace",
+                    "type": "string"
+                },
+                "port": {
+                    "default": 5439,
+                    "description": "Endpoint port of the workgroup or cluster.\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Port\n\nValidation: Optional; integer 1-65535",
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                },
+                "workgroupName": {
+                    "description": "Name of the Redshift Serverless workgroup. Mutually exclusive with `clusterName`.\n\nUse cases: Bring-your-own Redshift Serverless warehouse\n\nAWS: AWS::DataZone::Connection Props.RedshiftProperties.Storage.WorkgroupName\n\nValidation: Exactly one of workgroupName or clusterName; 3-64 characters matching `^[a-z0-9-]+$`",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "authentication",
+                "databaseName",
+                "host"
+            ],
+            "type": "object"
+        },
+        "RedshiftDataSourceProps": {
+            "additionalProperties": false,
+            "description": "A Redshift data source over a declared project connection.",
+            "properties": {
+                "connection": {
+                    "description": "Key of the project connection to import through.\n\nUse cases: Reusing one connection for publishing and subscribing\n\nAWS: AWS::DataZone::DataSource ConnectionIdentifier\n\nValidation: Required; must match a key in this project's `connections`",
+                    "type": "string"
+                },
+                "relationalFilters": {
+                    "default": "- every schema in the connection's database",
+                    "description": "Databases and schemas to import. The database must be the connection's database. Keep\nschemas that hold this project's subscription targets out of these filters, so that\nsubscribed views are not imported as the project's own assets.\n\nUse cases: Publishing one schema of a warehouse; Importing a subset of tables\n\nAWS: AWS::DataZone::DataSource Configuration.RedshiftRunConfiguration.RelationalFilterConfigurations\n\nValidation: Optional; non-empty array of RedshiftRelationalFilterProps",
+                    "items": {
+                        "$ref": "#/definitions/RedshiftRelationalFilterProps"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                }
+            },
+            "required": [
+                "connection"
+            ],
+            "type": "object"
+        },
+        "RedshiftRelationalFilterProps": {
+            "additionalProperties": false,
+            "description": "A database/schema filter of a Redshift data source.",
+            "properties": {
+                "databaseName": {
+                    "default": "- the connection's databaseName",
+                    "description": "Database to import from. DataZone rejects a database other than the connection's, so a\nmismatch fails synth. Compared case-insensitively, as Redshift folds unquoted identifiers to\nlower case; the data source uses the connection's spelling.\n\nAWS: AWS::DataZone::DataSource RelationalFilterConfiguration.DatabaseName\n\nValidation: Optional; must name the connection's `databaseName` (case-insensitive)",
+                    "type": "string"
+                },
+                "filterExpressions": {
+                    "default": "- the data source's filterExpressions; every table and view when none are set",
+                    "description": "Filter expressions limiting which tables and views in the schema are imported. Takes\nprecedence over the data source's (or `dataSourceDefaults`') `filterExpressions`.\n\nAWS: AWS::DataZone::DataSource RelationalFilterConfiguration.FilterExpressions\n\nValidation: Optional; array of DataSourceFilterExpressionProps",
+                    "items": {
+                        "$ref": "#/definitions/DataSourceFilterExpressionProps"
+                    },
+                    "type": "array"
+                },
+                "schemaName": {
+                    "default": "- every schema in the database",
+                    "description": "Schema to import from. It must already exist in the connection's database when the module\ndeploys: DataZone checks it when it creates the data source, and the deploy fails otherwise.\n\nAWS: AWS::DataZone::DataSource RelationalFilterConfiguration.SchemaName\n\nValidation: Optional; 1-128 characters; must exist in the database at deploy time",
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                }
+            },
+            "type": "object"
+        },
+        "RedshiftSubscriptionAssetType": {
+            "description": "An asset type a Redshift subscription target can accept.",
+            "enum": [
+                "RedshiftTableAssetType",
+                "RedshiftViewAssetType"
+            ],
+            "type": "string"
+        },
+        "RedshiftSubscriptionTargetProps": {
+            "additionalProperties": false,
+            "description": "A Redshift subscription target on a declared project connection.",
+            "properties": {
+                "applicableAssetTypes": {
+                    "default": "['RedshiftTableAssetType', 'RedshiftViewAssetType']",
+                    "description": "Asset types the target accepts.\n\nAWS: AWS::DataZone::SubscriptionTarget ApplicableAssetTypes\n\nValidation: Optional; non-empty array of 'RedshiftTableAssetType' | 'RedshiftViewAssetType'",
+                    "items": {
+                        "$ref": "#/definitions/RedshiftSubscriptionAssetType"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                },
+                "connection": {
+                    "description": "Key of the project connection supplying the workgroup or cluster, the database and the\nsecret. The connection must use `authentication.type: secret`.\n\nAWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig (Redshift config form)\n\nValidation: Required; must match a key in this project's `connections`",
+                    "type": "string"
+                },
+                "manageAccessRole": {
+                    "$ref": "#/definitions/MdaaRoleRef",
+                    "default": "- the lakeformation-settings manage-access role, read from SSM at /lakeformation-settings/datazone-manage-access-role-arn",
+                    "description": "Role DataZone assumes to fulfill subscriptions into this target. Needs Redshift and Secrets\nManager permissions, which `lakeformation-settings` `enableRedshiftManageAccess` grants to\nits manage-access role.\n\nUse cases: Using a manage-access role other than the account's lakeformation-settings one\n\nAWS: AWS::DataZone::SubscriptionTarget ManageAccessRole\n\nValidation: Optional; MdaaRoleRef"
+                },
+                "nameOverride": {
+                    "default": "- generated from the naming config and the target key",
+                    "description": "Subscription target name to use verbatim, bypassing MDAA naming. Shown to subscribers when\nthey pick where a subscription lands. Changing it renames the target in place.\n\nUse cases: Business-facing subscription target names\n\nAWS: AWS::DataZone::SubscriptionTarget Name\n\nValidation: Optional; 1-256 characters; unique among the project's subscription targets",
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "schemaName": {
+                    "description": "Schema in the connection's database where subscribed tables are materialized as views.\nDataZone binds a subscription target to one database and schema, so subscribing into\nseveral schemas needs one target each. Changing it updates the target in place.\n\nUse cases: Keeping each producer domain's subscribed tables in their own schema\n\nAWS: AWS::DataZone::SubscriptionTarget SubscriptionTargetConfig content schemaName\n\nValidation: Required; non-empty; unique per database within the project",
+                    "minLength": 1,
+                    "type": "string"
+                }
+            },
+            "required": [
+                "connection",
+                "schemaName"
+            ],
             "type": "object"
         },
         "ResourceEnvironment": {
@@ -3161,16 +3372,23 @@
         "SageMakerProjectProps": {
             "additionalProperties": false,
             "properties": {
+                "connections": {
+                    "additionalProperties": {
+                        "$ref": "#/definitions/ProjectConnectionProps"
+                    },
+                    "description": "Connections from the project to existing warehouses, created in the project's Tooling\nenvironment. Each entry creates one connection, shown in SageMaker Unified Studio under\nboth Data -> Connections and Compute, and publishes its ID to SSM at\n`<ssmPath>/project/<projectKey>-connection-<key>/connection-id`. One connection can back\nthe project's Redshift data sources (to publish) and its subscription targets (to\nsubscribe). Renaming the map key replaces the connection and changes its ID; without a\n`nameOverride` the key is also part of the connection's name. Changing the database,\nsecret, host or port updates it in place.\n\nUse cases: Linking a bring-your-own Redshift warehouse to a project; Publishing and\nsubscribing on the same warehouse; Per-user Redshift access with IAM or IAM Identity Center\n\nAWS: AWS::DataZone::Connection with Redshift properties\n\nValidation: Optional; map of connection key to ProjectConnectionProps",
+                    "type": "object"
+                },
                 "dataSourceDefaults": {
                     "$ref": "#/definitions/DataSourceDefaultsProps",
                     "default": "- no defaults; each data source uses DataZone's own defaults for unset fields",
-                    "description": "Default values for `publishOnImport`, `enableSetting`, `schedule`, `recommendation`,\n`autoImportDataQualityResult`, and `filterExpressions`, inherited by every Glue\n(`databaseName`) entry in `dataSources`. A data source that specifies one of these\nfields itself overrides the default for that field entirely (fields are not\ndeep-merged). Has no effect on an `s3` data source, which has no equivalent\nproperties.\n\nUse cases: Consistent run schedule/publishing behavior across many data sources in a\nproducer project\n\nAWS: AWS::DataZone::DataSource (defaults applied per-data-source at synth time)\n\nValidation: Optional; DataSourceDefaultsProps"
+                    "description": "Default values for `publishOnImport`, `enableSetting`, `schedule`, `recommendation`,\n`autoImportDataQualityResult`, and `filterExpressions`, inherited by every Glue\n(`databaseName`) and Redshift (`redshift`) entry in `dataSources`. A data source that\nspecifies one of these fields itself overrides the default for that field entirely\n(fields are not deep-merged). Has no effect on an `s3` data source, which has no\nequivalent properties, and `autoImportDataQualityResult` has no effect on a Redshift\ndata source.\n\nUse cases: Consistent run schedule/publishing behavior across many data sources in a\nproducer project\n\nAWS: AWS::DataZone::DataSource (defaults applied per-data-source at synth time)\n\nValidation: Optional; DataSourceDefaultsProps"
                 },
                 "dataSources": {
                     "additionalProperties": {
                         "$ref": "#/definitions/DataSourceProps"
                     },
-                    "description": "Data sources to import into the project. Each entry is either a `databaseName`, which\nimports a Glue database and grants the project's environment user Lake Formation read\npermissions on it and its tables, or an `s3`, which creates a DataZone S3 connection and\ngrants the project's environment user role IAM read (list and get) on the registered\nbucket and prefix.\n\nUse cases: Importing existing Glue databases into SageMaker projects; Onboarding raw S3\ndata lake locations into a SMUS project's data catalog; Data asset discovery\n\nAWS: DataZone data sources with Glue run configuration; DataZone connections with S3\nproperties (AWS::DataZone::Connection)\n\nValidation: Optional; map of data source name to DataSourceProps",
+                    "description": "Data sources to import into the project. Each entry is a `databaseName`, which imports a\nGlue database and grants the project's environment user Lake Formation read permissions on\nit and its tables; an `s3`, which creates a DataZone S3 connection and grants the project's\nenvironment user role IAM read (list and get) on the registered bucket and prefix; or a\n`redshift`, which imports Redshift tables and views over a connection declared under\n`connections`.\n\nUse cases: Importing existing Glue databases into SageMaker projects; Onboarding raw S3\ndata lake locations into a SMUS project's data catalog; Publishing tables from an existing\nRedshift warehouse as data products\n\nAWS: DataZone data sources with Glue or Redshift run configuration; DataZone connections\nwith S3 properties (AWS::DataZone::Connection)\n\nValidation: Optional; map of data source name to DataSourceProps",
                     "type": "object"
                 },
                 "domainUnit": {
@@ -3226,6 +3444,13 @@
                 "profileName": {
                     "description": "Name of the project profile to use for this project. The profile must\ntarget the same account as the project.\n\nUse cases: Profile-based project creation; Environment template selection\n\nAWS: DataZone project profile reference\n\nValidation: Required; string; must match a key in projectProfiles config",
                     "type": "string"
+                },
+                "subscriptionTargets": {
+                    "additionalProperties": {
+                        "$ref": "#/definitions/RedshiftSubscriptionTargetProps"
+                    },
+                    "description": "Redshift subscription targets, telling DataZone where to materialize Redshift tables this\nproject subscribes to. Each entry creates one subscription target in the project's Tooling\nenvironment, bound to one schema of a declared connection's database; approved\nsubscriptions land there as views. Needs Redshift permissions on the account's\nmanage-access role (`lakeformation-settings` `enableRedshiftManageAccess`), or grants fail\nat subscription approval time rather than at deploy.\n\nUse cases: Subscribing to Redshift data products of other domains; Materializing\nsubscribed tables next to the project's own tables\n\nAWS: AWS::DataZone::SubscriptionTarget (RedshiftServerlessSubscriptionTargetType or RedshiftSubscriptionTargetType)\n\nValidation: Optional; map of target name to RedshiftSubscriptionTargetProps; each must\nreference a connection with `authentication.type: secret`; no two targets on the same\ndatabase and schema; a target's schema must not be covered by one of the project's\nRedshift data sources",
+                    "type": "object"
                 },
                 "users": {
                     "additionalProperties": {

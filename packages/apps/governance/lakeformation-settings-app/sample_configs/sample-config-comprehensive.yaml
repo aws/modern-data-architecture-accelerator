@@ -42,6 +42,12 @@ createDataZoneAdminRole: true
 dataZoneAdminTrustAccounts:
   - '{{account}}'
 
+# (Optional) When true, also lets the DataZone manage-access role fulfill
+# subscriptions to Redshift tables. Enable in every account whose SageMaker
+# projects publish Redshift data sources or declare Redshift
+# subscriptionTargets. Requires createDataZoneAdminRole: true.
+enableRedshiftManageAccess: true
+
 # (Optional) Lake Formation cross-account sharing version.
 # Controls which cross-account sharing features are available
 # for data mesh and multi-account architectures.
