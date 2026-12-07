@@ -65,6 +65,13 @@
                     "minimum": 1,
                     "type": "number"
                 },
+                "autoPauseSeconds": {
+                    "default": 300,
+                    "description": "Seconds without connections before Aurora Serverless v2 instances auto-pause.\nOnly valid when `minCapacity` is 0.\n\nUse cases: Dev/test cost savings; Tuning how quickly an idle cluster pauses\n\nAWS: Aurora Serverless v2 SecondsUntilAutoPause\n\nValidation: Optional; integer between 300 and 86400; requires minCapacity 0",
+                    "maximum": 86400,
+                    "minimum": 300,
+                    "type": "integer"
+                },
                 "backupRetentionDays": {
                     "default": 7,
                     "description": "Number of days to retain automated backups (1-35).\n\nUse cases: Point-in-time recovery; Data protection compliance; Backup management\n\nAWS: Aurora automated backup retention period\n\nValidation: Optional; integer 1-35",
@@ -118,16 +125,17 @@
                 },
                 "minCapacity": {
                     "default": 0.5,
-                    "description": "Minimum Aurora Serverless v2 capacity units (ACUs). Each ACU provides approximately\n2 GiB of memory with corresponding CPU and networking.\n\nUse cases: Cost optimization; Minimum resource guarantee; Baseline capacity\n\nAWS: Aurora Serverless v2 minimum ACU capacity\n\nValidation: Optional; number between 0.5 and 256",
+                    "description": "Minimum Aurora Serverless v2 capacity units (ACUs). Each ACU provides approximately\n2 GiB of memory with corresponding CPU and networking. 0 enables auto-pause: instances\npause after `autoPauseSeconds` without connections and resume on the next connection\n(about 15 seconds, 30 seconds or more after 24 hours paused). Auto-pause requires Aurora\nPostgreSQL 16.3, 15.7, 14.12, 13.15 or higher; other versions fail at synth.\n\nUse cases: Cost optimization; Dev/test clusters that pause when idle; Baseline capacity\n\nAWS: Aurora Serverless v2 minimum ACU capacity and auto-pause\n\nValidation: Optional; number between 0 and 256 in 0.5 increments",
                     "maximum": 256,
-                    "minimum": 0.5,
+                    "minimum": 0,
+                    "multipleOf": 0.5,
                     "type": "number"
                 },
                 "numberOfReaders": {
                     "default": 1,
-                    "description": "Number of Aurora reader instances for read scaling and high availability.\n\nUse cases: Read scaling; High availability; Failover targets\n\nAWS: Aurora read replica instances\n\nValidation: Optional; non-negative integer",
-                    "minimum": 1,
-                    "type": "number"
+                    "description": "Number of Aurora reader instances for read scaling and high availability.\n0 creates a writer-only cluster without failover, intended for non-production use.\nReader instances are retained on removal: lowering this value on a deployed cluster\nremoves the reader from the stack but leaves the instance running until deleted manually.\n\nUse cases: Read scaling; High availability; Failover targets; Writer-only dev/test clusters\n\nAWS: Aurora read replica instances\n\nValidation: Optional; non-negative integer",
+                    "minimum": 0,
+                    "type": "integer"
                 },
                 "port": {
                     "description": "Non-default TCP port for client connections. Port obfuscation adds an additional\nlayer of defense against non-targeted attacks. Avoid using the default PostgreSQL\nport 5432.\n\nUse cases: Port obfuscation; Security hardening; Network policy compliance\n\nAWS: Aurora cluster endpoint port\n\nValidation: Required; valid port number; should not be 5432",

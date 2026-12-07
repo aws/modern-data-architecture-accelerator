@@ -2371,7 +2371,8 @@
         "Port": 15433,
         "ServerlessV2ScalingConfiguration": {
           "MaxCapacity": 2,
-          "MinCapacity": 0.5
+          "MinCapacity": 0,
+          "SecondsUntilAutoPause": 600
         },
         "StorageEncrypted": true,
         "Tags": [
@@ -2523,94 +2524,6 @@
           }
         ]
       },
-      "UpdateReplacePolicy": "Retain",
-      "DeletionPolicy": "Retain",
-      "Metadata": {
-        "cdk_nag": {
-          "rules_to_suppress": [
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Monitoring role required and monitoring intervals set with a minimum default.",
-              "id": "NIST.800.53.R5-RDSEnhancedMonitoringEnabled"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Monitoring role required and monitoring intervals set with a minimum default.",
-              "id": "HIPAA.Security-RDSEnhancedMonitoringEnabled"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Monitoring role required and monitoring intervals set with a minimum default.",
-              "id": "PCI.DSS.321-RDSEnhancedMonitoringEnabled"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Deployed within private subnets and vpc along with iam auth enforced and security group.",
-              "id": "HIPAA.Security-RDSInstancePublicAccess"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Deployed within private subnets and vpc along with iam auth enforced and security group.",
-              "id": "PCI.DSS.321-RDSInstancePublicAccess"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Deployed within private subnets and vpc along with iam auth enforced and security group.",
-              "id": "NIST.800.53.R5-RDSInstancePublicAccess"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Instance is serverless and has a backup retention policy defaulting to 1.",
-              "id": "NIST.800.53.R5-RDSInBackupPlan"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Instance is serverless and has a backup retention policy defaulting to 1.",
-              "id": "HIPAA.Security-RDSInBackupPlan"
-            },
-            {
-              "reason": "[MDAA:@aws-mdaa/rds-constructs/lib/serverless-cluster.ts] Instance is serverless and has a backup retention policy defaulting to 1.",
-              "id": "PCI.DSS.321-RDSInBackupPlan"
-            }
-          ]
-        }
-      }
-    },
-    "aurorapgdevsandboxdevsandboxclusterreader0F2AB31BC": {
-      "Type": "AWS::RDS::DBInstance",
-      "Properties": {
-        "DBClusterIdentifier": {
-          "Ref": "aurorapgdevsandboxA3B9E144"
-        },
-        "DBInstanceClass": "db.serverless",
-        "Engine": "aurora-postgresql",
-        "MonitoringInterval": 60,
-        "MonitoringRoleArn": {
-          "Fn::GetAtt": [
-            "auroramonitoringdevsandbox270CC0AF",
-            "Arn"
-          ]
-        },
-        "PromotionTier": 2,
-        "PubliclyAccessible": false,
-        "Tags": [
-          {
-            "Key": "mdaa_cdk_app",
-            "Value": "dataops-aurora"
-          },
-          {
-            "Key": "mdaa_domain",
-            "Value": "test-domain"
-          },
-          {
-            "Key": "mdaa_env",
-            "Value": "test-env"
-          },
-          {
-            "Key": "mdaa_module_name",
-            "Value": "test-aurora-main"
-          },
-          {
-            "Key": "mdaa_org",
-            "Value": "test-org"
-          }
-        ]
-      },
-      "DependsOn": [
-        "aurorapgdevsandboxdevsandboxclusterwriterBA731E3D"
-      ],
       "UpdateReplacePolicy": "Retain",
       "DeletionPolicy": "Retain",
       "Metadata": {
@@ -3509,7 +3422,7 @@
       },
       "aws-us-gov": {
         "applicationId": "arn:aws-us-gov:serverlessrepo:us-gov-west-1:023102451235:applications/SecretsManagerRDSPostgreSQLRotationSingleUser",
-        "semanticVersion": "1.1.397"
+        "semanticVersion": "1.1.383"
       }
     },
     "aurorapgdevsandboxRotationSingleUserSARMapping9B6A20C8": {
@@ -3523,7 +3436,7 @@
       },
       "aws-us-gov": {
         "applicationId": "arn:aws-us-gov:serverlessrepo:us-gov-west-1:023102451235:applications/SecretsManagerRDSPostgreSQLRotationSingleUser",
-        "semanticVersion": "1.1.397"
+        "semanticVersion": "1.1.383"
       }
     }
   },

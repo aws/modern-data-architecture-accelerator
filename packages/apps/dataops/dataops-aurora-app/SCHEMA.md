@@ -369,25 +369,26 @@ Validation: Optional; map of cluster names to valid AuroraPostgresqlClusterProps
 
 **Description:** Configuration for a single Aurora PostgreSQL cluster.
 
-| Property                                                                                       | Pattern | Type    | Deprecated | Definition                                       | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------------------------------- | ------- | ------- | ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| - [adminPasswordRotationDays](#postgresql_additionalProperties_adminPasswordRotationDays )     | No      | number  | No         | -                                                | Days between automatic admin/master password rotation via Secrets Manager.<br /><br />Use cases: Automated credential rotation; Security compliance; Password policy enforcement<br /><br />AWS: Secrets Manager automatic rotation schedule<br /><br />Validation: Optional; positive integer                                                                                                                                                                                                                                                                                                                        |
-| - [backupRetentionDays](#postgresql_additionalProperties_backupRetentionDays )                 | No      | number  | No         | -                                                | Number of days to retain automated backups (1-35).<br /><br />Use cases: Point-in-time recovery; Data protection compliance; Backup management<br /><br />AWS: Aurora automated backup retention period<br /><br />Validation: Optional; integer 1-35                                                                                                                                                                                                                                                                                                                                                                 |
-| - [clusterAccessRoles](#postgresql_additionalProperties_clusterAccessRoles )                   | No      | array   | No         | -                                                | Roles granted access to this cluster via a managed policy. The policy grants<br />rds-db:connect (IAM auth), rds:DescribeDBClusters, and Secrets Manager access<br />to the cluster admin secret.<br /><br />Use cases: Application access; Developer access; Service integration<br /><br />AWS: IAM roles with Aurora cluster access managed policy attached<br /><br />Validation: Optional; array of valid MdaaRoleRef                                                                                                                                                                                            |
-| - [dataAdminRoles](#postgresql_additionalProperties_dataAdminRoles )                           | No      | array   | No         | -                                                | Admin roles granted access to the Aurora KMS encryption key for key management.<br />Not required when using a project KMS key (projectName is set).<br /><br />Use cases: Key administration; Security management; Encryption key access control<br /><br />AWS: IAM roles with KMS key admin permissions<br /><br />Validation: Optional; array of valid MdaaRoleRef                                                                                                                                                                                                                                                |
-| - [defaultDatabaseName](#postgresql_additionalProperties_defaultDatabaseName )                 | No      | string  | No         | -                                                | Initial database name created in the cluster.<br /><br />Use cases: Application database setup; Custom database naming; Initial provisioning<br /><br />AWS: Aurora initial database name<br /><br />Validation: Optional; valid PostgreSQL database name                                                                                                                                                                                                                                                                                                                                                             |
-| - [enableCloudwatchLogsExports](#postgresql_additionalProperties_enableCloudwatchLogsExports ) | No      | boolean | No         | -                                                | Enable export of PostgreSQL logs to CloudWatch Logs for monitoring and analysis.<br /><br />Use cases: Operational monitoring; Query auditing; Troubleshooting<br /><br />AWS: Aurora PostgreSQL log export to CloudWatch Logs<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                               |
-| - [enableDataApi](#postgresql_additionalProperties_enableDataApi )                             | No      | boolean | No         | -                                                | Enable the RDS Data API for HTTP-based SQL access without persistent connections.<br /><br />Use cases: Lambda integration; Serverless access; HTTP-based queries<br /><br />AWS: Aurora Data API (RDS Data Service)<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                                         |
-| - [enableIamAuthentication](#postgresql_additionalProperties_enableIamAuthentication )         | No      | boolean | No         | -                                                | Enable IAM database authentication for token-based access without passwords.<br /><br />Use cases: IAM-based access control; Passwordless authentication; Fine-grained access<br /><br />AWS: Aurora IAM database authentication<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                             |
-| + [engineVersion](#postgresql_additionalProperties_engineVersion )                             | No      | string  | No         | -                                                | Aurora PostgreSQL engine version string in major.minor format.<br /><br />Use cases: Version pinning; Feature availability; Upgrade planning<br /><br />AWS: Aurora PostgreSQL engine version<br /><br />Validation: Required; valid Aurora PostgreSQL version string (e.g., '16.13')                                                                                                                                                                                                                                                                                                                                 |
-| - [maxCapacity](#postgresql_additionalProperties_maxCapacity )                                 | No      | number  | No         | -                                                | Maximum Aurora Serverless v2 capacity units (ACUs). The cluster scales up to this<br />capacity under load.<br /><br />Use cases: Performance ceiling; Cost control; Burst capacity<br /><br />AWS: Aurora Serverless v2 maximum ACU capacity<br /><br />Validation: Optional; number between 1 and 256; must be >= minCapacity                                                                                                                                                                                                                                                                                       |
-| - [minCapacity](#postgresql_additionalProperties_minCapacity )                                 | No      | number  | No         | -                                                | Minimum Aurora Serverless v2 capacity units (ACUs). Each ACU provides approximately<br />2 GiB of memory with corresponding CPU and networking.<br /><br />Use cases: Cost optimization; Minimum resource guarantee; Baseline capacity<br /><br />AWS: Aurora Serverless v2 minimum ACU capacity<br /><br />Validation: Optional; number between 0.5 and 256                                                                                                                                                                                                                                                          |
-| - [numberOfReaders](#postgresql_additionalProperties_numberOfReaders )                         | No      | number  | No         | -                                                | Number of Aurora reader instances for read scaling and high availability.<br /><br />Use cases: Read scaling; High availability; Failover targets<br /><br />AWS: Aurora read replica instances<br /><br />Validation: Optional; non-negative integer                                                                                                                                                                                                                                                                                                                                                                 |
-| + [port](#postgresql_additionalProperties_port )                                               | No      | number  | No         | -                                                | Non-default TCP port for client connections. Port obfuscation adds an additional<br />layer of defense against non-targeted attacks. Avoid using the default PostgreSQL<br />port 5432.<br /><br />Use cases: Port obfuscation; Security hardening; Network policy compliance<br /><br />AWS: Aurora cluster endpoint port<br /><br />Validation: Required; valid port number; should not be 5432                                                                                                                                                                                                                     |
-| - [securityGroupId](#postgresql_additionalProperties_securityGroupId )                         | No      | string  | No         | -                                                | Existing security group ID to use for the Aurora cluster instead of creating a new one.<br />When set, the security group is imported and any securityGroupIngress rules are added to it.<br />Supports SSM references (ssm:/path) and project references (project:securityGroupId/<name>)<br />which are auto-resolved when projectName is configured.<br /><br />Use cases: Shared security group from DataOps project; Centralized network policy; Reuse across clusters<br /><br />AWS: Existing EC2 security group<br /><br />Validation: Optional; valid security group ID, SSM reference, or project reference |
-| - [securityGroupIngress](#postgresql_additionalProperties_securityGroupIngress )               | No      | object  | No         | In #/definitions/AuroraSecurityGroupIngressProps | Security group ingress rules controlling network access to the Aurora cluster port.<br />When securityGroupId is also provided, these rules are added to the imported security group.<br />Egress is restricted by default (MdaaSecurityGroup denies all outbound unless explicitly configured).<br /><br />Use cases: Network access control; Client connectivity; Security group management<br /><br />AWS: VPC security group ingress rules for Aurora cluster<br /><br />Validation: Optional; object with optional ipv4 and/or sg arrays                                                                         |
-| + [subnets](#postgresql_additionalProperties_subnets )                                         | No      | array   | No         | -                                                | Subnet configurations for Aurora cluster node placement. Subnets should span<br />multiple availability zones for high availability.<br /><br />Use cases: Multi-AZ placement; Subnet-specific deployment; High availability<br /><br />AWS: VPC subnets for Aurora DB subnet group<br /><br />Validation: Required; array of AuroraSubnetConfig; subnets must be in the specified VPC                                                                                                                                                                                                                                |
-| + [vpcId](#postgresql_additionalProperties_vpcId )                                             | No      | string  | No         | -                                                | VPC ID for Aurora cluster deployment. The cluster is deployed within this VPC<br />with network access controlled by security groups.<br /><br />Use cases: Network isolation; VPC-based deployment; Secure networking<br /><br />AWS: VPC for Aurora cluster network configuration<br /><br />Validation: Required; valid VPC ID                                                                                                                                                                                                                                                                                     |
+| Property                                                                                       | Pattern | Type    | Deprecated | Definition                                       | Title/Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------- | ------- | ------- | ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| - [adminPasswordRotationDays](#postgresql_additionalProperties_adminPasswordRotationDays )     | No      | number  | No         | -                                                | Days between automatic admin/master password rotation via Secrets Manager.<br /><br />Use cases: Automated credential rotation; Security compliance; Password policy enforcement<br /><br />AWS: Secrets Manager automatic rotation schedule<br /><br />Validation: Optional; positive integer                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| - [autoPauseSeconds](#postgresql_additionalProperties_autoPauseSeconds )                       | No      | integer | No         | -                                                | Seconds without connections before Aurora Serverless v2 instances auto-pause.<br />Only valid when \`minCapacity\` is 0.<br /><br />Use cases: Dev/test cost savings; Tuning how quickly an idle cluster pauses<br /><br />AWS: Aurora Serverless v2 SecondsUntilAutoPause<br /><br />Validation: Optional; integer between 300 and 86400; requires minCapacity 0                                                                                                                                                                                                                                                                                                                                                   |
+| - [backupRetentionDays](#postgresql_additionalProperties_backupRetentionDays )                 | No      | number  | No         | -                                                | Number of days to retain automated backups (1-35).<br /><br />Use cases: Point-in-time recovery; Data protection compliance; Backup management<br /><br />AWS: Aurora automated backup retention period<br /><br />Validation: Optional; integer 1-35                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| - [clusterAccessRoles](#postgresql_additionalProperties_clusterAccessRoles )                   | No      | array   | No         | -                                                | Roles granted access to this cluster via a managed policy. The policy grants<br />rds-db:connect (IAM auth), rds:DescribeDBClusters, and Secrets Manager access<br />to the cluster admin secret.<br /><br />Use cases: Application access; Developer access; Service integration<br /><br />AWS: IAM roles with Aurora cluster access managed policy attached<br /><br />Validation: Optional; array of valid MdaaRoleRef                                                                                                                                                                                                                                                                                          |
+| - [dataAdminRoles](#postgresql_additionalProperties_dataAdminRoles )                           | No      | array   | No         | -                                                | Admin roles granted access to the Aurora KMS encryption key for key management.<br />Not required when using a project KMS key (projectName is set).<br /><br />Use cases: Key administration; Security management; Encryption key access control<br /><br />AWS: IAM roles with KMS key admin permissions<br /><br />Validation: Optional; array of valid MdaaRoleRef                                                                                                                                                                                                                                                                                                                                              |
+| - [defaultDatabaseName](#postgresql_additionalProperties_defaultDatabaseName )                 | No      | string  | No         | -                                                | Initial database name created in the cluster.<br /><br />Use cases: Application database setup; Custom database naming; Initial provisioning<br /><br />AWS: Aurora initial database name<br /><br />Validation: Optional; valid PostgreSQL database name                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| - [enableCloudwatchLogsExports](#postgresql_additionalProperties_enableCloudwatchLogsExports ) | No      | boolean | No         | -                                                | Enable export of PostgreSQL logs to CloudWatch Logs for monitoring and analysis.<br /><br />Use cases: Operational monitoring; Query auditing; Troubleshooting<br /><br />AWS: Aurora PostgreSQL log export to CloudWatch Logs<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| - [enableDataApi](#postgresql_additionalProperties_enableDataApi )                             | No      | boolean | No         | -                                                | Enable the RDS Data API for HTTP-based SQL access without persistent connections.<br /><br />Use cases: Lambda integration; Serverless access; HTTP-based queries<br /><br />AWS: Aurora Data API (RDS Data Service)<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| - [enableIamAuthentication](#postgresql_additionalProperties_enableIamAuthentication )         | No      | boolean | No         | -                                                | Enable IAM database authentication for token-based access without passwords.<br /><br />Use cases: IAM-based access control; Passwordless authentication; Fine-grained access<br /><br />AWS: Aurora IAM database authentication<br /><br />Validation: Optional; boolean                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| + [engineVersion](#postgresql_additionalProperties_engineVersion )                             | No      | string  | No         | -                                                | Aurora PostgreSQL engine version string in major.minor format.<br /><br />Use cases: Version pinning; Feature availability; Upgrade planning<br /><br />AWS: Aurora PostgreSQL engine version<br /><br />Validation: Required; valid Aurora PostgreSQL version string (e.g., '16.13')                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| - [maxCapacity](#postgresql_additionalProperties_maxCapacity )                                 | No      | number  | No         | -                                                | Maximum Aurora Serverless v2 capacity units (ACUs). The cluster scales up to this<br />capacity under load.<br /><br />Use cases: Performance ceiling; Cost control; Burst capacity<br /><br />AWS: Aurora Serverless v2 maximum ACU capacity<br /><br />Validation: Optional; number between 1 and 256; must be >= minCapacity                                                                                                                                                                                                                                                                                                                                                                                     |
+| - [minCapacity](#postgresql_additionalProperties_minCapacity )                                 | No      | number  | No         | -                                                | Minimum Aurora Serverless v2 capacity units (ACUs). Each ACU provides approximately<br />2 GiB of memory with corresponding CPU and networking. 0 enables auto-pause: instances<br />pause after \`autoPauseSeconds\` without connections and resume on the next connection<br />(about 15 seconds, 30 seconds or more after 24 hours paused). Auto-pause requires Aurora<br />PostgreSQL 16.3, 15.7, 14.12, 13.15 or higher; other versions fail at synth.<br /><br />Use cases: Cost optimization; Dev/test clusters that pause when idle; Baseline capacity<br /><br />AWS: Aurora Serverless v2 minimum ACU capacity and auto-pause<br /><br />Validation: Optional; number between 0 and 256 in 0.5 increments |
+| - [numberOfReaders](#postgresql_additionalProperties_numberOfReaders )                         | No      | integer | No         | -                                                | Number of Aurora reader instances for read scaling and high availability.<br />0 creates a writer-only cluster without failover, intended for non-production use.<br />Reader instances are retained on removal: lowering this value on a deployed cluster<br />removes the reader from the stack but leaves the instance running until deleted manually.<br /><br />Use cases: Read scaling; High availability; Failover targets; Writer-only dev/test clusters<br /><br />AWS: Aurora read replica instances<br /><br />Validation: Optional; non-negative integer                                                                                                                                                |
+| + [port](#postgresql_additionalProperties_port )                                               | No      | number  | No         | -                                                | Non-default TCP port for client connections. Port obfuscation adds an additional<br />layer of defense against non-targeted attacks. Avoid using the default PostgreSQL<br />port 5432.<br /><br />Use cases: Port obfuscation; Security hardening; Network policy compliance<br /><br />AWS: Aurora cluster endpoint port<br /><br />Validation: Required; valid port number; should not be 5432                                                                                                                                                                                                                                                                                                                   |
+| - [securityGroupId](#postgresql_additionalProperties_securityGroupId )                         | No      | string  | No         | -                                                | Existing security group ID to use for the Aurora cluster instead of creating a new one.<br />When set, the security group is imported and any securityGroupIngress rules are added to it.<br />Supports SSM references (ssm:/path) and project references (project:securityGroupId/<name>)<br />which are auto-resolved when projectName is configured.<br /><br />Use cases: Shared security group from DataOps project; Centralized network policy; Reuse across clusters<br /><br />AWS: Existing EC2 security group<br /><br />Validation: Optional; valid security group ID, SSM reference, or project reference                                                                                               |
+| - [securityGroupIngress](#postgresql_additionalProperties_securityGroupIngress )               | No      | object  | No         | In #/definitions/AuroraSecurityGroupIngressProps | Security group ingress rules controlling network access to the Aurora cluster port.<br />When securityGroupId is also provided, these rules are added to the imported security group.<br />Egress is restricted by default (MdaaSecurityGroup denies all outbound unless explicitly configured).<br /><br />Use cases: Network access control; Client connectivity; Security group management<br /><br />AWS: VPC security group ingress rules for Aurora cluster<br /><br />Validation: Optional; object with optional ipv4 and/or sg arrays                                                                                                                                                                       |
+| + [subnets](#postgresql_additionalProperties_subnets )                                         | No      | array   | No         | -                                                | Subnet configurations for Aurora cluster node placement. Subnets should span<br />multiple availability zones for high availability.<br /><br />Use cases: Multi-AZ placement; Subnet-specific deployment; High availability<br /><br />AWS: VPC subnets for Aurora DB subnet group<br /><br />Validation: Required; array of AuroraSubnetConfig; subnets must be in the specified VPC                                                                                                                                                                                                                                                                                                                              |
+| + [vpcId](#postgresql_additionalProperties_vpcId )                                             | No      | string  | No         | -                                                | VPC ID for Aurora cluster deployment. The cluster is deployed within this VPC<br />with network access controlled by security groups.<br /><br />Use cases: Network isolation; VPC-based deployment; Secure networking<br /><br />AWS: VPC for Aurora cluster network configuration<br /><br />Validation: Required; valid VPC ID                                                                                                                                                                                                                                                                                                                                                                                   |
 
 #### <a name="postgresql_additionalProperties_adminPasswordRotationDays"></a>7.1.1. Property `root > postgresql > additionalProperties > adminPasswordRotationDays`
 
@@ -409,7 +410,29 @@ Validation: Optional; positive integer
 | ------------ | ------ |
 | **Minimum**  | &ge; 1 |
 
-#### <a name="postgresql_additionalProperties_backupRetentionDays"></a>7.1.2. Property `root > postgresql > additionalProperties > backupRetentionDays`
+#### <a name="postgresql_additionalProperties_autoPauseSeconds"></a>7.1.2. Property `root > postgresql > additionalProperties > autoPauseSeconds`
+
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `300`     |
+
+**Description:** Seconds without connections before Aurora Serverless v2 instances auto-pause.
+Only valid when `minCapacity` is 0.
+
+Use cases: Dev/test cost savings; Tuning how quickly an idle cluster pauses
+
+AWS: Aurora Serverless v2 SecondsUntilAutoPause
+
+Validation: Optional; integer between 300 and 86400; requires minCapacity 0
+
+| Restrictions |            |
+| ------------ | ---------- |
+| **Minimum**  | &ge; 300   |
+| **Maximum**  | &le; 86400 |
+
+#### <a name="postgresql_additionalProperties_backupRetentionDays"></a>7.1.3. Property `root > postgresql > additionalProperties > backupRetentionDays`
 
 |              |          |
 | ------------ | -------- |
@@ -430,7 +453,7 @@ Validation: Optional; integer 1-35
 | **Minimum**  | &ge; 1  |
 | **Maximum**  | &le; 35 |
 
-#### <a name="postgresql_additionalProperties_clusterAccessRoles"></a>7.1.3. Property `root > postgresql > additionalProperties > clusterAccessRoles`
+#### <a name="postgresql_additionalProperties_clusterAccessRoles"></a>7.1.4. Property `root > postgresql > additionalProperties > clusterAccessRoles`
 
 |              |         |
 | ------------ | ------- |
@@ -459,7 +482,7 @@ Validation: Optional; array of valid MdaaRoleRef
 | ------------------------------------------------------------------------ | ----------- |
 | [MdaaRoleRef](#postgresql_additionalProperties_clusterAccessRoles_items) | -           |
 
-##### <a name="postgresql_additionalProperties_clusterAccessRoles_items"></a>7.1.3.1. root > postgresql > additionalProperties > clusterAccessRoles > MdaaRoleRef
+##### <a name="postgresql_additionalProperties_clusterAccessRoles_items"></a>7.1.4.1. root > postgresql > additionalProperties > clusterAccessRoles > MdaaRoleRef
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -468,7 +491,7 @@ Validation: Optional; array of valid MdaaRoleRef
 | **Additional properties** | Not allowed                                   |
 | **Same definition as**    | [dataAdminRoles_items](#dataAdminRoles_items) |
 
-#### <a name="postgresql_additionalProperties_dataAdminRoles"></a>7.1.4. Property `root > postgresql > additionalProperties > dataAdminRoles`
+#### <a name="postgresql_additionalProperties_dataAdminRoles"></a>7.1.5. Property `root > postgresql > additionalProperties > dataAdminRoles`
 
 |              |         |
 | ------------ | ------- |
@@ -496,7 +519,7 @@ Validation: Optional; array of valid MdaaRoleRef
 | -------------------------------------------------------------------- | ----------- |
 | [MdaaRoleRef](#postgresql_additionalProperties_dataAdminRoles_items) | -           |
 
-##### <a name="postgresql_additionalProperties_dataAdminRoles_items"></a>7.1.4.1. root > postgresql > additionalProperties > dataAdminRoles > MdaaRoleRef
+##### <a name="postgresql_additionalProperties_dataAdminRoles_items"></a>7.1.5.1. root > postgresql > additionalProperties > dataAdminRoles > MdaaRoleRef
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -505,7 +528,7 @@ Validation: Optional; array of valid MdaaRoleRef
 | **Additional properties** | Not allowed                                   |
 | **Same definition as**    | [dataAdminRoles_items](#dataAdminRoles_items) |
 
-#### <a name="postgresql_additionalProperties_defaultDatabaseName"></a>7.1.5. Property `root > postgresql > additionalProperties > defaultDatabaseName`
+#### <a name="postgresql_additionalProperties_defaultDatabaseName"></a>7.1.6. Property `root > postgresql > additionalProperties > defaultDatabaseName`
 
 |              |          |
 | ------------ | -------- |
@@ -520,7 +543,7 @@ AWS: Aurora initial database name
 
 Validation: Optional; valid PostgreSQL database name
 
-#### <a name="postgresql_additionalProperties_enableCloudwatchLogsExports"></a>7.1.6. Property `root > postgresql > additionalProperties > enableCloudwatchLogsExports`
+#### <a name="postgresql_additionalProperties_enableCloudwatchLogsExports"></a>7.1.7. Property `root > postgresql > additionalProperties > enableCloudwatchLogsExports`
 
 |              |           |
 | ------------ | --------- |
@@ -536,7 +559,7 @@ AWS: Aurora PostgreSQL log export to CloudWatch Logs
 
 Validation: Optional; boolean
 
-#### <a name="postgresql_additionalProperties_enableDataApi"></a>7.1.7. Property `root > postgresql > additionalProperties > enableDataApi`
+#### <a name="postgresql_additionalProperties_enableDataApi"></a>7.1.8. Property `root > postgresql > additionalProperties > enableDataApi`
 
 |              |           |
 | ------------ | --------- |
@@ -552,7 +575,7 @@ AWS: Aurora Data API (RDS Data Service)
 
 Validation: Optional; boolean
 
-#### <a name="postgresql_additionalProperties_enableIamAuthentication"></a>7.1.8. Property `root > postgresql > additionalProperties > enableIamAuthentication`
+#### <a name="postgresql_additionalProperties_enableIamAuthentication"></a>7.1.9. Property `root > postgresql > additionalProperties > enableIamAuthentication`
 
 |              |           |
 | ------------ | --------- |
@@ -568,7 +591,7 @@ AWS: Aurora IAM database authentication
 
 Validation: Optional; boolean
 
-#### <a name="postgresql_additionalProperties_engineVersion"></a>7.1.9. Property `root > postgresql > additionalProperties > engineVersion`
+#### <a name="postgresql_additionalProperties_engineVersion"></a>7.1.10. Property `root > postgresql > additionalProperties > engineVersion`
 
 |              |          |
 | ------------ | -------- |
@@ -583,7 +606,7 @@ AWS: Aurora PostgreSQL engine version
 
 Validation: Required; valid Aurora PostgreSQL version string (e.g., '16.13')
 
-#### <a name="postgresql_additionalProperties_maxCapacity"></a>7.1.10. Property `root > postgresql > additionalProperties > maxCapacity`
+#### <a name="postgresql_additionalProperties_maxCapacity"></a>7.1.11. Property `root > postgresql > additionalProperties > maxCapacity`
 
 |              |          |
 | ------------ | -------- |
@@ -605,7 +628,7 @@ Validation: Optional; number between 1 and 256; must be >= minCapacity
 | **Minimum**  | &ge; 1   |
 | **Maximum**  | &le; 256 |
 
-#### <a name="postgresql_additionalProperties_minCapacity"></a>7.1.11. Property `root > postgresql > additionalProperties > minCapacity`
+#### <a name="postgresql_additionalProperties_minCapacity"></a>7.1.12. Property `root > postgresql > additionalProperties > minCapacity`
 
 |              |          |
 | ------------ | -------- |
@@ -614,30 +637,37 @@ Validation: Optional; number between 1 and 256; must be >= minCapacity
 | **Default**  | `0.5`    |
 
 **Description:** Minimum Aurora Serverless v2 capacity units (ACUs). Each ACU provides approximately
-2 GiB of memory with corresponding CPU and networking.
+2 GiB of memory with corresponding CPU and networking. 0 enables auto-pause: instances
+pause after `autoPauseSeconds` without connections and resume on the next connection
+(about 15 seconds, 30 seconds or more after 24 hours paused). Auto-pause requires Aurora
+PostgreSQL 16.3, 15.7, 14.12, 13.15 or higher; other versions fail at synth.
 
-Use cases: Cost optimization; Minimum resource guarantee; Baseline capacity
+Use cases: Cost optimization; Dev/test clusters that pause when idle; Baseline capacity
 
-AWS: Aurora Serverless v2 minimum ACU capacity
+AWS: Aurora Serverless v2 minimum ACU capacity and auto-pause
 
-Validation: Optional; number between 0.5 and 256
+Validation: Optional; number between 0 and 256 in 0.5 increments
 
-| Restrictions |          |
-| ------------ | -------- |
-| **Minimum**  | N/A      |
-| **Maximum**  | &le; 256 |
+| Restrictions    |          |
+| --------------- | -------- |
+| **Multiple of** | 0.5      |
+| **Minimum**     | &ge; 0   |
+| **Maximum**     | &le; 256 |
 
-#### <a name="postgresql_additionalProperties_numberOfReaders"></a>7.1.12. Property `root > postgresql > additionalProperties > numberOfReaders`
+#### <a name="postgresql_additionalProperties_numberOfReaders"></a>7.1.13. Property `root > postgresql > additionalProperties > numberOfReaders`
 
-|              |          |
-| ------------ | -------- |
-| **Type**     | `number` |
-| **Required** | No       |
-| **Default**  | `1`      |
+|              |           |
+| ------------ | --------- |
+| **Type**     | `integer` |
+| **Required** | No        |
+| **Default**  | `1`       |
 
 **Description:** Number of Aurora reader instances for read scaling and high availability.
+0 creates a writer-only cluster without failover, intended for non-production use.
+Reader instances are retained on removal: lowering this value on a deployed cluster
+removes the reader from the stack but leaves the instance running until deleted manually.
 
-Use cases: Read scaling; High availability; Failover targets
+Use cases: Read scaling; High availability; Failover targets; Writer-only dev/test clusters
 
 AWS: Aurora read replica instances
 
@@ -645,9 +675,9 @@ Validation: Optional; non-negative integer
 
 | Restrictions |        |
 | ------------ | ------ |
-| **Minimum**  | &ge; 1 |
+| **Minimum**  | &ge; 0 |
 
-#### <a name="postgresql_additionalProperties_port"></a>7.1.13. Property `root > postgresql > additionalProperties > port`
+#### <a name="postgresql_additionalProperties_port"></a>7.1.14. Property `root > postgresql > additionalProperties > port`
 
 |              |          |
 | ------------ | -------- |
@@ -664,7 +694,7 @@ AWS: Aurora cluster endpoint port
 
 Validation: Required; valid port number; should not be 5432
 
-#### <a name="postgresql_additionalProperties_securityGroupId"></a>7.1.14. Property `root > postgresql > additionalProperties > securityGroupId`
+#### <a name="postgresql_additionalProperties_securityGroupId"></a>7.1.15. Property `root > postgresql > additionalProperties > securityGroupId`
 
 |              |          |
 | ------------ | -------- |
@@ -682,7 +712,7 @@ AWS: Existing EC2 security group
 
 Validation: Optional; valid security group ID, SSM reference, or project reference
 
-#### <a name="postgresql_additionalProperties_securityGroupIngress"></a>7.1.15. Property `root > postgresql > additionalProperties > securityGroupIngress`
+#### <a name="postgresql_additionalProperties_securityGroupIngress"></a>7.1.16. Property `root > postgresql > additionalProperties > securityGroupIngress`
 
 |                           |                                               |
 | ------------------------- | --------------------------------------------- |
@@ -706,7 +736,7 @@ Validation: Optional; object with optional ipv4 and/or sg arrays
 | - [ipv4](#postgresql_additionalProperties_securityGroupIngress_ipv4 ) | No      | array of string | No         | -          | IPv4 CIDR blocks allowed to connect to the Aurora cluster port.<br /><br />Use cases: VPC CIDR access; On-premises connectivity; Specific IP allowlisting<br /><br />AWS: Security group ingress rules with IPv4 CIDR source<br /><br />Validation: Optional; array of valid IPv4 CIDR blocks           |
 | - [sg](#postgresql_additionalProperties_securityGroupIngress_sg )     | No      | array of string | No         | -          | Security group IDs allowed to connect to the Aurora cluster port.<br /><br />Use cases: Application-tier access; Lambda connectivity; ECS/EKS service access<br /><br />AWS: Security group ingress rules with security group source<br /><br />Validation: Optional; array of valid security group IDs |
 
-##### <a name="postgresql_additionalProperties_securityGroupIngress_ipv4"></a>7.1.15.1. Property `root > postgresql > additionalProperties > securityGroupIngress > ipv4`
+##### <a name="postgresql_additionalProperties_securityGroupIngress_ipv4"></a>7.1.16.1. Property `root > postgresql > additionalProperties > securityGroupIngress > ipv4`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -733,14 +763,14 @@ Validation: Optional; array of valid IPv4 CIDR blocks
 | ------------------------------------------------------------------------------ | ----------- |
 | [ipv4 items](#postgresql_additionalProperties_securityGroupIngress_ipv4_items) | -           |
 
-###### <a name="postgresql_additionalProperties_securityGroupIngress_ipv4_items"></a>7.1.15.1.1. root > postgresql > additionalProperties > securityGroupIngress > ipv4 > ipv4 items
+###### <a name="postgresql_additionalProperties_securityGroupIngress_ipv4_items"></a>7.1.16.1.1. root > postgresql > additionalProperties > securityGroupIngress > ipv4 > ipv4 items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-##### <a name="postgresql_additionalProperties_securityGroupIngress_sg"></a>7.1.15.2. Property `root > postgresql > additionalProperties > securityGroupIngress > sg`
+##### <a name="postgresql_additionalProperties_securityGroupIngress_sg"></a>7.1.16.2. Property `root > postgresql > additionalProperties > securityGroupIngress > sg`
 
 |              |                   |
 | ------------ | ----------------- |
@@ -767,14 +797,14 @@ Validation: Optional; array of valid security group IDs
 | -------------------------------------------------------------------------- | ----------- |
 | [sg items](#postgresql_additionalProperties_securityGroupIngress_sg_items) | -           |
 
-###### <a name="postgresql_additionalProperties_securityGroupIngress_sg_items"></a>7.1.15.2.1. root > postgresql > additionalProperties > securityGroupIngress > sg > sg items
+###### <a name="postgresql_additionalProperties_securityGroupIngress_sg_items"></a>7.1.16.2.1. root > postgresql > additionalProperties > securityGroupIngress > sg > sg items
 
 |              |          |
 | ------------ | -------- |
 | **Type**     | `string` |
 | **Required** | No       |
 
-#### <a name="postgresql_additionalProperties_subnets"></a>7.1.16. Property `root > postgresql > additionalProperties > subnets`
+#### <a name="postgresql_additionalProperties_subnets"></a>7.1.17. Property `root > postgresql > additionalProperties > subnets`
 
 |              |         |
 | ------------ | ------- |
@@ -802,7 +832,7 @@ Validation: Required; array of AuroraSubnetConfig; subnets must be in the specif
 | -------------------------------------------------------------------- | -------------------------------------------------- |
 | [AuroraSubnetConfig](#postgresql_additionalProperties_subnets_items) | Subnet configuration for Aurora cluster placement. |
 
-##### <a name="postgresql_additionalProperties_subnets_items"></a>7.1.16.1. root > postgresql > additionalProperties > subnets > AuroraSubnetConfig
+##### <a name="postgresql_additionalProperties_subnets_items"></a>7.1.17.1. root > postgresql > additionalProperties > subnets > AuroraSubnetConfig
 
 |                           |                                  |
 | ------------------------- | -------------------------------- |
@@ -818,7 +848,7 @@ Validation: Required; array of AuroraSubnetConfig; subnets must be in the specif
 | + [availabilityZone](#postgresql_additionalProperties_subnets_items_availabilityZone ) | No      | string | No         | -          | Availability zone of the subnet.<br /><br />Use cases: Multi-AZ distribution; Zone-aware placement; High availability<br /><br />AWS: Availability zone identifier (e.g., us-east-1a)<br /><br />Validation: Required; must match the actual AZ of the specified subnet |
 | + [subnetId](#postgresql_additionalProperties_subnets_items_subnetId )                 | No      | string | No         | -          | Subnet ID for cluster node placement.<br /><br />Use cases: Multi-AZ deployment; Network isolation; Subnet-specific placement<br /><br />AWS: VPC subnet for Aurora cluster subnet group<br /><br />Validation: Required; valid subnet ID in the specified VPC          |
 
-###### <a name="postgresql_additionalProperties_subnets_items_availabilityZone"></a>7.1.16.1.1. Property `root > postgresql > additionalProperties > subnets > subnets items > availabilityZone`
+###### <a name="postgresql_additionalProperties_subnets_items_availabilityZone"></a>7.1.17.1.1. Property `root > postgresql > additionalProperties > subnets > subnets items > availabilityZone`
 
 |              |          |
 | ------------ | -------- |
@@ -833,7 +863,7 @@ AWS: Availability zone identifier (e.g., us-east-1a)
 
 Validation: Required; must match the actual AZ of the specified subnet
 
-###### <a name="postgresql_additionalProperties_subnets_items_subnetId"></a>7.1.16.1.2. Property `root > postgresql > additionalProperties > subnets > subnets items > subnetId`
+###### <a name="postgresql_additionalProperties_subnets_items_subnetId"></a>7.1.17.1.2. Property `root > postgresql > additionalProperties > subnets > subnets items > subnetId`
 
 |              |          |
 | ------------ | -------- |
@@ -848,7 +878,7 @@ AWS: VPC subnet for Aurora cluster subnet group
 
 Validation: Required; valid subnet ID in the specified VPC
 
-#### <a name="postgresql_additionalProperties_vpcId"></a>7.1.17. Property `root > postgresql > additionalProperties > vpcId`
+#### <a name="postgresql_additionalProperties_vpcId"></a>7.1.18. Property `root > postgresql > additionalProperties > vpcId`
 
 |              |          |
 | ------------ | -------- |

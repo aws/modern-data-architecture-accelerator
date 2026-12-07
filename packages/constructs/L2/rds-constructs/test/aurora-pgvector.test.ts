@@ -9,7 +9,9 @@ import { MdaaKmsKey } from '@aws-mdaa/kms-constructs';
 import { SecurityGroup, Subnet, Vpc } from 'aws-cdk-lib/aws-ec2';
 import { MdaaAuroraPgVector } from '../lib';
 
-function buildStack(overrides: { engineVersion?: string; numberOfReaderInstances?: number } = {}) {
+type PgVectorOverrides = { engineVersion?: string; numberOfReaderInstances?: number };
+
+function buildPgVectorStack(overrides: PgVectorOverrides = {}) {
   const testApp = new MdaaTestApp();
   const stack = testApp.testStack;
 
@@ -38,7 +40,11 @@ function buildStack(overrides: { engineVersion?: string; numberOfReaderInstances
     ...overrides,
   });
 
-  return Template.fromStack(stack);
+  return stack;
+}
+
+function buildStack(overrides: PgVectorOverrides = {}) {
+  return Template.fromStack(buildPgVectorStack(overrides));
 }
 
 describe('MdaaAuroraPgVector engine version', () => {
@@ -177,5 +183,20 @@ describe('MdaaAuroraPgVector reader instances', () => {
       (i: Record<string, Record<string, string>>) => i.Properties?.DBInstanceClass === 'db.serverless',
     );
     expect(serverless.length).toBe(4);
+  });
+});
+
+describe('MdaaAuroraPgVector capacity', () => {
+  test('defaults to 1 to 2 ACU without using the deprecated scaling prop', () => {
+    const stack = buildPgVectorStack();
+    const clusters = Object.values(Template.fromStack(stack).findResources('AWS::RDS::DBCluster'));
+    expect(clusters.map(c => c.Properties.ServerlessV2ScalingConfiguration)).toEqual([
+      { MinCapacity: 1, MaxCapacity: 2 },
+    ]);
+    const deprecationWarnings = Annotations.fromStack(stack).findWarning(
+      '*',
+      Match.stringLikeRegexp("The 'scaling' prop is deprecated"),
+    );
+    expect(deprecationWarnings).toHaveLength(0);
   });
 });

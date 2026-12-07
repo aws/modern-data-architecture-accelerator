@@ -38,6 +38,10 @@ Deploys compliant Aurora Serverless v2 clusters with enterprise security control
 - Backup retention enforced (default 7 days)
 - Removal policy set to RETAIN (snapshot on delete)
 
+## Capacity and Readers
+
+`minCapacity: 0` enables Aurora Serverless v2 auto-pause after `autoPauseSeconds` (default 300), and `numberOfReaders: 0` deploys a writer-only cluster. The two are independent. Reader instances are retained on removal, so lowering `numberOfReaders` on a deployed cluster leaves the removed reader running until it is deleted manually. See [Capacity and Readers](../../../../apps/dataops/dataops-aurora-app/README.md#capacity-and-readers) in the app README.
+
 ## Project Integration
 
 When `projectName` is set, the construct uses the shared project KMS key for cluster encryption instead of creating a dedicated key per cluster. Cluster endpoints are published to SSM parameters under the project namespace.

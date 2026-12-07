@@ -113,10 +113,8 @@ export class MdaaAuroraPgVector extends MdaaRdsServerlessCluster {
       port: 15530,
       adminPasswordRotationDays: 60,
       securityGroups: [props.dbSecurityGroup],
-      scaling: {
-        minCapacity: props.minCapacity || rds.AuroraCapacityUnit.ACU_1,
-        maxCapacity: props.maxCapacity || rds.AuroraCapacityUnit.ACU_2,
-      },
+      minCapacity: props.minCapacity || rds.AuroraCapacityUnit.ACU_1,
+      maxCapacity: props.maxCapacity || rds.AuroraCapacityUnit.ACU_2,
     };
   }
 

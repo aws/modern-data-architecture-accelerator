@@ -40,6 +40,15 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **IAM Authentication**: Token-based database access via IAM enabled by default, eliminating long-lived database passwords for application access.
 - **Data Protection**: Backup retention enforced (default 7 days). Removal policy set to RETAIN with snapshot on delete.
 
+## Capacity and Readers
+
+- **`minCapacity: 0`** lets the cluster scale to zero and auto-pause after `autoPauseSeconds` without connections (default 300), with or without readers. Auto-pause requires Aurora PostgreSQL 16.3, 15.7, 14.12, 13.15 or higher; other versions fail at synth.
+- **`numberOfReaders: 0`** deploys the writer only. It also saves the reader's cost while the cluster is active, but there is no failover target: if the writer fails, Aurora has to replace it. Use it for non-production clusters.
+
+The first connection to a paused cluster waits for it to resume, about 15 seconds, or 30 seconds or more after 24 hours paused. Set client connect timeouts above that and retry failed connections. RDS Data API calls and admin password rotation also resume the cluster. After more than 24 hours paused, a rotation can fail while the cluster resumes; check the rotation function's logs. `pg_cron` jobs don't run while it is paused, and RDS Proxy, logical replication and zero-ETL integrations keep it from pausing. See [Aurora Serverless v2 auto-pause](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html).
+
+Reader instances are retained when they are removed from the stack. After lowering `numberOfReaders` on a deployed cluster, the removed reader keeps running, attached to the cluster and billed, until you delete it manually.
+
 ## Configuration
 
 ### MDAA Config
@@ -70,7 +79,7 @@ Deploys a single Aurora PostgreSQL cluster using the project KMS key with secure
 
 #### Comprehensive Configuration
 
-Deploys multiple Aurora PostgreSQL clusters with custom scaling, multi-reader setup, extended backup retention, Data API access, imported security group from project, and role-based access control.
+Deploys multiple Aurora PostgreSQL clusters with custom scaling, multi-reader setup, a writer-only dev cluster that auto-pauses when idle, extended backup retention, Data API access, imported security group from project, and role-based access control.
 
 [sample-config-comprehensive.yaml](sample_configs/sample-config-comprehensive.yaml)
 

@@ -126,10 +126,15 @@ postgresql:
 
     port: 15433
 
-    # Minimal capacity for dev workloads
-    minCapacity: 0.5
+    # Dev workload: writer only, pauses when idle
+    # (Optional) 0 lets the cluster scale to zero and auto-pause
+    minCapacity: 0
     maxCapacity: 2
-    numberOfReaders: 1
+    # (Optional) Idle seconds before pausing (requires minCapacity 0)
+    # (default: 300)
+    autoPauseSeconds: 600
+    # (Optional) 0 deploys the writer only, with no failover target
+    numberOfReaders: 0
     backupRetentionDays: 1
     defaultDatabaseName: devdb
     enableDataApi: true

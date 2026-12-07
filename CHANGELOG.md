@@ -56,6 +56,15 @@
 
 - Added optional `enableRedshiftManageAccess` to grant the DataZone manage-access role the permissions it needs to fulfill subscriptions to Redshift tables, replacing manual or post-deploy policy attachment. See [Deployed Resources](packages/apps/governance/lakeformation-settings-app/README.md#deployed-resources).
 
+#### DataOps Aurora Module
+
+- Added Aurora Serverless v2 auto-pause for dev/test clusters: `minCapacity` now accepts 0, and the new `autoPauseSeconds` (default 300) sets how long the cluster stays idle before pausing. See [Capacity and Readers](packages/apps/dataops/dataops-aurora-app/README.md#capacity-and-readers).
+- `numberOfReaders` now accepts 0 for a writer-only cluster; it was rejected at synth before. Existing configs without `numberOfReaders` keep their single reader. `Upgrade impact:` lowering `numberOfReaders` on a deployed cluster leaves the removed reader running and billed, because instances are retained; delete it manually. See [Capacity and Readers](packages/apps/dataops/dataops-aurora-app/README.md#capacity-and-readers).
+
+#### RDS Constructs
+
+- `MdaaRdsServerlessCluster` and `MdaaAuroraPgVector` now create a writer-only cluster for `numberOfReaderInstances: 0` instead of one reader, and negative or fractional values fail at synth. `Upgrade impact:` code that passed 0 loses its reader from the stack on redeploy; the instance is retained, so delete it manually.
+
 ### Bug Fixes
 
 - Fixed the Bedrock AgentCore Runtime module's `enforceVpcOnly` resource policy letting any caller inside the VPC run commands, open an interactive shell, or delegate a user ID in the runtime's sessions; it now grants invocation only. `Upgrade impact:` a caller that used those through the VPC without its own identity-policy grant is denied after redeploy; grant the actions to that role directly. See [VPC-Only Enforcement Variant](packages/apps/ai/bedrock-agentcore-runtime-app/README.md#vpc-only-enforcement-variant).
@@ -78,6 +87,10 @@
 - Fixed custom resource and handler Lambdas that could not write CloudWatch Logs in the QuickSight Account, QuickSight Project, QuickSight Namespace, M2M API, Glue Catalog Settings, Data Lake, Data Science Team and GAIA v2 modules, and, with a custom naming module, in other modules that use MDAA custom resources. `Upgrade impact:` redeploying updates the affected IAM policies in place; no resources are replaced.
 
 - Fixed SMUS/DataZone domain deployments (`@aws-mdaa/datazone`, `@aws-mdaa/sagemaker`) failing on a fresh domain with "Principal provided is not valid" when a domain or domain unit `authorizationPolicies` or `authorizations` principal (including the deprecated `allowedUsers`/`allowedGroups`) refers to a user, group or associated account by name or by a literal identifier managed in the same domain; the policy grant is now created after the matching user or group profile. Existing stacks only gain dependency ordering; no resources are replaced.
+
+### Deprecations
+
+- **RDS Constructs `scaling` prop, removal target v1.12.0**: the `scaling` prop of `MdaaRdsServerlessCluster` (CDK's Serverless v1 `ServerlessScalingOptions`) is deprecated in favor of the new `minCapacity`, `maxCapacity` and `autoPauseDuration` props. Using it emits a synth warning, and combining it with the new props fails at synth. MDAA modules already use the new props, so module configs need no change; only code that builds `MdaaRdsServerlessCluster` directly has to migrate.
 
 ### General Changes
 

@@ -265,3 +265,45 @@ describe('DataOps Aurora Cross-Account Key Admin Tests', () => {
     expect(Object.keys(template.findResources('AWS::CloudFormation::CustomResource'))).toHaveLength(0);
   });
 });
+
+describe('DataOps Aurora Compliance Tests: writer-only auto-pause cluster', () => {
+  const testApp = new MdaaTestApp();
+  const stack = testApp.testStack;
+
+  const constructProps: DataopsAuroraL3ConstructProps = {
+    postgresqlClusters: {
+      'dev-cluster': {
+        engineVersion: '16.13',
+        vpcId: 'vpc-12345',
+        subnets: [
+          { subnetId: 'subnet-1a2b3c4d', availabilityZone: 'test-regiona' },
+          { subnetId: 'subnet-5e6f7g8h', availabilityZone: 'test-regionb' },
+        ],
+        securityGroupIngress: {
+          ipv4: ['10.0.0.0/16'],
+        },
+        port: 15432,
+        minCapacity: 0,
+        autoPauseSeconds: 600,
+        numberOfReaders: 0,
+      },
+    },
+    naming: testApp.naming,
+    roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+  };
+
+  new DataopsAuroraL3Construct(stack, 'compliance-test-dev', constructProps);
+  testApp.checkCdkNagCompliance(testApp.testStack);
+  const template = Template.fromStack(testApp.testStack);
+
+  test('Cluster scales to zero and auto-pauses', () => {
+    const clusters = Object.values(template.findResources('AWS::RDS::DBCluster'));
+    expect(clusters.map(c => c.Properties.ServerlessV2ScalingConfiguration)).toEqual([
+      { MinCapacity: 0, MaxCapacity: 2, SecondsUntilAutoPause: 600 },
+    ]);
+  });
+
+  test('Only the writer instance is created', () => {
+    expect(Object.keys(template.findResources('AWS::RDS::DBInstance'))).toHaveLength(1);
+  });
+});

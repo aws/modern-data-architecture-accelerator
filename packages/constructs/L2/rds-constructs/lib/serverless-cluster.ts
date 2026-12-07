@@ -5,7 +5,7 @@
 
 import { MdaaConstructProps, MdaaNagSuppressions, MdaaParamAndOutput } from '@aws-mdaa/construct'; //NOSONAR
 import { IMdaaKmsKey } from '@aws-mdaa/kms-constructs';
-import { Duration, RemovalPolicy } from 'aws-cdk-lib';
+import { Annotations, Duration, RemovalPolicy, Token } from 'aws-cdk-lib';
 import { ISecurityGroup, IVpc, SubnetSelection } from 'aws-cdk-lib/aws-ec2';
 import { NagPackSuppression } from 'cdk-nag';
 import { Construct } from 'constructs';
@@ -17,6 +17,7 @@ import {
   DatabaseCluster,
   DatabaseClusterEngine,
   DatabaseClusterProps,
+  IClusterInstance,
   IParameterGroup,
   ServerlessScalingOptions,
 } from 'aws-cdk-lib/aws-rds';
@@ -37,9 +38,34 @@ export interface MdaaRdsServerlessClusterProps extends MdaaConstructProps {
   readonly defaultDatabaseName?: string;
   readonly enableDataApi?: boolean;
   readonly parameterGroup?: IParameterGroup;
+  /**
+   * Serverless v1 scaling options. Only `minCapacity` and `maxCapacity` are applied, as the
+   * cluster's Serverless v2 capacity; `autoPause`, `timeout` and `timeoutAction` are ignored.
+   * Can't be combined with `minCapacity`, `maxCapacity` or `autoPauseDuration`.
+   * @deprecated Use `minCapacity` and `maxCapacity` instead. Will be removed in MDAA v1.12.0.
+   */
   readonly scaling?: ServerlessScalingOptions;
   /**
-   * Number of reader instances for the Aurora cluster.
+   * Minimum Aurora Serverless v2 capacity in ACUs, in 0.5 increments.
+   * 0 enables auto-pause, which requires Aurora PostgreSQL 16.3, 15.7, 14.12, 13.15 or higher
+   * (Aurora MySQL 3.08.0 or higher).
+   * @default 0.5
+   */
+  readonly minCapacity?: number;
+  /**
+   * Maximum Aurora Serverless v2 capacity in ACUs, in 0.5 increments.
+   * @default 2
+   */
+  readonly maxCapacity?: number;
+  /**
+   * Idle time before Aurora Serverless v2 instances auto-pause (300 seconds to 24 hours).
+   * Only valid when `minCapacity` is 0.
+   * @default - 300 seconds when `minCapacity` is 0, otherwise not set
+   */
+  readonly autoPauseDuration?: Duration;
+  /**
+   * Number of reader instances for the Aurora cluster. 0 creates a writer-only cluster.
+   * Must be a non-negative integer.
    * @default 1
    */
   readonly numberOfReaderInstances?: number;
@@ -101,7 +127,66 @@ export interface MdaaRdsServerlessClusterProps extends MdaaConstructProps {
  * * The cluster is VPC connected and not publicly accessible.
  */
 export class MdaaRdsServerlessCluster extends DatabaseCluster {
+  /** Default minimum Aurora Serverless v2 capacity in ACUs. */
+  public static readonly DEFAULT_MIN_CAPACITY = 0.5;
+  /** Default maximum Aurora Serverless v2 capacity in ACUs. */
+  public static readonly DEFAULT_MAX_CAPACITY = 2;
+  private static readonly DEFAULT_AUTO_PAUSE_DURATION = Duration.seconds(300);
+
+  private static createReaders(props: MdaaRdsServerlessClusterProps): IClusterInstance[] {
+    const readerCount = props.numberOfReaderInstances;
+    if (readerCount === undefined) {
+      // Keep the original construct ID so existing clusters don't get a second reader.
+      return [ClusterInstance.serverlessV2(`${props.clusterIdentifier}-cluster-readers`)];
+    }
+    if (!Number.isInteger(readerCount) || readerCount < 0) {
+      throw new Error(
+        `Cluster '${props.clusterIdentifier}': numberOfReaderInstances must be a non-negative integer, got ${readerCount}`,
+      );
+    }
+    return Array.from({ length: readerCount }, (_, i) =>
+      ClusterInstance.serverlessV2(`${props.clusterIdentifier}-cluster-reader-${i}`),
+    );
+  }
+
+  private static resolveCapacity(props: MdaaRdsServerlessClusterProps): { minCapacity: number; maxCapacity: number } {
+    const legacyScaling = props.scaling; // NOSONAR - deprecated prop still honoured until v1.12.0
+    const { DEFAULT_MIN_CAPACITY, DEFAULT_MAX_CAPACITY } = MdaaRdsServerlessCluster;
+    if (legacyScaling === undefined) {
+      return {
+        minCapacity: props.minCapacity ?? DEFAULT_MIN_CAPACITY,
+        maxCapacity: props.maxCapacity ?? DEFAULT_MAX_CAPACITY,
+      };
+    }
+    if (props.minCapacity !== undefined || props.maxCapacity !== undefined || props.autoPauseDuration !== undefined) {
+      throw new Error(
+        `Cluster '${props.clusterIdentifier}': the deprecated 'scaling' prop can't be combined with minCapacity, maxCapacity or autoPauseDuration. Move its values to minCapacity and maxCapacity.`,
+      );
+    }
+    return {
+      minCapacity: legacyScaling.minCapacity ?? DEFAULT_MIN_CAPACITY,
+      maxCapacity: legacyScaling.maxCapacity ?? DEFAULT_MAX_CAPACITY,
+    };
+  }
+
+  private static resolveAutoPauseDuration(
+    props: MdaaRdsServerlessClusterProps,
+    minCapacity: number,
+  ): Duration | undefined {
+    if (props.autoPauseDuration === undefined) {
+      // Always set a duration at 0 ACU so CDK validates that the engine version supports auto-pause.
+      return minCapacity === 0 ? MdaaRdsServerlessCluster.DEFAULT_AUTO_PAUSE_DURATION : undefined;
+    }
+    if (!Token.isUnresolved(minCapacity) && minCapacity !== 0) {
+      throw new Error(
+        `Cluster '${props.clusterIdentifier}': autoPauseDuration requires minCapacity 0, got ${minCapacity}`,
+      );
+    }
+    return props.autoPauseDuration;
+  }
+
   private static setProps(props: MdaaRdsServerlessClusterProps): DatabaseClusterProps {
+    const { minCapacity, maxCapacity } = MdaaRdsServerlessCluster.resolveCapacity(props);
     const overrideProps = {
       engine:
         props.engine == 'aurora-mysql'
@@ -111,12 +196,7 @@ export class MdaaRdsServerlessCluster extends DatabaseCluster {
       storageEncryptionKey: props.encryptionKey,
       removalPolicy: RemovalPolicy.RETAIN,
       writer: ClusterInstance.serverlessV2(`${props.clusterIdentifier}-cluster-writer`),
-      readers:
-        props.numberOfReaderInstances !== undefined && props.numberOfReaderInstances > 0
-          ? Array.from({ length: props.numberOfReaderInstances }, (_, i) =>
-              ClusterInstance.serverlessV2(`${props.clusterIdentifier}-cluster-reader-${i}`),
-            )
-          : [ClusterInstance.serverlessV2(`${props.clusterIdentifier}-cluster-readers`)],
+      readers: MdaaRdsServerlessCluster.createReaders(props),
       backup: {
         retention: Duration.days(props.backupRetention || 1),
       },
@@ -137,8 +217,9 @@ export class MdaaRdsServerlessCluster extends DatabaseCluster {
         /** The KMS key with which the generated master/admin password will be encrypted in Secrets Manager */
         encryptionKey: props.encryptionKey,
       },
-      serverlessV2MaxCapacity: props.scaling?.maxCapacity || 2,
-      serverlessV2MinCapacity: props.scaling?.minCapacity || 0.5,
+      serverlessV2MaxCapacity: maxCapacity,
+      serverlessV2MinCapacity: minCapacity,
+      serverlessV2AutoPauseDuration: MdaaRdsServerlessCluster.resolveAutoPauseDuration(props, minCapacity),
     };
     return { ...props, ...overrideProps };
   }
@@ -146,6 +227,14 @@ export class MdaaRdsServerlessCluster extends DatabaseCluster {
   constructor(scope: Construct, id: string, props: MdaaRdsServerlessClusterProps) {
     super(scope, id, MdaaRdsServerlessCluster.setProps(props));
     this.props = props;
+    const legacyScaling = props.scaling; // NOSONAR - warn on the deprecated prop until it is removed in v1.12.0
+    if (legacyScaling !== undefined) {
+      Annotations.of(this).addWarningV2(
+        '@aws-mdaa/rds-constructs:scalingDeprecated',
+        "The 'scaling' prop is deprecated and will be removed in MDAA v1.12.0. " +
+          "Use 'minCapacity' and 'maxCapacity' instead.",
+      );
+    }
     // Default rotation to 30 days.
     // https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_rds.RotationSingleUserOptions.html#automaticallyafter
     const rotationScheduleInDays =

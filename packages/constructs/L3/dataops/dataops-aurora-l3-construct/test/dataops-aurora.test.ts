@@ -126,6 +126,8 @@ describe('DataOps Aurora L3 Construct Tests', () => {
 
     const template = Template.fromStack(stack);
     template.resourceCountIs('AWS::RDS::DBCluster', 2);
+    // primary-db: writer + 2 readers; secondary-db: writer only
+    template.resourceCountIs('AWS::RDS::DBInstance', 4);
     // Verify Data API is enabled on the primary cluster
     template.hasResourceProperties('AWS::RDS::DBCluster', {
       EnableHttpEndpoint: true,
@@ -198,5 +200,69 @@ describe('DataOps Aurora L3 Construct Tests', () => {
     template.resourceCountIs('AWS::EC2::SecurityGroup', 1);
     // Ingress rules added to the imported SG (2 from config + 1 from rotation Lambda)
     template.resourceCountIs('AWS::EC2::SecurityGroupIngress', 3);
+  });
+});
+
+describe('DataOps Aurora L3 auto-pause', () => {
+  function constructPropsFor(
+    testApp: MdaaTestApp,
+    capacity: { minCapacity?: number; autoPauseSeconds?: number },
+  ): DataopsAuroraL3ConstructProps {
+    return {
+      postgresqlClusters: {
+        'dev-db': {
+          engineVersion: '16.13',
+          vpcId: 'vpc-12345',
+          subnets: [
+            { subnetId: 'subnet-1a2b3c4d', availabilityZone: 'test-regiona' },
+            { subnetId: 'subnet-5e6f7g8h', availabilityZone: 'test-regionb' },
+          ],
+          securityGroupIngress: { ipv4: ['10.0.0.0/16'] },
+          port: 15432,
+          numberOfReaders: 0,
+          ...capacity,
+        },
+      },
+      kmsArn: 'arn:test-partition:kms:test-region:test-account:key/test-key-id',
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(testApp.testStack, testApp.naming),
+    };
+  }
+
+  test('pauses after 300 seconds by default when minCapacity is 0', () => {
+    const testApp = new MdaaTestApp();
+    new DataopsAuroraL3Construct(testApp.testStack, 'test-aurora', constructPropsFor(testApp, { minCapacity: 0 }));
+
+    const template = Template.fromStack(testApp.testStack);
+    template.resourceCountIs('AWS::RDS::DBInstance', 1);
+    template.hasResourceProperties('AWS::RDS::DBCluster', {
+      ServerlessV2ScalingConfiguration: { MinCapacity: 0, MaxCapacity: 2, SecondsUntilAutoPause: 300 },
+    });
+  });
+
+  test('uses the configured autoPauseSeconds', () => {
+    const testApp = new MdaaTestApp();
+    new DataopsAuroraL3Construct(
+      testApp.testStack,
+      'test-aurora',
+      constructPropsFor(testApp, { minCapacity: 0, autoPauseSeconds: 600 }),
+    );
+
+    const clusters = Object.values(Template.fromStack(testApp.testStack).findResources('AWS::RDS::DBCluster'));
+    expect(clusters.map(c => c.Properties.ServerlessV2ScalingConfiguration)).toEqual([
+      { MinCapacity: 0, MaxCapacity: 2, SecondsUntilAutoPause: 600 },
+    ]);
+  });
+
+  test('rejects autoPauseSeconds when minCapacity is not 0', () => {
+    const testApp = new MdaaTestApp();
+    expect(
+      () =>
+        new DataopsAuroraL3Construct(
+          testApp.testStack,
+          'test-aurora',
+          constructPropsFor(testApp, { autoPauseSeconds: 600 }),
+        ),
+    ).toThrow(/'dev-db': autoPauseSeconds requires minCapacity 0, got minCapacity 0.5/);
   });
 });

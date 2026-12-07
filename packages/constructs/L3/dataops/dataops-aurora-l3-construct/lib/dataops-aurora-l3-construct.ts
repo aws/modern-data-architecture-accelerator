@@ -11,6 +11,7 @@ import { MdaaRdsServerlessCluster, MdaaRdsServerlessClusterProps } from '@aws-md
 import { MdaaNagSuppressions } from '@aws-mdaa/construct';
 import { MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { DataOpsProjectUtils } from '@aws-mdaa/dataops-project-l3-construct';
+import { Duration } from 'aws-cdk-lib';
 import { ISecurityGroup, Peer, Port, Protocol, SecurityGroup, Subnet, Vpc } from 'aws-cdk-lib/aws-ec2';
 import { Effect, ManagedPolicy, PolicyStatement, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { IKey, Key } from 'aws-cdk-lib/aws-kms';
@@ -138,18 +139,37 @@ export interface AuroraPostgresqlClusterProps {
   readonly port: number;
   /**
    * Minimum Aurora Serverless v2 capacity units (ACUs). Each ACU provides approximately
-   * 2 GiB of memory with corresponding CPU and networking.
+   * 2 GiB of memory with corresponding CPU and networking. 0 enables auto-pause: instances
+   * pause after `autoPauseSeconds` without connections and resume on the next connection
+   * (about 15 seconds, 30 seconds or more after 24 hours paused). Auto-pause requires Aurora
+   * PostgreSQL 16.3, 15.7, 14.12, 13.15 or higher; other versions fail at synth.
    *
-   * Use cases: Cost optimization; Minimum resource guarantee; Baseline capacity
+   * Use cases: Cost optimization; Dev/test clusters that pause when idle; Baseline capacity
    *
-   * AWS: Aurora Serverless v2 minimum ACU capacity
+   * AWS: Aurora Serverless v2 minimum ACU capacity and auto-pause
    *
-   * Validation: Optional; number between 0.5 and 256
+   * Validation: Optional; number between 0 and 256 in 0.5 increments
    * @default 0.5
-   * @minimum 0.5
+   * @minimum 0
    * @maximum 256
+   * @multipleOf 0.5
    */
   readonly minCapacity?: number;
+  /**
+   * Seconds without connections before Aurora Serverless v2 instances auto-pause.
+   * Only valid when `minCapacity` is 0.
+   *
+   * Use cases: Dev/test cost savings; Tuning how quickly an idle cluster pauses
+   *
+   * AWS: Aurora Serverless v2 SecondsUntilAutoPause
+   *
+   * Validation: Optional; integer between 300 and 86400; requires minCapacity 0
+   * @default 300
+   * @minimum 300
+   * @maximum 86400
+   * @TJS-type integer
+   */
+  readonly autoPauseSeconds?: number;
   /**
    * Maximum Aurora Serverless v2 capacity units (ACUs). The cluster scales up to this
    * capacity under load.
@@ -166,14 +186,18 @@ export interface AuroraPostgresqlClusterProps {
   readonly maxCapacity?: number;
   /**
    * Number of Aurora reader instances for read scaling and high availability.
+   * 0 creates a writer-only cluster without failover, intended for non-production use.
+   * Reader instances are retained on removal: lowering this value on a deployed cluster
+   * removes the reader from the stack but leaves the instance running until deleted manually.
    *
-   * Use cases: Read scaling; High availability; Failover targets
+   * Use cases: Read scaling; High availability; Failover targets; Writer-only dev/test clusters
    *
    * AWS: Aurora read replica instances
    *
    * Validation: Optional; non-negative integer
    * @default 1
-   * @minimum 1
+   * @minimum 0
+   * @TJS-type integer
    */
   readonly numberOfReaders?: number;
   /**
@@ -510,10 +534,7 @@ export class DataopsAuroraL3Construct extends MdaaL3Construct {
       adminPasswordRotationDays: clusterProps.adminPasswordRotationDays ?? 30,
       enableCloudwatchLogsExports: clusterProps.enableCloudwatchLogsExports ?? true,
       enableIamDatabaseAuthentication: clusterProps.enableIamAuthentication ?? true,
-      scaling: {
-        minCapacity: clusterProps.minCapacity ?? 0.5,
-        maxCapacity: clusterProps.maxCapacity ?? 2,
-      },
+      ...this.capacityProps(clusterName, clusterProps),
     };
 
     const cluster = new MdaaRdsServerlessCluster(this.scope, `aurora-pg-${clusterName}`, rdsClusterProps);
@@ -551,6 +572,26 @@ export class DataopsAuroraL3Construct extends MdaaL3Construct {
     }
 
     return cluster;
+  }
+
+  private capacityProps(
+    clusterName: string,
+    clusterProps: AuroraPostgresqlClusterProps,
+  ): Pick<MdaaRdsServerlessClusterProps, 'minCapacity' | 'maxCapacity' | 'autoPauseDuration'> {
+    const minCapacity = clusterProps.minCapacity ?? MdaaRdsServerlessCluster.DEFAULT_MIN_CAPACITY;
+    if (clusterProps.autoPauseSeconds === undefined) {
+      return { minCapacity, maxCapacity: clusterProps.maxCapacity };
+    }
+    if (minCapacity !== 0) {
+      throw new Error(
+        `Aurora cluster '${clusterName}': autoPauseSeconds requires minCapacity 0, got minCapacity ${minCapacity}`,
+      );
+    }
+    return {
+      minCapacity,
+      maxCapacity: clusterProps.maxCapacity,
+      autoPauseDuration: Duration.seconds(clusterProps.autoPauseSeconds),
+    };
   }
 
   private createClusterAccessPolicy(
