@@ -75,3 +75,78 @@ describe('harness guardrail enforce schema', () => {
     expect(() => parseHarnessGuardrail(guardrail)).toThrow(/shape errors/);
   });
 });
+
+describe('gateway policyEngine schema', () => {
+  const parseGateway = (policyEngine: object): BedrockBuilderConfigParser => {
+    const app = new MdaaTestApp();
+    return new BedrockBuilderConfigParser(app.testStack, {
+      org: 'test-org',
+      domain: 'test-domain',
+      environment: 'test-env',
+      module_name: 'test-module',
+      naming: app.naming,
+      rawConfig: { dataAdminRoles: [{ name: 'Admin' }], gateways: { gw: { policyEngine } } },
+    });
+  };
+
+  const policies = {
+    'allow-read': {
+      cedarFile: './policies/allow-read.cedar',
+      enforcementMode: 'ACTIVE',
+      validationMode: 'FAIL_ON_ANY_FINDINGS',
+    },
+  };
+
+  test.each([
+    ['inline policies', { mode: 'ENFORCE', policies }],
+    [
+      'an attached engine',
+      {
+        mode: 'LOG_ONLY',
+        policyEngineArn: 'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/e-1',
+        kmsKeyArn: 'arn:test-partition:kms:test-region:111111111111:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef',
+      },
+    ],
+  ])('accepts %s', (_, policyEngine) => {
+    expect(parseGateway(policyEngine).gateways?.gw.policyEngine).toEqual(policyEngine);
+  });
+
+  // A misspelt or wrongly-typed policy field fails the schema, and so does a policyEngine that is not
+  // exactly one of the attached form (policyEngineArn + kmsKeyArn) or the inline form (policies). The
+  // gateway construct repeats these checks at synth with its own messages.
+  test.each([
+    ['a misspelt policies field', { mode: 'ENFORCE', policy: policies }],
+    ['a policy with no cedarFile', { mode: 'ENFORCE', policies: { p: { enforcementMode: 'ACTIVE' } } }],
+    [
+      'a policy with an invalid enforcementMode',
+      { mode: 'ENFORCE', policies: { p: { ...policies['allow-read'], enforcementMode: 'MAYBE' } } },
+    ],
+    [
+      'both policyEngineArn and policies',
+      {
+        mode: 'ENFORCE',
+        policyEngineArn: 'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/e-1',
+        kmsKeyArn: 'arn:test-partition:kms:test-region:111111111111:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef',
+        policies,
+      },
+    ],
+    ['neither policyEngineArn nor policies', { mode: 'ENFORCE' }],
+    [
+      'policyEngineArn without kmsKeyArn',
+      {
+        mode: 'LOG_ONLY',
+        policyEngineArn: 'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/e-1',
+      },
+    ],
+    [
+      'kmsKeyArn with policies',
+      {
+        mode: 'ENFORCE',
+        kmsKeyArn: 'arn:test-partition:kms:test-region:111111111111:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef',
+        policies,
+      },
+    ],
+  ])('rejects %s', (_, policyEngine) => {
+    expect(() => parseGateway(policyEngine)).toThrow(/shape errors/);
+  });
+});

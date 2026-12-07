@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { PolicyEnforcementMode, PolicyValidationMode } from '@aws-mdaa/bedrock-constructs';
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Key } from 'aws-cdk-lib/aws-kms';
@@ -208,6 +209,44 @@ describe('BedrockAgentcoreGatewayL3Construct Compliance Tests', () => {
         policyEngineArn: 'arn:test-partition:bedrock-agentcore:test-region:111111111111:policy-engine/tool-authz',
         mode: GatewayPolicyEngineMode.LOG_ONLY,
         kmsKeyArn: 'arn:test-partition:kms:test-region:111111111111:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef',
+      },
+      kmsKey: new Key(stack, 'GwKey', { enableKeyRotation: true }),
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    });
+
+    testApp.checkCdkNagCompliance(stack);
+  });
+
+  describe('Gateway with an inline policy engine and policies', () => {
+    // cdk-nag over a gateway with an inline engine, its access policy and an ACTIVE policy. The
+    // engine, policy and grant contents are asserted in the gateway L3 unit tests ('inline policy engine').
+    const testApp = new MdaaTestApp();
+    const stack = testApp.testStack;
+    new BedrockAgentcoreGatewayL3Construct(stack, 'compliant-inline-policy-gateway', {
+      gatewayName: 'compliant-inline-policy-gateway',
+      authorizerConfiguration: {},
+      targets: {
+        weather: {
+          targetConfiguration: {
+            lambda: {
+              lambdaArn: 'arn:test-partition:lambda:test-region:test-account:function:weather',
+              toolSchema: {
+                inlinePayload: [{ name: 'tool', description: 'a tool', inputSchema: { type: 'object' } }],
+              },
+            },
+          },
+        },
+      },
+      policyEngine: {
+        mode: GatewayPolicyEngineMode.ENFORCE,
+        policies: {
+          'allow-weather': {
+            cedarFile: `${__dirname}/fixtures/permit-tokens.cedar`,
+            enforcementMode: PolicyEnforcementMode.ACTIVE,
+            validationMode: PolicyValidationMode.FAIL_ON_ANY_FINDINGS,
+          },
+        },
       },
       kmsKey: new Key(stack, 'GwKey', { enableKeyRotation: true }),
       naming: testApp.naming,

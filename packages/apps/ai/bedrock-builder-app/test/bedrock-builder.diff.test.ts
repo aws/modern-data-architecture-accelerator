@@ -120,6 +120,28 @@ describe('Bedrock Builder Baseline Diff Tests', () => {
   );
 
   baselineDiffTestApp(
+    'Bedrock Builder Gateway Inline Policy',
+    Create.appProvider(
+      context => {
+        const moduleApp = new BedrockBuilderApp({
+          context: {
+            ...context,
+            module_configs: path.join(__dirname, '..', 'sample_configs', 'sample-config-gateway-inline-policy.yaml'),
+          },
+        });
+        moduleApp.generateStack();
+        return moduleApp;
+      },
+      {
+        module_name: 'test-bedrock-builder-gateway-inline-policy',
+        org: 'test-org',
+        env: 'test-env',
+        domain: 'test-domain',
+      },
+    ),
+  );
+
+  baselineDiffTestApp(
     'Bedrock Builder Gateway Knowledge Base',
     Create.appProvider(
       context => {

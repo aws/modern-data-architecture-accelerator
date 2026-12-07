@@ -8,3 +8,4 @@ export * from './agentcore-gateway-target';
 export * from './agentcore-memory';
 export * from './agentcore-policy-engine';
 export * from './agentcore-policy';
+export * from './agentcore-cedar-policy-utils';

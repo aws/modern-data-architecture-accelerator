@@ -1,0 +1,64 @@
+# Bedrock Builder module configuration for an AgentCore Gateway that owns its Cedar policies.
+# The gateway's policy engine and every policy are created in the gateway's own stack, so the
+# whole gateway deploys in one `mdaa deploy` with no separate Policy module and no SSM reference
+# between modules. Use the separate @aws-mdaa/bedrock-agentcore-policy module instead when the
+# policies are owned by a different team than the gateway, or one engine is shared by several
+# gateways (see sample-config-gateway-iam.yaml for that attachment form).
+#
+# What this sample covers that the other gateway samples do not:
+#   - policyEngine.policies      -> engine + policies created with the gateway (mutually exclusive
+#                                   with policyEngineArn, which attaches an existing engine)
+#   - {{gateway_arn}} and {{target:<key>}} in the Cedar files, resolved from the same stack
+#   - a permit and a forbid, both ACTIVE with the required FAIL_ON_ANY_FINDINGS
+
+# Admin roles granted key-admin rights on the module's KMS key. The inline engine is encrypted
+# with this key.
+dataAdminRoles:
+  - name: 'Admin'
+
+# (Optional) AgentCore Gateway target definitions (MCP tool sources), keyed by target name.
+gatewayTargets:
+  claims:
+    description: 'Claims tool source'
+    targetConfiguration:
+      lambda:
+        lambdaArn: 'arn:{{partition}}:lambda:{{region}}:{{account}}:function:external-claims-tool'
+        toolSchema:
+          inlinePayload:
+            - name: getClaimStatus
+              description: 'Look up the status of a claim'
+              inputSchema:
+                type: object
+                properties:
+                  claimId:
+                    type: string
+                required:
+                  - claimId
+
+# (Optional) AgentCore Gateway configurations, keyed by gateway name.
+gateways:
+  claims-gateway:
+    description: 'Claims MCP gateway with its own Cedar policies (AWS IAM inbound auth)'
+    targets:
+      - claims
+    # The policy engine is created by this module, encrypted with the module KMS key, and attached
+    # to the gateway. mode is required with no default: start at LOG_ONLY and validate against real
+    # traffic before promoting to ENFORCE.
+    policyEngine:
+      mode: LOG_ONLY
+      # Cedar policies, keyed by policy name. Each cedarFile is read at synth (a relative path is
+      # resolved against this config file). Policies are created after the gateway and all of its
+      # targets, so {{target:<key>}} may name any key in `targets` above.
+      policies:
+        allow-read-claims:
+          description: 'Lets the claims agent read claim status'
+          cedarFile: ./policies/allow-read-claims.cedar
+          # enforcementMode is required with no default. ACTIVE requires validationMode:
+          # FAIL_ON_ANY_FINDINGS; LOG_ONLY records decisions without enforcing them.
+          enforcementMode: ACTIVE
+          validationMode: FAIL_ON_ANY_FINDINGS
+        deny-contractor-claims:
+          description: 'Blocks the contractor role from every claims tool'
+          cedarFile: ./policies/deny-contractor-claims.cedar
+          enforcementMode: ACTIVE
+          validationMode: FAIL_ON_ANY_FINDINGS

@@ -1,0 +1,1762 @@
+{
+  "Description": "(SO0320-bedrock-builder) Modern Data Architecture Accelerator. Version VERSION",
+  "Parameters": {
+    "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/test-org/test-domain/caef-bootstrap/role-helper-service-token"
+    },
+    "BootstrapVersion": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+    }
+  },
+  "Resources": {
+    "StackDescriptionParameterF77302F8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Description": "Stack description parameter to update on version changes",
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/aws-solution",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "(SO0320-bedrock-builder) Modern Data Architecture Accelerator. Version VERSION"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                },
+                "ArnLike": {
+                  "aws:SourceArn": "arn:test-partition:bedrock-agentcore:test-region:test-account:gateway/test-org-test-env-test-domain-test-bed-3953ebf3-*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock-agentcore.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Description": "IAM role for Bedrock AgentCore Gateway: claims-gateway",
+        "RoleName": "test-org-test-env-test-domain-test-bedrock-builder-gate-3e0fdf46",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-inline-policy"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayarnssmB822311F": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/role/bedrock-agentcore-gateway-claims-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayidssm38147C10": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/role/bedrock-agentcore-gateway-claims-gateway/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "RoleId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewaynamessm8B7A62A0": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/role/bedrock-agentcore-gateway-claims-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635": {
+      "Type": "AWS::BedrockAgentCore::PolicyEngine",
+      "Properties": {
+        "EncryptionKeyArn": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        },
+        "Name": "test_org_test_env_test_domain_test_bed__3953ebf3",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-inline-policy"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-gat--5d55a22a",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "bedrock-agentcore:GetPolicyEngine",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+                  "PolicyEngineArn"
+                ]
+              },
+              "Sid": "GatewayGetPolicyEngine"
+            },
+            {
+              "Action": [
+                "bedrock-agentcore:AuthorizeAction",
+                "bedrock-agentcore:PartiallyAuthorizeActions"
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+                    "PolicyEngineArn"
+                  ]
+                },
+                "arn:test-partition:bedrock-agentcore:test-region:test-account:gateway/test-org-test-env-test-domain-test-bed-3953ebf3-*"
+              ],
+              "Sid": "GatewayPolicyEngineAuthorization"
+            },
+            {
+              "Action": "kms:Decrypt",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "bedrock-agentcore.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockcmk710EFABC",
+                  "Arn"
+                ]
+              },
+              "Sid": "GatewayPolicyEngineKmsDecrypt"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+          }
+        ]
+      },
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/ai/bedrock-agentcore-gateway-l3-construct/lib/bedrock-agentcore-gateway-l3-construct.ts] gatewayArnPattern is a wildcard by necessity: the gateway resource (and its random ID suffix) does not exist yet when its own execution role policy is synthesized, so the gateway's own ARN cannot be known or referenced here. This mirrors the identical wildcard already accepted on the gateway trust policy condition in createGatewayRole. AuthorizeAction/PartiallyAuthorizeActions are themselves scoped to this gateway-ARN prefix, not a bare \"*\" - see AgentCore Gateway and Policy IAM Permissions (https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html); resource-level support for these actions is listed in the IAM service authorization reference (https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrockagentcore.html).",
+              "id": "AwsSolutions-IAM5",
+              "applies_to": [
+                {
+                  "regex": "/^Resource::arn:.+:bedrock-agentcore:.+:gateway\\/.+-\\*$/"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/managed-policy/bedrock-agentcore-gateway-policy-engine-claims-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/managed-policy/bedrock-agentcore-gateway-policy-engine-claims-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019": {
+      "Type": "AWS::BedrockAgentCore::Gateway",
+      "Properties": {
+        "AuthorizerType": "AWS_IAM",
+        "Description": "Claims MCP gateway with its own Cedar policies (AWS IAM inbound auth)",
+        "KmsKeyArn": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-bed-3953ebf3",
+        "PolicyEngineConfiguration": {
+          "Arn": {
+            "Fn::GetAtt": [
+              "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+              "PolicyEngineArn"
+            ]
+          },
+          "Mode": "LOG_ONLY"
+        },
+        "ProtocolType": "MCP",
+        "RoleArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "Arn"
+          ]
+        },
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        }
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnssmB6BF7B46": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+            "GatewayArn"
+          ]
+        }
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayidssm17661C7B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+            "GatewayIdentifier"
+          ]
+        }
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayurlssmFEDD71C6": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/url",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+            "GatewayUrl"
+          ]
+        }
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnssm7BB3166B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynamessmC2BFF91E",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06",
+        "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayloggroupA0336027": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "DataProtectionPolicy": {
+          "Name": "bedrock-agentcore-gateway-data-protection",
+          "Version": "2021-06-01",
+          "Statement": [
+            {
+              "Sid": "audit-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress"
+              ],
+              "Operation": {
+                "Audit": {
+                  "FindingsDestination": {}
+                }
+              }
+            },
+            {
+              "Sid": "redact-policy",
+              "DataIdentifier": [
+                "arn:aws:dataprotection::aws:data-identifier/EmailAddress",
+                "arn:aws:dataprotection::aws:data-identifier/CreditCardNumber",
+                "arn:aws:dataprotection::aws:data-identifier/Ssn-US",
+                "arn:aws:dataprotection::aws:data-identifier/Name",
+                "arn:aws:dataprotection::aws:data-identifier/Address",
+                "arn:aws:dataprotection::aws:data-identifier/PhoneNumber-US",
+                "arn:aws:dataprotection::aws:data-identifier/IpAddress"
+              ],
+              "Operation": {
+                "Deidentify": {
+                  "MaskConfig": {}
+                }
+              }
+            }
+          ]
+        },
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        },
+        "LogGroupName": "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/test-org-test-env-test-domain-test-bedrock-builder-gateway-inline-policy-claims-gateway",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-inline-policy"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain",
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "reason": "[MDAA:@aws-mdaa/cloudwatch-constructs/lib/loggroup.ts] LogGroup retention is set to RetentionDays.INFINITE.",
+              "id": "NIST.800.53.R5-CloudWatchLogGroupRetentionPeriod"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/cloudwatch-constructs/lib/loggroup.ts] LogGroup retention is set to RetentionDays.INFINITE.",
+              "id": "HIPAA.Security-CloudWatchLogGroupRetentionPeriod"
+            },
+            {
+              "reason": "[MDAA:@aws-mdaa/cloudwatch-constructs/lib/loggroup.ts] LogGroup retention is set to RetentionDays.INFINITE.",
+              "id": "PCI.DSS.321-CloudWatchLogGroupRetentionPeriod"
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayloggrouploggroupclaimsgatewaynamessm5F4E6AB5": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/loggroup/claims-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/test-org-test-env-test-domain-test-bedrock-builder-gateway-inline-policy-claims-gateway"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaylogsource7D806479": {
+      "Type": "AWS::Logs::DeliverySource",
+      "Properties": {
+        "LogType": "APPLICATION_LOGS",
+        "Name": "test-org-test-env-test-domain-test-bedrock-builder--3953ebf3",
+        "ResourceArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+            "GatewayArn"
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-inline-policy"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaylogdestinationCBFA5ABF": {
+      "Type": "AWS::Logs::DeliveryDestination",
+      "Properties": {
+        "DestinationResourceArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaygatewayloggroupA0336027",
+            "Arn"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-bedrock-builder--3953ebf3",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-inline-policy"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaylogdeliveryDBFFD9C8": {
+      "Type": "AWS::Logs::Delivery",
+      "Properties": {
+        "DeliveryDestinationArn": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaygatewaylogdestinationCBFA5ABF",
+            "Arn"
+          ]
+        },
+        "DeliverySourceName": "test-org-test-env-test-domain-test-bedrock-builder--3953ebf3",
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-inline-policy"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewaygatewaylogsource7D806479"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewayrolearnssmB5361AFF": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/role-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaykmskeyarnssmBF19871D": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/kms-key-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-gatew-7bd41d2",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": "arn:test-partition:lambda:test-region:test-account:function:external-claims-tool",
+              "Sid": "GatewayInvokeTargetLambdas"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewayarnssm3999B534": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/managed-policy/bedrock-agentcore-gateway-target-claims-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewaynamessm7E6E02FF": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/managed-policy/bedrock-agentcore-gateway-target-claims-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8": {
+      "Type": "AWS::BedrockAgentCore::GatewayTarget",
+      "Properties": {
+        "CredentialProviderConfigurations": [
+          {
+            "CredentialProviderType": "GATEWAY_IAM_ROLE"
+          }
+        ],
+        "Description": "Claims tool source",
+        "GatewayIdentifier": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+            "GatewayIdentifier"
+          ]
+        },
+        "Name": "test-org-test-env-test-domain-test-bedro-5edc1f6a",
+        "TargetConfiguration": {
+          "Mcp": {
+            "Lambda": {
+              "LambdaArn": "arn:test-partition:lambda:test-region:test-account:function:external-claims-tool",
+              "ToolSchema": {
+                "InlinePayload": [
+                  {
+                    "Description": "Look up the status of a claim",
+                    "InputSchema": {
+                      "Properties": {
+                        "claimId": {
+                          "Type": "string"
+                        }
+                      },
+                      "Required": [
+                        "claimId"
+                      ],
+                      "Type": "object"
+                    },
+                    "Name": "getClaimStatus"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnssmB6BF7B46",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayidssm17661C7B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayurlssmFEDD71C6",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewayarnssm3999B534",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewaynamessm7E6E02FF",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsgatewayarnssmE71FBE9A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway-target/claims/gateway-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8",
+            "GatewayArn"
+          ]
+        }
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnssmB6BF7B46",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayidssm17661C7B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayurlssmFEDD71C6",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewayarnssm3999B534",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewaynamessm7E6E02FF",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsidssm6DE41B74": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway-target/claims/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8",
+            "TargetId"
+          ]
+        }
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnssmB6BF7B46",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayidssm17661C7B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayurlssmFEDD71C6",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewayarnssm3999B534",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewaynamessm7E6E02FF",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaypolicyallowreadclaims65E61A7A": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "Properties": {
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Join": [
+                "",
+                [
+                  "// Illustrative only - the action and principal entities come from the AgentCore Policy Cedar\n// schema generated for the gateway's tools, not from MDAA.\n//\n// The gateway-ARN token below resolves to this gateway's own ARN, and the target token to the\n// deployed name of the `claims` gateway target, both taken from the same stack at synth. No\n// gatewayReference is needed when the policies are defined inline on the gateway.\n//\n// `principal` is constrained to one caller: the default analyzer mode rejects a permit with an\n// unconstrained principal as overly permissive.\npermit (\n    principal == AgentCore::IamEntity::\"arn:aws:sts::111122223333:assumed-role/ClaimsAgentRole\",\n    action == AgentCore::Action::\"test-org-test-env-test-domain-test-bedro-5edc1f6a___getClaimStatus\",\n    resource == AgentCore::Gateway::\"",
+                  {
+                    "Fn::GetAtt": [
+                      "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+                      "GatewayArn"
+                    ]
+                  },
+                  "\"\n);\n"
+                ]
+              ]
+            }
+          }
+        },
+        "Description": "Lets the claims agent read claim status",
+        "EnforcementMode": "ACTIVE",
+        "Name": "test_org_test_env_test_domain_test_bedr_799b758a",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "FAIL_ON_ANY_FINDINGS"
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+        "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8",
+        "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsgatewayarnssmE71FBE9A",
+        "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsidssm6DE41B74",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnssmB6BF7B46",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayidssm17661C7B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayurlssmFEDD71C6",
+        "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaypolicydenycontractorclaims4D1077C2": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "Properties": {
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Join": [
+                "",
+                [
+                  "// Illustrative only - see allow-read-claims.cedar for why the entities here are placeholders.\n//\n// Forbid always wins: no permit in the engine can override this, whichever policy is evaluated first.\nforbid (\n    principal == AgentCore::IamEntity::\"arn:aws:sts::111122223333:assumed-role/ContractorRole\",\n    action in AgentCore::Action::\"test-org-test-env-test-domain-test-bedro-5edc1f6a\",\n    resource == AgentCore::Gateway::\"",
+                  {
+                    "Fn::GetAtt": [
+                      "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+                      "GatewayArn"
+                    ]
+                  },
+                  "\"\n);\n"
+                ]
+              ]
+            }
+          }
+        },
+        "Description": "Blocks the contractor role from every claims tool",
+        "EnforcementMode": "ACTIVE",
+        "Name": "test_org_test_env_test_domain_test_bedr_1fa85a4e",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "FAIL_ON_ANY_FINDINGS"
+      },
+      "DependsOn": [
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+        "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8",
+        "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsgatewayarnssmE71FBE9A",
+        "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsidssm6DE41B74",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnssmB6BF7B46",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayidssm17661C7B",
+        "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayurlssmFEDD71C6",
+        "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635"
+      ]
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyenginearnssmC317D15B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/policy-engine-arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+            "PolicyEngineArn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyengineidssm6353E175": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/policy-engine-id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+            "PolicyEngineId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyallowreadclaimsarnssm35D572F6": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/policy/allow-read-claims/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaypolicyallowreadclaims65E61A7A",
+            "PolicyArn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyallowreadclaimsidssm7A3C4945": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/policy/allow-read-claims/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaypolicyallowreadclaims65E61A7A",
+            "PolicyId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicydenycontractorclaimsarnssmBE1A73BD": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/policy/deny-contractor-claims/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaypolicydenycontractorclaims4D1077C2",
+            "PolicyArn"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicydenycontractorclaimsidssm4C42B668": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/gateway/claims-gateway/policy/deny-contractor-claims/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockgatewayclaimsgatewaypolicydenycontractorclaims4D1077C2",
+            "PolicyId"
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "",
+        "ManagedPolicyName": "test-org-test-env-test-domain-test-bedrock-builder-gate-32e2f552",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "kms:DescribeKey",
+                "kms:Decrypt",
+                "kms:GenerateDataKey"
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockcmk710EFABC",
+                  "Arn"
+                ]
+              },
+              "Sid": "GatewayCmkEncryptDecrypt"
+            },
+            {
+              "Action": "kms:CreateGrant",
+              "Condition": {
+                "StringEquals": {
+                  "kms:GrantConstraintType": "EncryptionContextSubset"
+                },
+                "ForAllValues:StringEquals": {
+                  "kms:GrantOperations": [
+                    "Decrypt",
+                    "GenerateDataKey"
+                  ]
+                }
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "bedrockcmk710EFABC",
+                  "Arn"
+                ]
+              },
+              "Sid": "GatewayCmkCreateGrant"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Roles": [
+          {
+            "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+          }
+        ]
+      }
+    },
+    "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnssm02A4B192": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/managed-policy/bedrock-agentcore-gateway-cmk-claims-gateway/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+        }
+      }
+    },
+    "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynamessmB6926E06": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/managed-policy/bedrock-agentcore-gateway-cmk-claims-gateway/name",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::Split": [
+                "/",
+                {
+                  "Fn::Select": [
+                    5,
+                    {
+                      "Fn::Split": [
+                        ":",
+                        {
+                          "Ref": "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "bedrockcmk710EFABC": {
+      "Type": "AWS::KMS::Key",
+      "Properties": {
+        "EnableKeyRotation": true,
+        "Enabled": true,
+        "KeyPolicy": {
+          "Statement": [
+            {
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:test-partition:iam::test-account:root"
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "kms:Create*",
+                "kms:Describe*",
+                "kms:Enable*",
+                "kms:List*",
+                "kms:Put*",
+                "kms:Update*",
+                "kms:Revoke*",
+                "kms:Disable*",
+                "kms:Get*",
+                "kms:Delete*",
+                "kms:TagResource",
+                "kms:UntagResource",
+                "kms:ScheduleKeyDeletion",
+                "kms:CancelKeyDeletion"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "aws:userId": [
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          {
+                            "Fn::GetAtt": [
+                              "RoleResDataAdmin0",
+                              "id"
+                            ]
+                          },
+                          ":*"
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "*"
+              },
+              "Resource": "*",
+              "Sid": "test-org-test-env-test-domain-test-bedrock-builder-gateway-inline-policy-usage-stmt"
+            },
+            {
+              "Action": [
+                "kms:Decrypt",
+                "kms:Encrypt",
+                "kms:ReEncryptFrom",
+                "kms:ReEncryptTo",
+                "kms:GenerateDataKey",
+                "kms:GenerateDataKeyWithoutPlaintext",
+                "kms:GenerateDataKeyPair",
+                "kms:GenerateDataKeyPairWithoutPlaintext"
+              ],
+              "Condition": {
+                "ArnEquals": {
+                  "kms:EncryptionContext:aws:logs:arn": "arn:test-partition:logs:test-region:test-account:log-group:*"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "logs.test-region.amazonaws.com"
+              },
+              "Resource": "*",
+              "Sid": "CloudWatchLogsEncryption"
+            },
+            {
+              "Action": [
+                "kms:GenerateDataKey*",
+                "kms:Decrypt",
+                "kms:DescribeKey"
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock.amazonaws.com"
+              },
+              "Resource": "*",
+              "Sid": "AllowBedrockServiceForKnowledgeBases"
+            },
+            {
+              "Action": [
+                "kms:CreateGrant",
+                "kms:ListGrants",
+                "kms:RevokeGrant"
+              ],
+              "Condition": {
+                "Bool": {
+                  "kms:GrantIsForAWSResource": "true"
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account",
+                  "kms:ViaService": "bedrock.test-region.amazonaws.com"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock.amazonaws.com"
+              },
+              "Resource": "*",
+              "Sid": "AllowBedrockServiceToManageGrants"
+            },
+            {
+              "Action": [
+                "kms:GenerateDataKey",
+                "kms:Decrypt"
+              ],
+              "Condition": {
+                "ArnLike": {
+                  "kms:EncryptionContext:SourceArn": "arn:test-partition:logs:test-region:test-account:*"
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "test-account"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "delivery.logs.amazonaws.com"
+              },
+              "Resource": "*",
+              "Sid": "AllowGatewayVendedLogDeliveryEncryption"
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "Tags": [
+          {
+            "Key": "mdaa_cdk_app",
+            "Value": "bedrock-builder"
+          },
+          {
+            "Key": "mdaa_domain",
+            "Value": "test-domain"
+          },
+          {
+            "Key": "mdaa_env",
+            "Value": "test-env"
+          },
+          {
+            "Key": "mdaa_module_name",
+            "Value": "test-bedrock-builder-gateway-inline-policy"
+          },
+          {
+            "Key": "mdaa_org",
+            "Value": "test-org"
+          }
+        ]
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "bedrockcmkAlias64D9B0C4": {
+      "Type": "AWS::KMS::Alias",
+      "Properties": {
+        "AliasName": "alias/test-org-test-env-test-domain-test-bedrock-builder-gateway-inline-policy",
+        "TargetKeyId": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockcmkkmsarnssm9ABBCC7F": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/kms/arn",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockcmk710EFABC",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "bedrockcmkkmsidssm418027C6": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-inline-policy/kms/id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-inline-policy",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Ref": "bedrockcmk710EFABC"
+        }
+      }
+    },
+    "RoleResDataAdmin0": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "SsmParameterValuetestorgtestdomaincaefbootstraprolehelperservicetokenC96584B6F00A464EAD1953AFF4B05118Parameter"
+        },
+        "roleRef": {
+          "refId": "DataAdmin-0",
+          "name": "Admin"
+        }
+      },
+      "UpdateReplacePolicy": "Delete",
+      "DeletionPolicy": "Delete"
+    }
+  },
+  "Outputs": {
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayarnout1BC6BFED": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:role:bedrockagentcoregatewayclaimsgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewayidout1F2FE709": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+          "RoleId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:role:bedrockagentcoregatewayclaimsgateway:id"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRolerolebedrockagentcoregatewayclaimsgatewaynameout58F79B81": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:role:bedrockagentcoregatewayclaimsgateway:name"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewayarnoutF0758361": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:managed-policy:bedrockagentcoregatewaypolicyengineclaimsgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicymanagedpolicybedrockagentcoregatewaypolicyengineclaimsgatewaynameoutD6375A14": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayPolicyEngineAccessPolicy01E7B89B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:managed-policy:bedrockagentcoregatewaypolicyengineclaimsgateway:name"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayarnout04803D7A": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+          "GatewayArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayidout764972FF": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+          "GatewayIdentifier"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgateway:id"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewaygatewayclaimsgatewayurloutC58881A4": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayED878019",
+          "GatewayUrl"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgateway:url"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayloggrouploggroupclaimsgatewaynameout45BECC8D": {
+      "Value": "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/test-org-test-env-test-domain-test-bedrock-builder-gateway-inline-policy-claims-gateway",
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:loggroup:claimsgateway:name"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewayrolearnoutFB9D0C32": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayGatewayRole9E7A77DC",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgateway:role-arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaykmskeyarnout4CFAEA3B": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockcmk710EFABC",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgateway:kms-key-arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewayarnout4B4413D5": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:managed-policy:bedrockagentcoregatewaytargetclaimsgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicymanagedpolicybedrockagentcoregatewaytargetclaimsgatewaynameoutBFE304CC": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockgatewayclaimsgatewayGatewayTargetInvokePolicyAE11C1E9"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:managed-policy:bedrockagentcoregatewaytargetclaimsgateway:name"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsgatewayarnout8A0F1E71": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8",
+          "GatewayArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway-target:claims:gateway-arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsgatewaytargetclaimsidoutAF67C3AD": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewaygatewaytargetclaimsAC1DF6F8",
+          "TargetId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway-target:claims:id"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyenginearnout18031A47": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+          "PolicyEngineArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgateway:policy-engine-arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyengineidoutC74B9855": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewayPolicyEngine28CD8635",
+          "PolicyEngineId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgateway:policy-engine-id"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyallowreadclaimsarnout646E0AB7": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewaypolicyallowreadclaims65E61A7A",
+          "PolicyArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgatewaypolicyallowreadclaims:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicyallowreadclaimsidoutD9FBDB10": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewaypolicyallowreadclaims65E61A7A",
+          "PolicyId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgatewaypolicyallowreadclaims:id"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicydenycontractorclaimsarnout41145DDE": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewaypolicydenycontractorclaims4D1077C2",
+          "PolicyArn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgatewaypolicydenycontractorclaims:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewayclaimsgatewaygatewayclaimsgatewaypolicydenycontractorclaimsidoutC344ABB1": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockgatewayclaimsgatewaypolicydenycontractorclaims4D1077C2",
+          "PolicyId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:gateway:claimsgatewaypolicydenycontractorclaims:id"
+      }
+    },
+    "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewayarnoutD19BE7AA": {
+      "Value": {
+        "Ref": "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:managed-policy:bedrockagentcoregatewaycmkclaimsgateway:arn"
+      }
+    },
+    "bedrockbuilderbedrockgatewaycmkusageclaimsgatewaymanagedpolicybedrockagentcoregatewaycmkclaimsgatewaynameout60D707F6": {
+      "Value": {
+        "Fn::Select": [
+          1,
+          {
+            "Fn::Split": [
+              "/",
+              {
+                "Fn::Select": [
+                  5,
+                  {
+                    "Fn::Split": [
+                      ":",
+                      {
+                        "Ref": "bedrockbuilderbedrockgatewaycmkusageclaimsgatewayB63E2687"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:managed-policy:bedrockagentcoregatewaycmkclaimsgateway:name"
+      }
+    },
+    "bedrockcmkkmsarnout0D3BC511": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockcmk710EFABC",
+          "Arn"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:kms:arn"
+      }
+    },
+    "bedrockcmkkmsidout38E894CA": {
+      "Value": {
+        "Ref": "bedrockcmk710EFABC"
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-inline-policy:kms:id"
+      }
+    }
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5"
+                  ],
+                  {
+                    "Ref": "BootstrapVersion"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+        }
+      ]
+    }
+  }
+}

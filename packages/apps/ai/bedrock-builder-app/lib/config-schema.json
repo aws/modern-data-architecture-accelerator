@@ -433,8 +433,15 @@
                     "description": "Gateway audit log delivery. Omit for the compliant default (a CMK-encrypted CloudWatch Logs\ndestination log group plus a vended delivery pipeline on the gateway ARN, indefinite retention).\n\nUse cases: audit logging, retention tuning, opt-out\n\nAWS: CloudWatch Logs vended delivery (DeliverySource / DeliveryDestination / Delivery)\n\nValidation: Optional; {@link GatewayLogDeliveryProperty}"
                 },
                 "policyEngine": {
-                    "$ref": "#/definitions/GatewayPolicyEngineProperty",
-                    "description": "Cedar Policy Engine attachment (typically provisioned by the separate\n`@aws-mdaa/bedrock-agentcore-policy` module). Omit for no attachment. Cannot be combined with\n`role`: MDAA attaches the policy-engine grants to a dedicated execution role it creates. When\nset, `mode` is required with no default - never start an attachment in `ENFORCE`; validate in\n`LOG_ONLY` against real traffic first.\n\nAttaching a policy engine also grants the gateway execution role\n`bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped\nto the policy engine and this gateway's ARNs - without these, AgentCore denies every tool call\nby default once a policy engine is attached, not merely loses observability. See\n[AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).\n\nUse cases: deterministic, out-of-band tool authorization\n\nAWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration\n\nValidation: Optional; {@link GatewayPolicyEngineProperty}"
+                    "anyOf": [
+                        {
+                            "$ref": "#/definitions/GatewayAttachedPolicyEngineProperty"
+                        },
+                        {
+                            "$ref": "#/definitions/GatewayInlinePolicyEngineProperty"
+                        }
+                    ],
+                    "description": "Cedar Policy Engine for this gateway. Omit for none. Either attach an engine owned by the\nseparate `@aws-mdaa/bedrock-agentcore-policy` module (`policyEngineArn` + `kmsKeyArn`), or have\nthis gateway create its own engine and Cedar policies in its own stack (`policies`) - set exactly\none. Cannot be combined with `role`: MDAA attaches the policy-engine grants to a dedicated\nexecution role it creates. `mode` is required with no default - never start an attachment in\n`ENFORCE`; validate in `LOG_ONLY` against real traffic first.\n\nAttaching a policy engine also grants the gateway execution role\n`bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped\nto the policy engine and this gateway's ARNs - without these, AgentCore denies every tool call\nby default once a policy engine is attached, not merely loses observability. See\n[AgentCore Gateway and Policy IAM Permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-permissions.html).\n\nUse cases: deterministic, out-of-band tool authorization\n\nAWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration\n\nValidation: Optional; {@link GatewayAttachedPolicyEngineProperty} or {@link GatewayInlinePolicyEngineProperty}"
                 },
                 "protocolConfiguration": {
                     "$ref": "#/definitions/McpProtocolConfigurationProperty",
@@ -1907,6 +1914,52 @@
             ],
             "type": "object"
         },
+        "GatewayAttachedPolicyEngineProperty": {
+            "additionalProperties": false,
+            "description": "A gateway attached to an existing policy engine (`policyEngineArn` + `kmsKeyArn`), typically one\nprovisioned by the `@aws-mdaa/bedrock-agentcore-policy` module. The `policies` field belongs to the\nother form and must not be set.\n\nUse cases: attaching a CMK-encrypted policy engine owned by the Policy module\n\nValidation: Required; `mode`, `policyEngineArn` and `kmsKeyArn`; `policies` not allowed",
+            "properties": {
+                "kmsKeyArn": {
+                    "description": "ARN of the KMS key encrypting the attached policy engine. The gateway execution role needs\n`kms:Decrypt` on it for `GetPolicyEngine`/`AuthorizeAction` in any `mode`. Required with\n`policyEngineArn`; not allowed with `policies` (the inline engine is encrypted with the gateway's\nown KMS key).\n\nUse cases: letting the gateway's execution role decrypt the attached policy engine's data\n\nAWS: n/a (an IAM grant on the gateway execution role, not a `GatewayPolicyEngineConfiguration`\nproperty)\n\nValidation: Required; String; literal ARN or `ssm:`/`ssm-domain:`/`ssm-env:` reference; required\nwith `policyEngineArn`",
+                    "type": "string"
+                },
+                "mode": {
+                    "$ref": "#/definitions/GatewayPolicyEngineMode",
+                    "description": "Enforcement mode. Required - no default. `LOG_ONLY` evaluates policies and emits decisions\nwithout enforcing them; `ENFORCE` allows a call only when an `ACTIVE` `permit` matches and no\n`ACTIVE` `forbid` does (default deny). Never start an attachment in `ENFORCE` - validate in\n`LOG_ONLY` against real traffic first.\n\nUse cases: safe rollout (LOG_ONLY -> ENFORCE)\n\nAWS: GatewayPolicyEngineConfiguration Mode\n\nValidation: Required; one of {@link GatewayPolicyEngineMode} (`LOG_ONLY` | `ENFORCE`)"
+                },
+                "policyEngineArn": {
+                    "description": "ARN of an existing policy engine to attach (not of a policy), typically the SSM-published\n`policy-engine/<name>/arn` from the `@aws-mdaa/bedrock-agentcore-policy` module (e.g.\n`ssm-domain:/agentcore-policy/policy-engine/<name>/arn`). A literal value must contain\n`:policy-engine/`. Mutually exclusive with `policies`; requires `kmsKeyArn`.\n\nUse cases: referencing a policy engine provisioned and owned by the Policy module\n\nAWS: GatewayPolicyEngineConfiguration Arn\n\nValidation: Required; String; set exactly one of `policyEngineArn` or `policies`",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kmsKeyArn",
+                "mode",
+                "policyEngineArn"
+            ],
+            "type": "object"
+        },
+        "GatewayInlinePolicyEngineProperty": {
+            "additionalProperties": false,
+            "description": "An engine and Cedar policies created in the gateway's own stack. `policyEngineArn` and `kmsKeyArn`\nbelong to the other form and must not be set.\n\nUse cases: a gateway that owns its authorization policies, deployed in one `mdaa deploy`\n\nValidation: Required; `mode` and `policies`; `policyEngineArn` and `kmsKeyArn` not allowed",
+            "properties": {
+                "mode": {
+                    "$ref": "#/definitions/GatewayPolicyEngineMode",
+                    "description": "Enforcement mode. Required - no default. `LOG_ONLY` evaluates policies and emits decisions\nwithout enforcing them; `ENFORCE` allows a call only when an `ACTIVE` `permit` matches and no\n`ACTIVE` `forbid` does (default deny). Never start an attachment in `ENFORCE` - validate in\n`LOG_ONLY` against real traffic first.\n\nUse cases: safe rollout (LOG_ONLY -> ENFORCE)\n\nAWS: GatewayPolicyEngineConfiguration Mode\n\nValidation: Required; one of {@link GatewayPolicyEngineMode} (`LOG_ONLY` | `ENFORCE`)"
+                },
+                "policies": {
+                    "additionalProperties": {
+                        "$ref": "#/definitions/PolicyProperty"
+                    },
+                    "description": "Cedar policies to create, with a policy engine, in this gateway's own stack. MDAA creates the\nengine (encrypted with the gateway's KMS key), attaches the gateway to it, then creates each policy\nafter the gateway and all of its targets, so the whole gateway deploys in one run. Each\n`cedarFile` may use `{{gateway_arn}}` and `{{target:<key>}}`, resolved to this gateway's ARN and\nthe deployed names of this gateway's `targets` (`<key>` must be a key of `targets`). Every policy\nneeds an explicit `enforcementMode`, and `ACTIVE` requires `validationMode: FAIL_ON_ANY_FINDINGS`,\nexactly as in the Policy module. Mutually exclusive with `policyEngineArn`. Use the Policy module\ninstead for policies owned separately from the gateway, or an engine shared by several gateways.\n\nUse cases: a gateway that owns its authorization policies, deployed in one `mdaa deploy`\n\nAWS: AWS::BedrockAgentCore::PolicyEngine and AWS::BedrockAgentCore::Policy (one per entry)\n\nValidation: Required; {@link PoliciesMap}; set exactly one of `policyEngineArn` or `policies`",
+                    "type": "object"
+                }
+            },
+            "required": [
+                "mode",
+                "policies"
+            ],
+            "type": "object"
+        },
         "GatewayInterceptorConfigurationsProperty": {
             "additionalProperties": false,
             "description": "Lambda interceptor configuration. Interceptors run custom code during gateway invocations\n(REQUEST before the target call, RESPONSE after) - the in-scope per-tool authorization mechanism.\n\nUse cases: per-tool/operation/parameter authorization, request/response transformation\n\nAWS: AWS::BedrockAgentCore::Gateway GatewayInterceptorConfiguration\n\nValidation: at most one REQUEST and one RESPONSE interceptor (max 2 total)",
@@ -1999,30 +2052,6 @@
                 "ENFORCE"
             ],
             "type": "string"
-        },
-        "GatewayPolicyEngineProperty": {
-            "additionalProperties": false,
-            "description": "A gateway's policy-engine attachment: the generic L2 {@link GatewayPolicyEngineConfigurationProperty}\n(`policyEngineArn`, `mode`) plus `kmsKeyArn`, which only this L3 needs - it is not part of the\n`AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration` CFN shape, so the L2 never\nreceives or uses it; this L3 validates it and uses it directly to grant the gateway execution\nrole decrypt access.\n\nUse cases: attaching a CMK-encrypted policy engine (every `@aws-mdaa/bedrock-agentcore-policy`\nengine is CMK-encrypted) and granting the gateway role the KMS access it needs for that engine\n\nValidation: Required; {@link GatewayPolicyEngineConfigurationProperty} plus `kmsKeyArn`",
-            "properties": {
-                "kmsKeyArn": {
-                    "description": "ARN of the KMS key encrypting the attached policy engine. The gateway execution role needs\n`kms:Decrypt` on it for `GetPolicyEngine`/`AuthorizeAction` in any `mode`.\n\nUse cases: letting the gateway's execution role decrypt the attached policy engine's data\n\nAWS: n/a (an IAM grant on the gateway execution role, not a `GatewayPolicyEngineConfiguration`\nproperty)\n\nValidation: Required; String; literal ARN or `ssm:`/`ssm-domain:`/`ssm-env:` reference",
-                    "type": "string"
-                },
-                "mode": {
-                    "$ref": "#/definitions/GatewayPolicyEngineMode",
-                    "description": "Enforcement mode. Required - no default. `LOG_ONLY` evaluates policies and emits decisions\nwithout enforcing them; `ENFORCE` allows a call only when an `ACTIVE` `permit` matches and no\n`ACTIVE` `forbid` does (default deny). Never start an attachment in `ENFORCE` - validate in\n`LOG_ONLY` against real traffic first.\n\nUse cases: safe rollout (LOG_ONLY -> ENFORCE)\n\nAWS: GatewayPolicyEngineConfiguration Mode\n\nValidation: Required; one of {@link GatewayPolicyEngineMode} (`LOG_ONLY` | `ENFORCE`)"
-                },
-                "policyEngineArn": {
-                    "description": "ARN of the policy engine to attach (not of a policy), typically the SSM-published\n`policy-engine/<name>/arn` from the `@aws-mdaa/bedrock-agentcore-policy` module (e.g.\n`ssm-domain:/agentcore-policy/policy-engine/<name>/arn`). A literal value must contain\n`:policy-engine/`.\n\nUse cases: referencing a policy engine provisioned by the Policy module\n\nAWS: GatewayPolicyEngineConfiguration Arn\n\nValidation: Required; String",
-                    "type": "string"
-                }
-            },
-            "required": [
-                "kmsKeyArn",
-                "mode",
-                "policyEngineArn"
-            ],
-            "type": "object"
         },
         "GatewayTargetApiGatewayProperty": {
             "additionalProperties": false,
@@ -5126,6 +5155,45 @@
                 "BEDROCK_FOUNDATION_MODEL"
             ],
             "type": "string"
+        },
+        "PolicyEnforcementMode": {
+            "description": "Enforcement mode for a Policy. There is deliberately no default exported here and no default\napplied in `MdaaAgentcorePolicy` - AWS's own CFN default for `Policy.EnforcementMode` is\n`ACTIVE`, and MDAA overrides that default-permissive behavior by making the field required: a\nconfig author must choose, rather than silently inherit enforcement.",
+            "enum": [
+                "ACTIVE",
+                "LOG_ONLY"
+            ],
+            "type": "string"
+        },
+        "PolicyProperty": {
+            "additionalProperties": false,
+            "description": "Configuration for a single Cedar policy.\n\nUse cases: tool authorization rules evaluated by the policy engine\n\nAWS: AWS::BedrockAgentCore::Policy\n\nValidation: cedarFile must resolve to a readable file; enforcementMode is required (no\ndefault); ACTIVE requires validationMode: FAIL_ON_ANY_FINDINGS (see {@link MdaaAgentcorePolicy})",
+            "properties": {
+                "cedarFile": {
+                    "description": "Path to a file containing the Cedar policy statement, read verbatim at synth. Not inlined in\nYAML, so it is reviewable/diffable in version control like any other code change. A relative\npath (`./` or `../`) is resolved by MDAA's config loader against the config file's own\ndirectory before this property is read. Authoring the statement itself is out of scope for\nthis module - see `sample_configs/policies/README.md` for a Cedar primer.\n\nUse cases: tool authorization logic\n\nAWS: AWS::BedrockAgentCore::Policy Definition.Cedar.Statement\n\nValidation: Required; must resolve to a readable, non-empty file",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description of the policy.\n\nUse cases: documentation, audit trail (what this policy is supposed to do, for comparison\nagainst what its Cedar statement actually enforces)\n\nAWS: AWS::BedrockAgentCore::Policy Description\n\nValidation: Optional; String; 1-4096 characters",
+                    "type": "string"
+                },
+                "enforcementMode": {
+                    "$ref": "#/definitions/PolicyEnforcementMode",
+                    "description": "Enforcement mode. Required - no default. AWS's own CloudFormation default for\n`Policy.EnforcementMode` is `ACTIVE`; MDAA overrides that default-permissive behavior so a\nconfig author must choose. `LOG_ONLY` is the documented starting point for every new policy -\nvalidate against real traffic before promoting to `ACTIVE`.\n\nUse cases: safe rollout (LOG_ONLY -> ACTIVE), production enforcement\n\nAWS: AWS::BedrockAgentCore::Policy EnforcementMode\n\nValidation: Required; one of {@link PolicyEnforcementMode} (`ACTIVE` | `LOG_ONLY`)"
+                },
+                "validationMode": {
+                    "description": "Validation mode: how Cedar analyzer findings against this policy are handled by AgentCore's\n`CreatePolicy`/`UpdatePolicy` call at deploy time (this construct does not run the analyzer\nitself). `ACTIVE` requires `FAIL_ON_ANY_FINDINGS` explicitly - both `IGNORE_ALL_FINDINGS`\nand an unset `validationMode` are rejected on an already-enforcing policy. Unset means AWS's\n`FAIL_ON_ANY_FINDINGS` (schema checks plus semantic analysis); `IGNORE_ALL_FINDINGS` skips only\nthe semantic analysis. The explicit value is required so it is visible in config.\n\nUse cases: fail-fast on an unsatisfiable/overly permissive policy, iterating in LOG_ONLY\n\nAWS: AWS::BedrockAgentCore::Policy ValidationMode\n\nValidation: Optional; one of {@link PolicyValidationMode} (`FAIL_ON_ANY_FINDINGS` |\n`IGNORE_ALL_FINDINGS`); `FAIL_ON_ANY_FINDINGS` required when `enforcementMode: ACTIVE`",
+                    "enum": [
+                        "FAIL_ON_ANY_FINDINGS",
+                        "IGNORE_ALL_FINDINGS"
+                    ],
+                    "type": "string"
+                }
+            },
+            "required": [
+                "cedarFile",
+                "enforcementMode"
+            ],
+            "type": "object"
         },
         "Port": {
             "additionalProperties": false,

@@ -3,10 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { GatewayPolicyEngineMode } from '@aws-mdaa/bedrock-constructs';
+import {
+  deriveGatewayTargetName,
+  GatewayPolicyEngineMode,
+  PolicyEnforcementMode,
+  PolicyValidationMode,
+} from '@aws-mdaa/bedrock-constructs';
+import type { GatewayPolicyEngineProperty } from '@aws-mdaa/bedrock-agentcore-gateway-l3-construct';
 import { MdaaRoleHelper, MdaaRoleRef } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import * as path from 'node:path';
 import {
   BedrockBuilderL3Construct,
   BedrockBuilderL3ConstructProps,
@@ -497,6 +504,115 @@ describe('BedrockBuilderL3Construct AgentCore gateway wiring', () => {
           }),
         ]),
       },
+    });
+  });
+  describe('inline policy engine', () => {
+    const allowWeather = {
+      cedarFile: path.join(__dirname, 'cedar', 'allow-weather.cedar'),
+      enforcementMode: PolicyEnforcementMode.ACTIVE,
+      validationMode: PolicyValidationMode.FAIL_ON_ANY_FINDINGS,
+    };
+    const inlineGateway = {
+      authorizerConfiguration: customJwt,
+      targets: ['weather'],
+      policyEngine: { mode: GatewayPolicyEngineMode.ENFORCE, policies: { 'allow-weather': allowWeather } },
+    };
+
+    test('policies flow through to the gateway: engine on the module CMK, policy named from this stack', () => {
+      const testApp = new MdaaTestApp();
+      const roleHelper = new MdaaRoleHelper(testApp.testStack, testApp.naming);
+      new BedrockBuilderL3Construct(testApp.testStack, 'test-construct', {
+        dataAdminRoles: [dataAdminRoleRef],
+        roleHelper,
+        naming: testApp.naming,
+        lambdaFunctions,
+        gateways: { 'gw-a': inlineGateway },
+        gatewayTargets: lambdaTarget('generated-function:weather-tool'),
+      });
+      const t = Template.fromStack(testApp.testStack);
+      const resources = t.toJSON().Resources as Record<string, { Type: string; Properties: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+      // The engine uses the single module CMK and the gateway attaches to it.
+      t.resourceCountIs('AWS::KMS::Key', 1);
+      const keyId = Object.keys(resources).find(id => resources[id].Type === 'AWS::KMS::Key');
+      const [engineId] = Object.keys(resources).filter(
+        id => resources[id].Type === 'AWS::BedrockAgentCore::PolicyEngine',
+      );
+      expect(resources[engineId].Properties.EncryptionKeyArn).toEqual({ 'Fn::GetAtt': [keyId, 'Arn'] });
+      t.hasResourceProperties('AWS::BedrockAgentCore::Gateway', {
+        PolicyEngineConfiguration: { Arn: { 'Fn::GetAtt': [engineId, 'PolicyEngineArn'] }, Mode: 'ENFORCE' },
+      });
+
+      // The statement names this stack's gateway ARN and the target's deployed name; no SSM lookup.
+      const policy = Object.values(resources).find(r => r.Type === 'AWS::BedrockAgentCore::Policy');
+      const statement = JSON.stringify(policy?.Properties.Definition.Cedar.Statement);
+      expect(statement).toContain('"GatewayArn"');
+      expect(statement).toContain(`${deriveGatewayTargetName(testApp.naming, 'weather')}___getWeather`);
+      expect(statement).not.toContain('ssm');
+    });
+
+    test('two gateways using the same policy key publish distinct SSM parameters under their own gateway', () => {
+      // A target belongs to at most one gateway, so each gateway has its own; the policy key is shared.
+      const forecastGateway = {
+        ...inlineGateway,
+        targets: ['forecast'],
+        policyEngine: {
+          mode: GatewayPolicyEngineMode.ENFORCE,
+          policies: {
+            'allow-weather': { ...allowWeather, cedarFile: path.join(__dirname, 'cedar', 'allow-forecast.cedar') },
+          },
+        },
+      };
+      const t = template({
+        gateways: { 'gw-a': inlineGateway, 'gw-b': forecastGateway },
+        gatewayTargets: {
+          ...lambdaTarget('generated-function:weather-tool'),
+          forecast: lambdaTarget('generated-function:authz-interceptor').weather,
+        },
+      });
+      t.resourceCountIs('AWS::BedrockAgentCore::PolicyEngine', 2);
+      t.resourceCountIs('AWS::BedrockAgentCore::Policy', 2);
+      // AWS needs a policy Name unique in the account: same key on two gateways must be named apart.
+      const policyNames = Object.values(t.findResources('AWS::BedrockAgentCore::Policy')).map(r => r.Properties.Name);
+      expect(new Set(policyNames).size).toBe(2);
+      const names = Object.values(t.findResources('AWS::SSM::Parameter')).map(r => String(r.Properties.Name));
+      ['gw-a', 'gw-b'].forEach(gw => {
+        ['policy-engine-arn', 'policy-engine-id', 'policy/allow-weather/arn', 'policy/allow-weather/id'].forEach(
+          suffix => expect(names.filter(n => n.endsWith(`/gateway/${gw}/${suffix}`))).toHaveLength(1),
+        );
+      });
+    });
+
+    test('rejects two gateways whose scoped inline policy names collide across gateways', () => {
+      const plain = {
+        cedarFile: path.join(__dirname, 'cedar', 'plain.cedar'),
+        enforcementMode: PolicyEnforcementMode.LOG_ONLY,
+      };
+      const gateway = (policyKey: string) => ({
+        authorizerConfiguration: customJwt,
+        policyEngine: { mode: GatewayPolicyEngineMode.LOG_ONLY, policies: { [policyKey]: plain } },
+      });
+      expect(build({ gateways: { billing: gateway('admin-read'), 'billing-admin': gateway('read') } })).toThrow(
+        /Policy names collide: gateway "billing" policy "admin-read" and gateway "billing-admin" policy "read"/,
+      );
+    });
+
+    test('rejects policyEngineArn together with policies', () => {
+      expect(
+        build({
+          gateways: {
+            'gw-a': {
+              ...inlineGateway,
+              policyEngine: {
+                ...inlineGateway.policyEngine,
+                policyEngineArn: 'arn:test-partition:bedrock-agentcore:test-region:test-account:policy-engine/e-1',
+                kmsKeyArn: 'arn:test-partition:kms:test-region:test-account:key/a1b2c3d4-56ef-78ab-90cd-1234567890ef',
+              } as unknown as GatewayPolicyEngineProperty,
+            },
+          },
+          gatewayTargets: lambdaTarget('generated-function:weather-tool'),
+        }),
+      ).toThrow(/policyEngine\.policyEngineArn and policyEngine\.policies are mutually exclusive/);
     });
   });
 });

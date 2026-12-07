@@ -52,6 +52,36 @@ describe('MdaaAgentcorePolicy', () => {
     expect(name.startsWith('test_org_test_env_test_domain_test_mod')).toBe(true);
   });
 
+  test('renders a Name containing the nameScope segment when nameScope is set', () => {
+    new MdaaAgentcorePolicy(testApp.testStack, 'Policy', baseProps(testApp, { policyName: 'p', nameScope: 'g' }));
+    const template = Template.fromStack(testApp.testStack);
+    const name = Object.values(template.findResources('AWS::BedrockAgentCore::Policy'))[0].Properties.Name as string;
+
+    expect(name).toMatch(/^[A-Za-z][A-Za-z0-9_]*$/);
+    expect(name.length).toBeLessThanOrEqual(48);
+    expect(name).toBe('test_org_test_env_test_domain_test_module_g_p');
+  });
+
+  test('the same policyName under two different nameScope values yields two different Names', () => {
+    new MdaaAgentcorePolicy(
+      testApp.testStack,
+      'PolicyA',
+      baseProps(testApp, { nameScope: 'gw-one', createParams: false, createOutputs: false }),
+    );
+    new MdaaAgentcorePolicy(
+      testApp.testStack,
+      'PolicyB',
+      baseProps(testApp, { nameScope: 'gw-two', createParams: false, createOutputs: false }),
+    );
+    const template = Template.fromStack(testApp.testStack);
+    const names = Object.values(template.findResources('AWS::BedrockAgentCore::Policy')).map(
+      r => r.Properties.Name as string,
+    );
+
+    expect(names).toHaveLength(2);
+    expect(new Set(names).size).toBe(2);
+  });
+
   test('throws when enforcementMode is missing or outside the enum - no default is applied', () => {
     // enforcementMode is typed as the PolicyEnforcementMode enum (schema-validated); cast to
     // simulate an untyped/YAML caller omitting it or supplying a stray value. This is the central

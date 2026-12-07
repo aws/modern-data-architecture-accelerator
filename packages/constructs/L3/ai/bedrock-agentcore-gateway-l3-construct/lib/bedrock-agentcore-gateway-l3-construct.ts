@@ -4,13 +4,19 @@
  */
 
 import {
+  assertUniquePolicyNames,
   deriveGatewayTargetName,
   GatewayExceptionLevel,
-  GatewayPolicyEngineConfigurationProperty,
+  GatewayPolicyEngineMode,
   GatewayTargetProps,
   MAX_GATEWAY_NAME_LENGTH,
   MdaaAgentcoreGateway,
   MdaaAgentcoreGatewayTarget,
+  MdaaAgentcorePolicy,
+  MdaaAgentcorePolicyEngine,
+  PoliciesMap,
+  readCedarFile,
+  substituteCedarTokens,
   McpProtocolConfigurationProperty,
   InterceptorConfigurationsProperty,
   sanitizeGatewayName,
@@ -299,11 +305,12 @@ export interface GatewayConfigProps {
    **/
   readonly logDelivery?: GatewayLogDeliveryProperty;
   /**
-   * Cedar Policy Engine attachment (typically provisioned by the separate
-   * `@aws-mdaa/bedrock-agentcore-policy` module). Omit for no attachment. Cannot be combined with
-   * `role`: MDAA attaches the policy-engine grants to a dedicated execution role it creates. When
-   * set, `mode` is required with no default - never start an attachment in `ENFORCE`; validate in
-   * `LOG_ONLY` against real traffic first.
+   * Cedar Policy Engine for this gateway. Omit for none. Either attach an engine owned by the
+   * separate `@aws-mdaa/bedrock-agentcore-policy` module (`policyEngineArn` + `kmsKeyArn`), or have
+   * this gateway create its own engine and Cedar policies in its own stack (`policies`) - set exactly
+   * one. Cannot be combined with `role`: MDAA attaches the policy-engine grants to a dedicated
+   * execution role it creates. `mode` is required with no default - never start an attachment in
+   * `ENFORCE`; validate in `LOG_ONLY` against real traffic first.
    *
    * Attaching a policy engine also grants the gateway execution role
    * `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped
@@ -315,36 +322,152 @@ export interface GatewayConfigProps {
    *
    * AWS: AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration
    *
-   * Validation: Optional; {@link GatewayPolicyEngineProperty}
+   * Validation: Optional; {@link GatewayAttachedPolicyEngineProperty} or {@link GatewayInlinePolicyEngineProperty}
    **/
   readonly policyEngine?: GatewayPolicyEngineProperty;
 }
 
 /**
- * A gateway's policy-engine attachment: the generic L2 {@link GatewayPolicyEngineConfigurationProperty}
- * (`policyEngineArn`, `mode`) plus `kmsKeyArn`, which only this L3 needs - it is not part of the
- * `AWS::BedrockAgentCore::Gateway GatewayPolicyEngineConfiguration` CFN shape, so the L2 never
- * receives or uses it; this L3 validates it and uses it directly to grant the gateway execution
- * role decrypt access.
- *
- * Use cases: attaching a CMK-encrypted policy engine (every `@aws-mdaa/bedrock-agentcore-policy`
- * engine is CMK-encrypted) and granting the gateway role the KMS access it needs for that engine
- *
- * Validation: Required; {@link GatewayPolicyEngineConfigurationProperty} plus `kmsKeyArn`
+ * Fields every form of a gateway's policy engine shares.
  */
-export interface GatewayPolicyEngineProperty extends GatewayPolicyEngineConfigurationProperty {
+interface GatewayPolicyEngineBase {
+  /**
+   * Enforcement mode. Required - no default. `LOG_ONLY` evaluates policies and emits decisions
+   * without enforcing them; `ENFORCE` allows a call only when an `ACTIVE` `permit` matches and no
+   * `ACTIVE` `forbid` does (default deny). Never start an attachment in `ENFORCE` - validate in
+   * `LOG_ONLY` against real traffic first.
+   *
+   * Use cases: safe rollout (LOG_ONLY -> ENFORCE)
+   *
+   * AWS: GatewayPolicyEngineConfiguration Mode
+   *
+   * Validation: Required; one of {@link GatewayPolicyEngineMode} (`LOG_ONLY` | `ENFORCE`)
+   **/
+  readonly mode: GatewayPolicyEngineMode;
+}
+
+/**
+ * A gateway attached to an existing policy engine (`policyEngineArn` + `kmsKeyArn`), typically one
+ * provisioned by the `@aws-mdaa/bedrock-agentcore-policy` module. The `policies` field belongs to the
+ * other form and must not be set.
+ *
+ * Use cases: attaching a CMK-encrypted policy engine owned by the Policy module
+ *
+ * Validation: Required; `mode`, `policyEngineArn` and `kmsKeyArn`; `policies` not allowed
+ */
+export interface GatewayAttachedPolicyEngineProperty extends GatewayPolicyEngineBase {
+  /**
+   * ARN of an existing policy engine to attach (not of a policy), typically the SSM-published
+   * `policy-engine/<name>/arn` from the `@aws-mdaa/bedrock-agentcore-policy` module (e.g.
+   * `ssm-domain:/agentcore-policy/policy-engine/<name>/arn`). A literal value must contain
+   * `:policy-engine/`. Mutually exclusive with `policies`; requires `kmsKeyArn`.
+   *
+   * Use cases: referencing a policy engine provisioned and owned by the Policy module
+   *
+   * AWS: GatewayPolicyEngineConfiguration Arn
+   *
+   * Validation: Required; String; set exactly one of `policyEngineArn` or `policies`
+   **/
+  readonly policyEngineArn: string;
   /**
    * ARN of the KMS key encrypting the attached policy engine. The gateway execution role needs
-   * `kms:Decrypt` on it for `GetPolicyEngine`/`AuthorizeAction` in any `mode`.
+   * `kms:Decrypt` on it for `GetPolicyEngine`/`AuthorizeAction` in any `mode`. Required with
+   * `policyEngineArn`; not allowed with `policies` (the inline engine is encrypted with the gateway's
+   * own KMS key).
    *
    * Use cases: letting the gateway's execution role decrypt the attached policy engine's data
    *
    * AWS: n/a (an IAM grant on the gateway execution role, not a `GatewayPolicyEngineConfiguration`
    * property)
    *
-   * Validation: Required; String; literal ARN or `ssm:`/`ssm-domain:`/`ssm-env:` reference
+   * Validation: Required; String; literal ARN or `ssm:`/`ssm-domain:`/`ssm-env:` reference; required
+   * with `policyEngineArn`
    **/
   readonly kmsKeyArn: string;
+}
+
+/**
+ * An engine and Cedar policies created in the gateway's own stack. `policyEngineArn` and `kmsKeyArn`
+ * belong to the other form and must not be set.
+ *
+ * Use cases: a gateway that owns its authorization policies, deployed in one `mdaa deploy`
+ *
+ * Validation: Required; `mode` and `policies`; `policyEngineArn` and `kmsKeyArn` not allowed
+ */
+export interface GatewayInlinePolicyEngineProperty extends GatewayPolicyEngineBase {
+  /**
+   * Cedar policies to create, with a policy engine, in this gateway's own stack. MDAA creates the
+   * engine (encrypted with the gateway's KMS key), attaches the gateway to it, then creates each policy
+   * after the gateway and all of its targets, so the whole gateway deploys in one run. Each
+   * `cedarFile` may use `{{gateway_arn}}` and `{{target:<key>}}`, resolved to this gateway's ARN and
+   * the deployed names of this gateway's `targets` (`<key>` must be a key of `targets`). Every policy
+   * needs an explicit `enforcementMode`, and `ACTIVE` requires `validationMode: FAIL_ON_ANY_FINDINGS`,
+   * exactly as in the Policy module. Mutually exclusive with `policyEngineArn`. Use the Policy module
+   * instead for policies owned separately from the gateway, or an engine shared by several gateways.
+   *
+   * Use cases: a gateway that owns its authorization policies, deployed in one `mdaa deploy`
+   *
+   * AWS: AWS::BedrockAgentCore::PolicyEngine and AWS::BedrockAgentCore::Policy (one per entry)
+   *
+   * Validation: Required; {@link PoliciesMap}; set exactly one of `policyEngineArn` or `policies`
+   **/
+  readonly policies: PoliciesMap;
+}
+
+/**
+ * A gateway's policy-engine configuration: exactly one of the attached form
+ * ({@link GatewayAttachedPolicyEngineProperty}: `policyEngineArn` + `kmsKeyArn`) or the inline form
+ * ({@link GatewayInlinePolicyEngineProperty}: `policies`). The config schema rejects both set and
+ * neither set; the construct repeats the checks at synth for configs that skip the schema.
+ *
+ * Use cases: attaching a CMK-encrypted policy engine, or deploying a gateway together with its
+ * engine and policies in one deploy with no cross-module references
+ *
+ * Validation: Required; `mode`, plus exactly one of `policyEngineArn` (with `kmsKeyArn`) or `policies`
+ */
+export type GatewayPolicyEngineProperty = GatewayAttachedPolicyEngineProperty | GatewayInlinePolicyEngineProperty;
+
+/**
+ * Every field of either form, all optional. The two forms exclude each other in the config schema, but
+ * the construct also receives configs that skipped it, so the synth checks read the fields loosely.
+ */
+type LooseGatewayPolicyEngine = Pick<GatewayPolicyEngineBase, 'mode'> &
+  Partial<Omit<GatewayAttachedPolicyEngineProperty, 'mode'>> &
+  Partial<Omit<GatewayInlinePolicyEngineProperty, 'mode'>>;
+
+/**
+ * Reads either form of the policy engine loosely. A `null` field (a YAML key left empty, in a config
+ * that skipped the schema) counts as unset, so the checks that follow name the problem instead of
+ * failing on a raw TypeError.
+ */
+function toLooseEngine(policyEngine: GatewayPolicyEngineProperty): LooseGatewayPolicyEngine {
+  const loose: LooseGatewayPolicyEngine = policyEngine;
+  return {
+    mode: loose.mode,
+    policyEngineArn: loose.policyEngineArn ?? undefined,
+    kmsKeyArn: loose.kmsKeyArn ?? undefined,
+    policies: loose.policies ?? undefined,
+  };
+}
+
+function looseEngine(policyEngine: GatewayPolicyEngineProperty | undefined): LooseGatewayPolicyEngine | undefined {
+  return policyEngine ? toLooseEngine(policyEngine) : undefined;
+}
+
+/** The resolved inputs {@link BedrockAgentcoreGatewayL3Construct} wires into the gateway L2. */
+interface GatewayWiring {
+  readonly authorizerType: string;
+  readonly roleArn: string;
+  readonly kmsKeyArn: string;
+  readonly interceptorArnConfigs: InterceptorConfigurationsProperty[];
+  readonly policyEngine: ResolvedPolicyEngineAttachment | undefined;
+}
+
+/** The engine a gateway is attached to, once resolved from either form of {@link GatewayPolicyEngineProperty}. */
+interface ResolvedPolicyEngineAttachment {
+  readonly policyEngineArn: string;
+  readonly kmsKeyArn: string;
+  readonly mode: GatewayPolicyEngineMode;
 }
 
 /**
@@ -418,6 +541,12 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
   public readonly gateway: MdaaAgentcoreGateway;
   public readonly gatewayRole: IRole;
   public readonly gatewayKmsKey: IKey;
+  /** The gateway's targets, keyed by their config key. Empty when the gateway has no targets. */
+  public readonly targets: { [targetName: string]: MdaaAgentcoreGatewayTarget } = {};
+  /** The engine created for inline `policyEngine.policies`; undefined for an attached engine or none. */
+  public readonly policyEngine?: MdaaAgentcorePolicyEngine;
+  /** The Cedar policies created for inline `policyEngine.policies`, keyed by policy key. */
+  public readonly policies: { [policyName: string]: MdaaAgentcorePolicy } = {};
   protected readonly props: BedrockAgentcoreGatewayL3ConstructProps;
 
   constructor(scope: Construct, id: string, props: BedrockAgentcoreGatewayL3ConstructProps) {
@@ -436,23 +565,12 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
     // (RetentionDays.INFINITE) is accepted as an explicit never-expire choice - the CDK log group
     // renders it as no RetentionInDays, the same never-expire result as omitting the field.
     validateLogRetentionDays(props.logDelivery?.logRetentionDays, 'logDelivery.logRetentionDays');
-    // Fail fast on a missing/invalid policyEngine.mode before any resource is built (the L2
-    // re-validates as a backstop). kmsKeyArn is an L3-only field (see GatewayPolicyEngineProperty)
-    // the generic L2 config shape does not carry, so it is validated here instead.
-    validatePolicyEngineConfiguration(props.policyEngine);
-    if (props.policyEngine && !props.policyEngine.kmsKeyArn) {
-      throw new Error(
-        'policyEngine.kmsKeyArn is required when attaching a policy engine to a gateway - the Policy ' +
-          "module's engine is always CMK-encrypted, and without this the gateway's execution role " +
-          'cannot decrypt it.',
-      );
-    }
-    if (props.role && props.policyEngine) {
-      throw new Error(
-        'A policy engine cannot be attached when a caller-provided gateway execution role is configured. ' +
-          'Omit role so MDAA can create a dedicated execution role for policy-engine authorization.',
-      );
-    }
+    // Fail fast on an invalid policyEngine shape and on policy-name collisions before any resource is
+    // built (the inline form's `mode` is checked once its engine exists; the L2 re-validates
+    // the attachment as a backstop). kmsKeyArn and policies are L3-only fields the generic L2
+    // config shape does not carry, so they are validated here instead.
+    const attachedEngine = this.validatePolicyEngine(props);
+    this.assertInlinePolicyKeys(props);
 
     // Resolve the MDAA-named, sanitized gateway name once, to scope the auto-created role's
     // trust-policy `aws:SourceArn` to this gateway's ARN prefix. MdaaAgentcoreGateway derives the
@@ -485,11 +603,19 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
     //    a policy engine is attached - the three permissions AgentCore requires to evaluate Cedar
     //    policies through it.
     const interceptorInvokePolicy = this.grantInterceptorInvoke(role, interceptorArnConfigs);
-    const policyEnginePolicy = this.grantPolicyEngineAccess(role, props.policyEngine, gatewayArnPattern);
+    this.policyEngine = this.createInlinePolicyEngine(props.policyEngine);
+    const policyEngineAttachment = this.resolvePolicyEngine(props, attachedEngine);
+    const policyEnginePolicy = this.grantPolicyEngineAccess(role, policyEngineAttachment, gatewayArnPattern);
 
     // 5. Build the compliant gateway (L2), which enforces the gateway-resource compliance invariants
     //    (CMK always present, authorizer restricted, protocolType MCP, name sanitized).
-    this.gateway = this.createGateway(props, authorizerType, roleArn, this.gatewayKmsKey.keyArn, interceptorArnConfigs);
+    this.gateway = this.createGateway(props, {
+      authorizerType,
+      roleArn,
+      kmsKeyArn: this.gatewayKmsKey.keyArn,
+      interceptorArnConfigs,
+      policyEngine: policyEngineAttachment,
+    });
 
     // The gateway orders its role/KMS/interceptor ARNs implicitly but NOT the interceptor-invoke /
     // policy-engine-access policies, so add explicit edges so the role can invoke/authorize before
@@ -515,6 +641,231 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
 
     // 7. Register the gateway's targets (tools), wired in-process from the gateway object/role.
     this.createTargets(props, role);
+
+    // 8. Create the inline Cedar policies last, after the engine, the gateway and every target:
+    //    AgentCore validates a policy's Cedar against the tool schemas of the gateway's targets.
+    this.createInlinePolicies(props);
+  }
+
+  /**
+   * For the inline `policies` form, checks the policy keys before any resource is built: no two keys
+   * resolve to the same policy name, and (when outputs are created) no two flatten to the same export
+   * key. No-op for the attached form or no policy engine.
+   *
+   * AWS requires a policy Name to be unique within the account (not just within its engine), and the Policy L2 names a policy from the
+   * module naming plus its key only, so each policy is named under this gateway's name (nameScope):
+   * two gateways in one module may then use the same policy key. A policy name that collides across
+   * gateways (e.g. `billing`/`admin-read` and `billing-admin`/`read`) is checked across the whole
+   * module by the bedrock-builder L3.
+   *
+   * @throws Error naming the first colliding pair
+   */
+  private assertInlinePolicyKeys(props: BedrockAgentcoreGatewayL3ConstructProps): void {
+    const inlinePolicies = looseEngine(props.policyEngine)?.policies;
+    if (inlinePolicies === undefined) {
+      return;
+    }
+    const policyKeys = Object.keys(inlinePolicies);
+    assertUniquePolicyNames(this.props.naming, policyKeys, props.gatewayName);
+    if (props.createOutputs !== false) {
+      this.assertUniquePolicyExportKeys(policyKeys);
+    }
+  }
+
+  /**
+   * The engine the gateway attaches to: the validated attached engine, else the engine this gateway
+   * created for its inline `policies`.
+   *
+   * @returns the attachment, or undefined when no policy engine is configured
+   */
+  private resolvePolicyEngine(
+    props: BedrockAgentcoreGatewayProps,
+    attachedEngine: ResolvedPolicyEngineAttachment | undefined,
+  ): ResolvedPolicyEngineAttachment | undefined {
+    return attachedEngine ?? this.inlineEngineAttachment(props.policyEngine);
+  }
+
+  /**
+   * Validates the `policyEngine` shape before any resource is built: exactly one of `policyEngineArn`
+   * or `policies`; `kmsKeyArn` required with `policyEngineArn` and rejected with `policies`; and no
+   * caller-provided `role`. The ARN form also runs the L2 {@link validatePolicyEngineConfiguration}
+   * (the inline form's `mode` is checked once its engine ARN exists, in
+   * {@link inlineEngineAttachment}). No-op when no policy engine is configured.
+   *
+   * @returns the validated attachment for the `policyEngineArn` form; undefined for no policy engine
+   *   or for the inline `policies` form
+   * @throws Error naming the offending fields
+   */
+  private validatePolicyEngine(props: BedrockAgentcoreGatewayProps): ResolvedPolicyEngineAttachment | undefined {
+    const policyEngine = props.policyEngine;
+    if (!policyEngine) {
+      return undefined;
+    }
+    const { policyEngineArn, kmsKeyArn, policies, mode }: LooseGatewayPolicyEngine = toLooseEngine(policyEngine);
+    if (policyEngineArn !== undefined && policies !== undefined) {
+      throw new Error(
+        'policyEngine.policyEngineArn and policyEngine.policies are mutually exclusive: set policyEngineArn ' +
+          'to attach an existing policy engine, or policies to create the engine and its policies in this ' +
+          'gateway, not both.',
+      );
+    }
+    if (policyEngineArn === undefined && policies === undefined) {
+      throw new Error(
+        'policyEngine requires exactly one of policyEngineArn (attach an existing policy engine) or policies ' +
+          '(create the engine and its policies in this gateway).',
+      );
+    }
+    if (policies !== undefined && kmsKeyArn !== undefined) {
+      throw new Error(
+        'policyEngine.kmsKeyArn is not allowed with policyEngine.policies: the engine this gateway creates is ' +
+          "encrypted with the gateway's own KMS key. Remove kmsKeyArn.",
+      );
+    }
+    if (policyEngineArn !== undefined) {
+      validatePolicyEngineConfiguration({ policyEngineArn, mode });
+      if (!kmsKeyArn) {
+        throw new Error(
+          'policyEngine.kmsKeyArn is required when attaching a policy engine to a gateway - the Policy ' +
+            "module's engine is always CMK-encrypted, and without this the gateway's execution role " +
+            'cannot decrypt it.',
+        );
+      }
+    }
+    if (props.role) {
+      throw new Error(
+        'A policy engine cannot be attached when a caller-provided gateway execution role is configured. ' +
+          'Omit role so MDAA can create a dedicated execution role for policy-engine authorization.',
+      );
+    }
+    return policyEngineArn !== undefined && kmsKeyArn ? { policyEngineArn, kmsKeyArn, mode } : undefined;
+  }
+
+  /**
+   * For the inline `policies` form, creates the policy engine in this stack, named after the
+   * gateway and encrypted with the gateway's own KMS key. The engine must exist before the gateway
+   * and its access policy, which both reference it. No-op when `policies` is not set.
+   *
+   * @returns the engine, or undefined when `policies` is not set
+   */
+  private createInlinePolicyEngine(
+    policyEngine: GatewayPolicyEngineProperty | undefined,
+  ): MdaaAgentcorePolicyEngine | undefined {
+    if (looseEngine(policyEngine)?.policies === undefined) {
+      return undefined;
+    }
+    // createParams/createOutputs are off: the L2's fixed `policy-engine/<name>/*` SSM paths would
+    // collide between two gateways in one module; the gateway-scoped paths are published by
+    // storePolicySSMParameters instead.
+    return new MdaaAgentcorePolicyEngine(this, 'PolicyEngine', {
+      naming: this.props.naming,
+      createParams: false,
+      createOutputs: false,
+      policyEngineName: this.props.gatewayName,
+      kmsKeyArn: this.gatewayKmsKey.keyArn,
+    });
+  }
+
+  /**
+   * The attachment for the inline engine: its ARN as a CloudFormation reference, the gateway's own
+   * KMS key, and `mode`, validated by the L2 {@link validatePolicyEngineConfiguration} (the engine
+   * ARN is a token, which that check accepts).
+   *
+   * @returns the attachment, or undefined when no inline engine was created
+   */
+  private inlineEngineAttachment(
+    policyEngine: GatewayPolicyEngineProperty | undefined,
+  ): ResolvedPolicyEngineAttachment | undefined {
+    if (!this.policyEngine || !policyEngine) {
+      return undefined;
+    }
+    const attachment = {
+      policyEngineArn: this.policyEngine.attrPolicyEngineArn,
+      kmsKeyArn: this.gatewayKmsKey.keyArn,
+      mode: policyEngine.mode,
+    };
+    validatePolicyEngineConfiguration(attachment);
+    return attachment;
+  }
+
+  /**
+   * Throws if two policy keys flatten to the same CloudFormation export / SSM path segment (the
+   * export name drops every non-word character and is lower-cased), which would fail the deploy with a duplicate
+   * export. Keys such as `allow-read` and `allowread` collide this way.
+   *
+   * @throws Error naming the first colliding pair
+   */
+  private assertUniquePolicyExportKeys(policyKeys: string[]): void {
+    const flattenedToKey = new Map<string, string>();
+    policyKeys.forEach(policyKey => {
+      const flattened = policyKey.replace(/\W/g, '').toLowerCase();
+      const existingKey = flattenedToKey.get(flattened);
+      if (existingKey !== undefined) {
+        throw new Error(
+          `Policy keys "${existingKey}" and "${policyKey}" both resolve to "${flattened}" in the policy's ` +
+            'CloudFormation export name; rename one of the policy keys.',
+        );
+      }
+      flattenedToKey.set(flattened, policyKey);
+    });
+  }
+
+  /**
+   * Creates one {@link MdaaAgentcorePolicy} (L2) per entry in `policyEngine.policies`, reading each
+   * Cedar statement from its `cedarFile` and resolving `{{gateway_arn}}` to this gateway's ARN and
+   * `{{target:<key>}}` to the deployed name of this gateway's target `<key>` - both from this same
+   * stack, so no `gatewayReference` is needed. Each policy depends on the engine, the gateway and
+   * every target: AgentCore validates the Cedar against the tool schemas of the gateway's targets,
+   * so a policy created before a target it names fails. No-op when `policies` is not set.
+   *
+   * @throws Error if a `{{target:<key>}}` token names a key that is not one of this gateway's targets
+   */
+  private createInlinePolicies(props: BedrockAgentcoreGatewayProps): void {
+    const policies = looseEngine(props.policyEngine)?.policies;
+    if (policies === undefined || this.policyEngine === undefined) {
+      return;
+    }
+    const engine = this.policyEngine;
+    const targetKeys = Object.keys(props.targets ?? {});
+    const knownTargets = new Set(targetKeys);
+
+    Object.entries(policies).forEach(([policyName, policyConfig]) => {
+      const rawCedarStatement = readCedarFile(policyName, policyConfig.cedarFile);
+      const cedarStatement = substituteCedarTokens(policyName, rawCedarStatement, () => ({
+        gatewayArn: this.gateway.attrGatewayArn,
+        targetName: targetKey => {
+          if (!knownTargets.has(targetKey)) {
+            throw new Error(
+              `Policy "${policyName}" cedarFile uses {{target:${targetKey}}}, but gateway "${props.gatewayName}" ` +
+                `has no target with that key. Known targets: ${targetKeys.length ? targetKeys.join(', ') : '(none)'}.`,
+            );
+          }
+          return deriveGatewayTargetName(this.props.naming, targetKey);
+        },
+      }));
+
+      const policy = new MdaaAgentcorePolicy(this, `policy-${policyName}`, {
+        naming: this.props.naming,
+        createParams: false,
+        createOutputs: false,
+        policyName,
+        nameScope: props.gatewayName,
+        policyEngineId: engine.attrPolicyEngineId,
+        cedarStatement,
+        enforcementMode: policyConfig.enforcementMode,
+        description: policyConfig.description,
+        validationMode: policyConfig.validationMode,
+      });
+
+      // Explicit edges: the engine/gateway ARN references already imply the first two, but the
+      // targets are not referenced by the Cedar text (only their names are), so every target is
+      // added explicitly - a policy must be created after the targets whose tools it names.
+      policy.node.addDependency(engine);
+      policy.node.addDependency(this.gateway);
+      Object.values(this.targets).forEach(target => policy.node.addDependency(target));
+
+      this.policies[policyName] = policy;
+    });
+    this.storePolicySSMParameters(props.gatewayName, engine);
   }
 
   /**
@@ -560,6 +911,7 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
       // Explicit dependency on the gateway resource so it is fully created before the service
       // synchronizes this target. No cycle: the gateway does not reference the target.
       target.node.addDependency(this.gateway);
+      this.targets[targetName] = target;
       // The tool Lambda must be invocable by the role before the target is synchronized; the invoke
       // policy references the role, not the target, so add the edge explicitly.
       if (invokePolicy) {
@@ -607,15 +959,11 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
    * gateway-resource compliance invariants (CMK always present, authorizer restricted, MCP protocol,
    * name sanitized). Builds the CUSTOM_JWT authorizer configuration here; AWS_IAM carries none.
    *
-   * @param interceptorArnConfigs - Interceptors referencing their already-deployed functions by ARN.
+   * @param wiring - The resolved role, key, authorizer type, interceptors (referencing their
+   *   already-deployed functions by ARN) and policy engine attachment.
    */
-  private createGateway(
-    props: BedrockAgentcoreGatewayProps,
-    authorizerType: string,
-    roleArn: string,
-    kmsKeyArn: string,
-    interceptorArnConfigs: InterceptorConfigurationsProperty[],
-  ): MdaaAgentcoreGateway {
+  private createGateway(props: BedrockAgentcoreGatewayProps, wiring: GatewayWiring): MdaaAgentcoreGateway {
+    const { authorizerType, roleArn, kmsKeyArn, interceptorArnConfigs, policyEngine } = wiring;
     // CUSTOM_JWT carries an authorizerConfiguration (built by the shared helper); AWS_IAM carries none.
     const authorizerConfiguration = props.authorizerConfiguration?.customJwt
       ? { customJwtAuthorizer: buildCustomJwtAuthorizer(props.authorizerConfiguration.customJwt) }
@@ -636,8 +984,8 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
       interceptors: interceptorArnConfigs,
       // kmsKeyArn is an L3-only field (see GatewayPolicyEngineProperty) the L2's config shape
       // does not carry - pass down only what AWS::BedrockAgentCore::Gateway actually accepts.
-      policyEngineConfiguration: props.policyEngine
-        ? { policyEngineArn: props.policyEngine.policyEngineArn, mode: props.policyEngine.mode }
+      policyEngineConfiguration: policyEngine
+        ? { policyEngineArn: policyEngine.policyEngineArn, mode: policyEngine.mode }
         : undefined,
     });
   }
@@ -871,7 +1219,7 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
    * grant is limited to `kms:Decrypt`.
    */
   private buildPolicyEngineAccessStatements(
-    policyEngine: GatewayPolicyEngineProperty,
+    policyEngine: ResolvedPolicyEngineAttachment,
     gatewayArnPattern: string,
   ): PolicyStatement[] {
     const stack = Stack.of(this);
@@ -917,7 +1265,7 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
    */
   private grantPolicyEngineAccess(
     role: IRole,
-    policyEngine: GatewayPolicyEngineProperty | undefined,
+    policyEngine: ResolvedPolicyEngineAttachment | undefined,
     gatewayArnPattern: string,
   ): MdaaManagedPolicy | undefined {
     if (!policyEngine) {
@@ -988,6 +1336,30 @@ export class BedrockAgentcoreGatewayL3Construct extends MdaaL3Construct {
         policyName: 'bedrock-agentcore-gateway-data-protection',
         additionalIdentifiers: props.logDelivery?.dataProtection?.additionalIdentifiers,
       },
+    });
+  }
+
+  /**
+   * Publishes the SSM parameters / outputs for the inline policy engine and each of its policies,
+   * scoped under the gateway (`gateway/<gateway>/policy-engine-arn`, `-id`, and
+   * `gateway/<gateway>/policy/<key>/arn`, `/id`) so two gateways in one module cannot collide on a
+   * policy key.
+   */
+  private storePolicySSMParameters(gatewayName: string, engine: MdaaAgentcorePolicyEngine): void {
+    const publish = (resourceId: string, name: string, value: string): void => {
+      new MdaaParamAndOutput(this, {
+        resourceType: 'gateway',
+        resourceId,
+        name,
+        value,
+        ...this.props,
+      });
+    };
+    publish(gatewayName, 'policy-engine-arn', engine.attrPolicyEngineArn);
+    publish(gatewayName, 'policy-engine-id', engine.attrPolicyEngineId);
+    Object.entries(this.policies).forEach(([policyName, policy]) => {
+      publish(`${gatewayName}/policy/${policyName}`, 'arn', policy.attrPolicyArn);
+      publish(`${gatewayName}/policy/${policyName}`, 'id', policy.attrPolicyId);
     });
   }
 

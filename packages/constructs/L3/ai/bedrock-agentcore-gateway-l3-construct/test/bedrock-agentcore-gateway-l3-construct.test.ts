@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { deriveGatewayTargetName, PolicyEnforcementMode, PolicyValidationMode } from '@aws-mdaa/bedrock-constructs';
 import { MdaaRoleHelper } from '@aws-mdaa/iam-role-helper';
 import { MdaaTestApp } from '@aws-mdaa/testing';
+import * as path from 'node:path';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -14,6 +16,8 @@ import {
   BedrockAgentcoreGatewayL3ConstructProps,
   GatewayExceptionLevel,
   GatewayPolicyEngineMode,
+  GatewayInlinePolicyEngineProperty,
+  GatewayPolicyEngineProperty,
 } from '../lib';
 
 // Interceptor functions are deployed inline via the shared LambdaFunctionL3Construct, which builds
@@ -26,7 +30,11 @@ jest.spyOn(lambda.Code, 'fromAsset').mockImplementation(() => originalFromAsset(
 // The gateway no longer provisions or imports a key - the caller resolves and injects a mutable CMK
 // (mirrors the Bedrock Knowledge Base construct). Create one rotation-enabled key per test stack;
 // the gateway adds its role grants and the log-delivery grants to this key's policy.
-function baseProps(testApp: MdaaTestApp, roleHelper: MdaaRoleHelper): BedrockAgentcoreGatewayL3ConstructProps {
+function baseProps(
+  testApp: MdaaTestApp,
+  roleHelper: MdaaRoleHelper,
+  keyId = 'GwKey',
+): BedrockAgentcoreGatewayL3ConstructProps {
   return {
     gatewayName: 'test-gateway',
     authorizerConfiguration: {
@@ -35,7 +43,7 @@ function baseProps(testApp: MdaaTestApp, roleHelper: MdaaRoleHelper): BedrockAge
         allowedAudience: ['my-audience'],
       },
     },
-    kmsKey: new Key(testApp.testStack, 'GwKey', { enableKeyRotation: true }),
+    kmsKey: new Key(testApp.testStack, keyId, { enableKeyRotation: true }),
     naming: testApp.naming,
     roleHelper,
   };
@@ -959,6 +967,402 @@ describe('BedrockAgentcoreGatewayL3Construct', () => {
             },
           }),
       ).toThrow(/policyEngine.kmsKeyArn is required/);
+    });
+  });
+  describe('inline policy engine', () => {
+    const fixture = (name: string): string => path.join(__dirname, 'fixtures', name);
+    const WEATHER_ARN = 'arn:test-partition:lambda:test-region:test-account:function:weather';
+    const CATALOG_ARN = 'arn:test-partition:lambda:test-region:test-account:function:catalog';
+
+    type TemplateResources = Record<string, { Type: string; Properties?: any; DependsOn?: string[] | string }>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const resourcesOf = (): TemplateResources => Template.fromStack(testApp.testStack).toJSON().Resources;
+    const idsOfType = (resources: TemplateResources, type: string): string[] =>
+      Object.keys(resources).filter(id => resources[id].Type === type);
+    const dependsOn = (resource: { DependsOn?: string[] | string }): string[] =>
+      resource.DependsOn ? (Array.isArray(resource.DependsOn) ? resource.DependsOn : [resource.DependsOn]) : [];
+
+    function inlineProps(
+      policies: GatewayInlinePolicyEngineProperty['policies'] = {
+        'allow-weather': {
+          cedarFile: fixture('permit-tokens.cedar'),
+          enforcementMode: PolicyEnforcementMode.ACTIVE,
+          validationMode: PolicyValidationMode.FAIL_ON_ANY_FINDINGS,
+        },
+        'deny-weather': {
+          cedarFile: fixture('forbid-tokens.cedar'),
+          enforcementMode: PolicyEnforcementMode.ACTIVE,
+          validationMode: PolicyValidationMode.FAIL_ON_ANY_FINDINGS,
+        },
+      },
+      keyId = 'GwKey',
+    ): BedrockAgentcoreGatewayL3ConstructProps {
+      return {
+        ...baseProps(testApp, roleHelper, keyId),
+        targets: { weather: lambdaTarget(WEATHER_ARN), catalog: lambdaTarget(CATALOG_ARN) },
+        policyEngine: { mode: GatewayPolicyEngineMode.ENFORCE, policies },
+      };
+    }
+
+    test('creates a CMK-encrypted engine, attaches the gateway to it, and creates each policy after the targets', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', inlineProps());
+      const template = Template.fromStack(testApp.testStack);
+      const resources = resourcesOf();
+
+      // One engine, encrypted with the gateway's own key.
+      template.resourceCountIs('AWS::BedrockAgentCore::PolicyEngine', 1);
+      const [engineId] = idsOfType(resources, 'AWS::BedrockAgentCore::PolicyEngine');
+      const gatewayKeyId = idsOfType(resources, 'AWS::KMS::Key')[0];
+      expect(resources[engineId].Properties.EncryptionKeyArn).toEqual({ 'Fn::GetAtt': [gatewayKeyId, 'Arn'] });
+
+      // The gateway is attached to that engine, in the configured mode, and waits for the access policy.
+      const [gatewayId] = idsOfType(resources, 'AWS::BedrockAgentCore::Gateway');
+      expect(resources[gatewayId].Properties.PolicyEngineConfiguration).toEqual({
+        Arn: { 'Fn::GetAtt': [engineId, 'PolicyEngineArn'] },
+        Mode: 'ENFORCE',
+      });
+      const accessPolicyId = idsOfType(resources, 'AWS::IAM::ManagedPolicy').find(id =>
+        JSON.stringify(resources[id].Properties.PolicyDocument).includes('GetPolicyEngine'),
+      );
+      expect(dependsOn(resources[gatewayId])).toContain(accessPolicyId);
+
+      // Each policy is created after the engine, the gateway and every target.
+      const policyIds = idsOfType(resources, 'AWS::BedrockAgentCore::Policy');
+      const targetIds = idsOfType(resources, 'AWS::BedrockAgentCore::GatewayTarget');
+      expect(policyIds).toHaveLength(2);
+      expect(targetIds).toHaveLength(2);
+      policyIds.forEach(policyId => {
+        expect(dependsOn(resources[policyId])).toEqual(expect.arrayContaining([engineId, gatewayId, ...targetIds]));
+        expect(resources[policyId].Properties.PolicyEngineId).toEqual({ 'Fn::GetAtt': [engineId, 'PolicyEngineId'] });
+      });
+    });
+
+    test('resolves {{gateway_arn}} and {{target:<key>}} from the same stack, with no gatewayReference', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', inlineProps());
+      const resources = resourcesOf();
+      const [gatewayId] = idsOfType(resources, 'AWS::BedrockAgentCore::Gateway');
+      const weatherName = deriveGatewayTargetName(testApp.naming, 'weather');
+
+      const statements = idsOfType(resources, 'AWS::BedrockAgentCore::Policy').map(
+        id => resources[id].Properties.Definition.Cedar.Statement,
+      );
+      expect(statements).toHaveLength(2);
+      statements.forEach(statement => {
+        const joined = JSON.stringify(statement['Fn::Join'][1]);
+        expect(joined).toContain(JSON.stringify({ 'Fn::GetAtt': [gatewayId, 'GatewayArn'] }));
+        expect(joined).toContain(`${weatherName}___tool`);
+        expect(joined).not.toContain('{{');
+      });
+    });
+
+    test('grants the execution role the same policy-engine access as an attached engine, on the gateway key', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', inlineProps());
+      const resources = resourcesOf();
+      const [engineId] = idsOfType(resources, 'AWS::BedrockAgentCore::PolicyEngine');
+      const gatewayKeyId = idsOfType(resources, 'AWS::KMS::Key')[0];
+      const template = Template.fromStack(testApp.testStack);
+      template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Action: 'bedrock-agentcore:GetPolicyEngine',
+              Resource: { 'Fn::GetAtt': [engineId, 'PolicyEngineArn'] },
+            }),
+            Match.objectLike({
+              Action: ['bedrock-agentcore:AuthorizeAction', 'bedrock-agentcore:PartiallyAuthorizeActions'],
+            }),
+            Match.objectLike({
+              Action: 'kms:Decrypt',
+              Resource: { 'Fn::GetAtt': [gatewayKeyId, 'Arn'] },
+            }),
+          ]),
+        },
+      });
+    });
+
+    test('exposes the engine, policies and targets, and an attached engine leaves them empty', () => {
+      const inline = new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', inlineProps());
+      expect(inline.policyEngine).toBeDefined();
+      expect(Object.keys(inline.policies).sort()).toEqual(['allow-weather', 'deny-weather']);
+      expect(Object.keys(inline.targets).sort()).toEqual(['catalog', 'weather']);
+
+      const attached = new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw-attached', {
+        ...baseProps(testApp, roleHelper, 'GwKey2'),
+        gatewayName: 'attached-gateway',
+        policyEngine: {
+          policyEngineArn: POLICY_ENGINE_ARN,
+          mode: GatewayPolicyEngineMode.LOG_ONLY,
+          kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+        },
+      });
+      expect(attached.policyEngine).toBeUndefined();
+      expect(attached.policies).toEqual({});
+    });
+
+    test('an attached engine renders no engine, no policy and no policy-engine SSM parameter', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+        ...baseProps(testApp, roleHelper),
+        policyEngine: {
+          policyEngineArn: POLICY_ENGINE_ARN,
+          mode: GatewayPolicyEngineMode.LOG_ONLY,
+          kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+        },
+      });
+      const template = Template.fromStack(testApp.testStack);
+      template.resourceCountIs('AWS::BedrockAgentCore::PolicyEngine', 0);
+      template.resourceCountIs('AWS::BedrockAgentCore::Policy', 0);
+      const ssmNames = Object.values(template.findResources('AWS::SSM::Parameter')).map(r =>
+        JSON.stringify(r.Properties.Name),
+      );
+      expect(ssmNames.some(name => /\/policy(-engine)?[-/]/.test(name))).toBe(false);
+    });
+
+    test('an empty policies map still creates the engine and attaches the gateway to it', () => {
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', inlineProps({}));
+      const template = Template.fromStack(testApp.testStack);
+      template.resourceCountIs('AWS::BedrockAgentCore::PolicyEngine', 1);
+      template.resourceCountIs('AWS::BedrockAgentCore::Policy', 0);
+      template.hasResourceProperties('AWS::BedrockAgentCore::Gateway', {
+        PolicyEngineConfiguration: Match.objectLike({ Mode: 'ENFORCE' }),
+      });
+    });
+
+    test('publishes the engine and each policy under the gateway, so two gateways can share a policy key', () => {
+      const policies = {
+        shared: { cedarFile: fixture('plain.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+      };
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw-a', {
+        ...inlineProps(policies, 'KeyA'),
+        gatewayName: 'gw-a',
+      });
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw-b', {
+        ...inlineProps(policies, 'KeyB'),
+        gatewayName: 'gw-b',
+      });
+      const template = Template.fromStack(testApp.testStack);
+      const names = Object.values(template.findResources('AWS::SSM::Parameter')).map(r => String(r.Properties.Name));
+      ['gw-a', 'gw-b'].forEach(gw => {
+        ['policy-engine-arn', 'policy-engine-id', 'policy/shared/arn', 'policy/shared/id'].forEach(suffix => {
+          expect(names.filter(n => n.endsWith(`/gateway/${gw}/${suffix}`))).toHaveLength(1);
+        });
+      });
+      // No fixed engine-/policy-scoped paths from the L2s, which would collide between the gateways.
+      expect(names.some(n => n.includes('/policy-engine/'))).toBe(false);
+      expect(names.filter(n => n.endsWith('/policy/shared/arn'))).toHaveLength(2);
+
+      // AWS needs a policy Name unique in the account, so the two same-key policies must be named apart.
+      const resources = resourcesOf();
+      const policyNames = idsOfType(resources, 'AWS::BedrockAgentCore::Policy').map(
+        id => resources[id].Properties.Name,
+      );
+      expect(policyNames).toHaveLength(2);
+      expect(new Set(policyNames).size).toBe(2);
+    });
+
+    test('throws naming both fields when policyEngineArn and policies are both set', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps(),
+            policyEngine: {
+              mode: GatewayPolicyEngineMode.ENFORCE,
+              policyEngineArn: POLICY_ENGINE_ARN,
+              kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+              policies: {},
+            } as unknown as GatewayPolicyEngineProperty,
+          }),
+      ).toThrow(/policyEngine\.policyEngineArn and policyEngine\.policies are mutually exclusive/);
+    });
+
+    test('throws when neither policyEngineArn nor policies is set', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps(),
+            policyEngine: { mode: GatewayPolicyEngineMode.ENFORCE } as unknown as GatewayPolicyEngineProperty,
+          }),
+      ).toThrow(/exactly one of policyEngineArn .* or policies/);
+    });
+
+    test('throws a named error, not a TypeError, when policies is null (an empty YAML `policies:`)', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps(),
+            policyEngine: {
+              mode: GatewayPolicyEngineMode.ENFORCE,
+              policies: null,
+            } as unknown as GatewayPolicyEngineProperty,
+          }),
+      ).toThrow(/policyEngine requires exactly one of policyEngineArn .* or policies/);
+    });
+
+    test('treats a null policyEngineArn like an unset one', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps(),
+            policyEngine: {
+              mode: GatewayPolicyEngineMode.ENFORCE,
+              policyEngineArn: null,
+              policies: null,
+            } as unknown as GatewayPolicyEngineProperty,
+          }),
+      ).toThrow(/policyEngine requires exactly one of policyEngineArn .* or policies/);
+    });
+
+    test('throws when kmsKeyArn is set with policies', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps(),
+            policyEngine: {
+              mode: GatewayPolicyEngineMode.ENFORCE,
+              policies: {},
+              kmsKeyArn: POLICY_ENGINE_KMS_KEY_ARN,
+            } as unknown as GatewayPolicyEngineProperty,
+          }),
+      ).toThrow(/kmsKeyArn is not allowed with policyEngine.policies/);
+    });
+
+    test('throws when a caller-provided execution role is configured with policies', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps(),
+            role: { arn: 'arn:test-partition:iam::test-account:role/shared-gateway-role' },
+          }),
+      ).toThrow(/cannot be attached when a caller-provided gateway execution role is configured/);
+    });
+
+    test('throws on an invalid policyEngine.mode with policies', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps(),
+            policyEngine: { mode: undefined as unknown as GatewayPolicyEngineMode, policies: {} },
+          }),
+      ).toThrow(/policyEngine.mode must be one of/);
+    });
+
+    test('throws when an ACTIVE policy sets no validationMode, exactly as the Policy module does', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(
+            testApp.testStack,
+            'gw',
+            inlineProps({
+              p: { cedarFile: fixture('plain.cedar'), enforcementMode: PolicyEnforcementMode.ACTIVE },
+            }),
+          ),
+      ).toThrow(/Policy "p" has enforcementMode ACTIVE but validationMode is "unset"/);
+    });
+
+    test('throws when an ACTIVE policy sets IGNORE_ALL_FINDINGS, exactly as the Policy module does', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(
+            testApp.testStack,
+            'gw',
+            inlineProps({
+              p: {
+                cedarFile: fixture('plain.cedar'),
+                enforcementMode: PolicyEnforcementMode.ACTIVE,
+                validationMode: PolicyValidationMode.IGNORE_ALL_FINDINGS,
+              },
+            }),
+          ),
+      ).toThrow(/Policy "p" has enforcementMode ACTIVE but validationMode is "IGNORE_ALL_FINDINGS"/);
+    });
+
+    test('throws on an unrecognized {{...}} token, exactly as the Policy module does', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(
+            testApp.testStack,
+            'gw',
+            inlineProps({
+              p: { cedarFile: fixture('unrecognized-token.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+            }),
+          ),
+      ).toThrow(/contains an unrecognized token "\{\{gateway_ARN\}\}"/);
+    });
+
+    test('throws naming the key when {{target:<key>}} is not one of the gateway targets', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(
+            testApp.testStack,
+            'gw',
+            inlineProps({
+              p: { cedarFile: fixture('unknown-target-token.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+            }),
+          ),
+      ).toThrow(
+        /uses \{\{target:nope\}\}, but gateway "test-gateway" has no target with that key. Known targets: weather, catalog/,
+      );
+    });
+
+    test('throws when a target token is used on a gateway with no targets', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps({
+              p: { cedarFile: fixture('unknown-target-token.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+            }),
+            targets: undefined,
+          }),
+      ).toThrow(/Known targets: \(none\)/);
+    });
+
+    test('throws on two policy keys that flatten to the same CloudFormation export name', () => {
+      const cedar = { cedarFile: fixture('plain.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY };
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(
+            testApp.testStack,
+            'gw',
+            inlineProps({ 'allow-read': cedar, allowRead: cedar }),
+          ),
+      ).toThrow(/Policy keys "allow-read" and "allowRead" both resolve to "allowread"/);
+    });
+
+    test('skips the export-name check when outputs are off', () => {
+      const cedar = { cedarFile: fixture('plain.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY };
+      new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+        ...inlineProps({ 'allow-read': cedar, allowread: cedar }),
+        createOutputs: false,
+      });
+      const template = Template.fromStack(testApp.testStack);
+      template.resourceCountIs('AWS::BedrockAgentCore::Policy', 2);
+      // No export is published for the policies or the engine, so the flattened keys cannot collide.
+      const exportNames = Object.values(template.toJSON().Outputs ?? {}).map(o => JSON.stringify(o));
+      expect(exportNames.some(name => /policyallowread|policy-engine-arn/.test(name))).toBe(false);
+    });
+
+    test('throws when a cedarFile cannot be read, naming the policy and path', () => {
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(
+            testApp.testStack,
+            'gw',
+            inlineProps({
+              missing: { cedarFile: fixture('nope.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY },
+            }),
+          ),
+      ).toThrow(/Policy "missing" cedarFile ".*nope.cedar" could not be read/);
+    });
+
+    test('throws on two policy keys that resolve to the same policy name', () => {
+      const cedar = { cedarFile: fixture('plain.cedar'), enforcementMode: PolicyEnforcementMode.LOG_ONLY };
+      expect(
+        () =>
+          new BedrockAgentcoreGatewayL3Construct(testApp.testStack, 'gw', {
+            ...inlineProps({ 'a.b': cedar, a_b: cedar }),
+            // A short gateway name keeps the derived policy names under the length limit, where truncation
+            // would otherwise hash the two names apart (see the Policy L3's identical test).
+            gatewayName: 'g',
+          }),
+      ).toThrow(/Policy names collide: keys "a.b" and "a_b"/);
     });
   });
 });

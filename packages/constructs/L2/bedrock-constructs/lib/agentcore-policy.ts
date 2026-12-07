@@ -4,14 +4,12 @@
  */
 
 import { MdaaConstructProps, MdaaParamAndOutput } from '@aws-mdaa/construct'; //NOSONAR
-import { MdaaResourceType } from '@aws-mdaa/naming';
 import { CfnPolicy, CfnPolicyProps } from 'aws-cdk-lib/aws-bedrockagentcore';
 import { Construct } from 'constructs';
+import { derivePolicyName } from './agentcore-cedar-policy-utils';
 import {
-  MAX_POLICY_NAME_LENGTH,
   PolicyEnforcementMode,
   PolicyValidationMode,
-  sanitizePolicyName,
   validatePolicyDescription,
   validatePolicyModes,
 } from './agentcore-policy-utils';
@@ -34,6 +32,13 @@ export interface MdaaAgentcorePolicyProps extends MdaaConstructProps {
    * (`^[A-Za-z][A-Za-z0-9_]*$`).
    */
   readonly policyName: string;
+  /**
+   * Optional scope joined to `policyName` (`<nameScope>-<policyName>`) when deriving the AWS policy
+   * name, so the same `policyName` under two scopes (for example two gateways) is named apart; AWS
+   * requires a policy name to be unique within the account. Error messages and SSM paths still use
+   * `policyName`. Omit for the unscoped name.
+   */
+  readonly nameScope?: string;
   /**
    * Identifier (`attrPolicyEngineId`) of the policy engine this policy belongs to.
    */
@@ -84,12 +89,7 @@ export class MdaaAgentcorePolicy extends CfnPolicy {
     validatePolicyDescription(props.description, `Policy "${props.policyName}"`);
     validatePolicyModes(`Policy "${props.policyName}"`, props.enforcementMode, props.validationMode);
 
-    const name = sanitizePolicyName(
-      props.naming
-        .withResourceType(MdaaResourceType.BEDROCK_AGENTCORE_POLICY)
-        .resourceName(props.policyName, MAX_POLICY_NAME_LENGTH),
-      'Policy',
-    );
+    const name = derivePolicyName(props.naming, props.policyName, props.nameScope);
 
     return {
       name,

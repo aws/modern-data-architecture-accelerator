@@ -20,7 +20,7 @@ This module deploys and integrates the following resources:
 - **Guardrail Intervention Alarms** (Optional) — CloudWatch alarms on the interventions of each guardrail that sets `interventionAlarm`, notifying an existing SNS topic or a module-created one, with SSM parameters for each alarm's name and ARN. See [Guardrail intervention alarms](#guardrail-intervention-alarms).
 - **Guardrail Alarm SNS Topic** (Optional) — With `guardrailAlarms.createNotificationTopic`, the SNS topic the guardrail alarms notify, with optional email subscriptions, its topic policy, and SSM parameters for its name and ARN.
 - **AgentCore Harness(es)** (Optional) — Declarative agent loops (model + system prompt + tools) on AgentCore.
-- **AgentCore Gateway(s)** (Optional) — MCP servers exposing Lambda functions and knowledge bases to harnesses and other gateway clients as tools. A gateway's `policyEngine` attaches a Cedar Policy Engine (provisioned by the separate [Bedrock AgentCore Policy](../bedrock-agentcore-policy-app/README.md) module) for deterministic, out-of-band tool authorization.
+- **AgentCore Gateway(s)** (Optional) — MCP servers exposing Lambda functions and knowledge bases to harnesses and other gateway clients as tools. A gateway's `policyEngine` either attaches a Cedar Policy Engine provisioned by the separate [Bedrock AgentCore Policy](../bedrock-agentcore-policy-app/README.md) module (`policyEngineArn`), or creates its own engine and Cedar policies in the gateway's stack (`policies`), for deterministic, out-of-band tool authorization. See [Cedar policies in the gateway's stack](#cedar-policies-in-the-gateways-stack).
 - **AgentCore Memories** (Optional) — Short-term events and long-term strategies an agent remembers across sessions, retained on stack deletion. See [AgentCore memories](#agentcore-memories).
 - **Knowledge Base Gateway Connector(s)** (Optional) — A Lambda connector per `knowledgeBase` gateway target, exposing a knowledge base to gateway clients as a `Retrieve` tool. See [Knowledge bases through a gateway](#knowledge-bases-through-a-gateway).
 
@@ -61,7 +61,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - Each `enableSync` data source's sync Lambda has its own role, allowed only `bedrock:StartIngestionJob` on its knowledge base, `kms:Decrypt` and `kms:GenerateDataKey` on the module KMS key, and log writes to its own log group; `syncLambdaRoleArn` is ignored with `enableSync`, with a synth warning
   - `lambda:InvokeFunction` on a knowledge base gateway connector is granted to the gateway role only
   - A VPC-bound knowledge base gateway connector's role also gets the EC2 network interface actions Lambda needs to attach it, denied to the function's own code
-  - A gateway's `policyEngine` attachment grants its execution role `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped to the attached policy engine and this gateway only, plus `kms:Decrypt` on the policy engine's own CMK (`policyEngine.kmsKeyArn`, required) scoped via `kms:ViaService`; the dedicated role is MDAA-created, so `role` cannot be combined with `policyEngine`; omitted entirely when no `policyEngine` is set
+  - A gateway's `policyEngine` (attached or inline) grants its execution role `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped to the policy engine and this gateway only, plus `kms:Decrypt` on the policy engine's own CMK (`policyEngine.kmsKeyArn`, required for an attached engine; the module KMS key for inline `policies`) scoped via `kms:ViaService`; the dedicated role is MDAA-created, so `role` cannot be combined with `policyEngine`; omitted entirely when no `policyEngine` is set
   - CloudWatch's publish grant on a module-created guardrail alarm topic, and its use of the module KMS key, are limited to this module's guardrail alarms
   - A memory's access roles get event and record-read actions on that memory only, with no delete or control-plane action; deletion is granted separately to its erasure roles
 - **Data Isolation and Retention**:
@@ -244,6 +244,49 @@ gatewayTargets:
 - The created endpoint's policy allows only `bedrock:Retrieve`, on the knowledge bases the set's connectors query. Its Private DNS name serves the whole VPC, so other workloads there calling `bedrock-agent-runtime` (`RetrieveAndGenerate`, `InvokeAgent`, …) are denied through it. For such a VPC, bring the existing endpoint (`bedrockAgentRuntime.securityGroupId`) or mark it `external: true`.
 - When the set marks `bedrockAgentRuntime` external, there is no endpoint to wire, so set the connector's `networkConfiguration.securityGroupId` to a security group that allows HTTPS to wherever Retrieve is reached.
 - Omit `networkConfiguration` to run the connector outside your VPC.
+
+---
+
+## Cedar policies in the gateway's stack
+
+A gateway can own its Cedar authorization policies. Set `gateways.<name>.policyEngine.policies` (instead of `policyEngineArn`) and the module creates the policy engine, attaches the gateway to it, creates the gateway's targets, then creates every policy, all in one `mdaa deploy`. `{{gateway_arn}}` and `{{target:<key>}}` in each `cedarFile` resolve to this gateway's ARN and the deployed names of its `gatewayTargets`, with no `gatewayReference` and no SSM reference between modules. See [sample-config-gateway-inline-policy.yaml](sample_configs/sample-config-gateway-inline-policy.yaml).
+
+| Use | When |
+| --- | --- |
+| In-stack `policies` | One owner for the gateway and its policies; you want one deploy and the policies to follow the gateway. |
+| [Bedrock AgentCore Policy](../bedrock-agentcore-policy-app/README.md) module | Policies are owned by a different team or reviewed separately, or one engine is shared by several gateways. |
+
+Setting both `policyEngineArn` and `policies`, or neither, fails config validation (the schema), so an editor flags it and `mdaa synth` stops with `Config contains shape errors`. The attached form needs `kmsKeyArn`, and the inline form rejects it. The error is a list of failures from both forms, ending in `must match a schema in anyOf`, and it does not label which entry came from which form. An `additionalProperty` entry names a field that the form reporting it does not allow, so it belongs to the other form (`policies` reported as additional comes from the attached form, `policyEngineArn` or `kmsKeyArn` from the inline form). A `missingProperty` entry names a field that the reporting form requires, so with neither field set, `kmsKeyArn` and `policyEngineArn` (attached) and `policies` (inline) are each missing, and you need only one form's fields. A field named as additional in both forms is a typo. Every policy needs an `enforcementMode`, and `ACTIVE` requires `validationMode: FAIL_ON_ANY_FINDINGS`, exactly as in the Policy module.
+
+- **Encryption.** The engine uses the module KMS key. With an imported module-level `kmsKeyArn`, the key's provisioner must allow the deploying principal to create grants at `CreatePolicyEngine` (the module-created key already does). `policyEngine.kmsKeyArn` is not allowed with `policies`.
+- **`ENFORCE` on a fresh environment.** The gateway is attached to its engine before the policies exist, so for the rest of the deploy it denies every call by default. Nothing calls the gateway mid-deploy. Start at `LOG_ONLY` and validate against real traffic before promoting to `ENFORCE`.
+- **SSM parameters**, under the gateway: `gateway/<gateway>/policy-engine-arn`, `gateway/<gateway>/policy-engine-id`, `gateway/<gateway>/policy/<policy>/arn` and `.../id`. Two gateways can use the same policy key.
+- Renaming a gateway key replaces that gateway and so also its engine and policies; no other gateway property replaces the gateway. Each policy is named from the module naming, the gateway name and its key (hashed when the name reaches 48 characters, so the gateway and key may not be readable in it), so the replacement policies do not clash with the old ones. Two gateways whose names and keys join to the same text (`billing` + `admin-read`, and `billing-admin` + `read`) fail synth.
+- **Policy names are unique within the AWS account, across engines.** A name is `<org>-<env>-<domain>-<module>-<gateway name>-<policy key>`, with every non-word character, including `-`, then mapped to `_`. A module name that is a hyphen-prefix of another module's can therefore derive the same name: module `agentcore` + gateway `policy` + key `allow`, and Policy module `agentcore-policy` + key `allow`. No synth check can see across modules, so the second create fails at deploy with `Policy with the same name already exists` (`ConflictException`, 409) and the stack rolls back. The same join applies across the domain and module boundaries, so avoid names that can join to the same text. A same-named engine also fails (`Policy engine with the same name already exists`); the wider scope of engine names was not tested.
+- **Changing the module KMS key.** This is not key rotation: automatic KMS rotation keeps the same key ARN and is unaffected. Only moving to a different key (module-created to imported `kmsKeyArn`, or back) triggers the problem. CloudFormation replaces the custom-named engine create-before-delete, and the new engine collides with the old one's name, so the deploy fails and rolls back (the gateway is not replaced) with `Policy engine with the same name already exists (Service: Bedrock AgentCore Control; Operation: CreatePolicyEngine; Status Code: 409; Error Code: ConflictException ...)` (`HandlerErrorCode: AlreadyExists`). MDAA has no synth guard. Moving between two imported keys triggers it as well. Deploy-tested first step: remove `policyEngine` from the gateway and deploy. The gateway updates in place, then its policies and engine are deleted; the gateway has **no Cedar authorization** from then on. The next step, changing the key and re-adding `policies` in `LOG_ONLY`, is **not deploy-tested**: the key change was tried and failed on the log group's key policy, not on the engine. Another route is to move to an interim engine from the Policy module first (see *Migrating from the Policy module*), change the key, then switch back; the re-attach deploy of each migration was deploy-tested, but the other steps and the key change between them were not. Re-creating policies can also be rejected, as described there. That route is unprotected in `LOG_ONLY`. In `ENFORCE` it is fail-closed instead: an attachment starts on an empty engine and denies every call until the Policy module's policies are deployed. Renaming the gateway key (a new gateway ARN and URL, so clients must update) is also **not deploy-tested**, and re-creates the policies, so the same rejection can occur. An imported `kmsKeyArn` must also allow CloudWatch Logs and `delivery.logs.amazonaws.com` in its key policy; with a key that did not, the update failed on the gateway's log group (`The specified KMS key does not exist or is not allowed to be used`).
+- **Adding `policies` to a deployed gateway in `ENFORCE`** attaches the gateway to the new, empty engine until its policies are created, and for the whole rollback if a policy fails validation, so every call is denied (fail closed). Add policies in `LOG_ONLY` first. An empty `policies: {}` likewise attaches an engine with no policy and, in `ENFORCE`, denies every call.
+
+### Migrating from the Policy module
+
+The re-attach deploy in step 2 of each direction was deploy-tested with the gateway in `LOG_ONLY`; the other steps follow from it and were not run as written. The gateway is re-attached in place (same gateway ID, never replaced). `LOG_ONLY` records decisions but blocks nothing, so `forbid` policies do not protect the gateway until you set `ENFORCE` again as the last step. A policy can be rejected when it is created again, even if it validated before (in the test, an inline `forbid` policy that had deployed once hit an `Overly Restrictive` finding on its second creation and rolled the deploy back; the cause was not found, and the retry only succeeded after that policy was relaxed). This applies to every step here that creates policies again. Fix the policy rather than relaxing it for good.
+
+**Attached to inline:**
+
+1. Set the gateway to `LOG_ONLY`.
+2. Replace `policyEngineArn`/`kmsKeyArn` with `policies` and deploy bedrock-builder. The gateway re-attaches to the new engine, which stays empty until its policies are created later in the same deploy. In `ENFORCE` that window denies every call. If a policy fails validation, the whole deploy rolls back and the gateway is re-attached to the old Policy-module engine, so the old engine keeps serving (in `ENFORCE`, with the window's denies).
+3. Only then remove the policies and `gatewayReference` from the Policy module, or destroy it. Destroying the Policy module was not deploy-tested.
+4. Set the gateway back to `ENFORCE` once the inline policies behave as expected on real traffic.
+
+The two engines coexist after step 2: the Policy module's engine, policies and `gatewayReference` stay deployed, unused by the gateway, until you remove them.
+
+**Inline to attached:**
+
+1. Deploy the Policy module with only the engine. (The tested run had the Policy module's policies already in place; creating policies before the gateway is attached to the engine is not supported, see the Policy module's bootstrap order.)
+2. Switch the gateway to `policyEngineArn` + `kmsKeyArn` in `LOG_ONLY` and deploy. The gateway re-attaches first. Then the inline policies and engine are deleted, along with the `gateway/<gw>/policy-engine-*` and `gateway/<gw>/policy/*` SSM parameters, so anything reading them breaks.
+3. Redeploy the Policy module with `gatewayReference` and `policies` (in a deployment where they were already present, nothing more is needed).
+4. Set the gateway back to `ENFORCE` once the policies behave as expected.
+
+Policy names are unique within the account, so the derived names of the two engines' policies must differ; see the warning above.
 
 ---
 
@@ -460,6 +503,17 @@ Deploys an AWS IAM gateway with the options the comprehensive configuration does
 ```yaml
 # Contents available via above link
 --8<-- "target/docs/packages/apps/ai/bedrock-builder-app/sample_configs/sample-config-gateway-iam.yaml"
+```
+
+#### AgentCore Gateway with Cedar Policies in its Stack
+
+Deploys a gateway that owns its policy engine and two Cedar policies (a `permit` and a `forbid`, both using `{{gateway_arn}}` and `{{target:claims}}`), so the whole gateway deploys in one run. Use the Policy module instead when the policies are owned separately or the engine is shared.
+
+[sample-config-gateway-inline-policy.yaml](sample_configs/sample-config-gateway-inline-policy.yaml)
+
+```yaml
+# Contents available via above link
+--8<-- "target/docs/packages/apps/ai/bedrock-builder-app/sample_configs/sample-config-gateway-inline-policy.yaml"
 ```
 
 #### AgentCore Gateways with JWT Auth

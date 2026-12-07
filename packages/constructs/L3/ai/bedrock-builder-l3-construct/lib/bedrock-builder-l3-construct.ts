@@ -5,6 +5,7 @@
 
 import { join } from 'node:path';
 import { GUARDRAIL_DRAFT_VERSION } from '@aws-mdaa/ai-helper';
+import { assertUniqueScopedPolicyNames, ScopedPolicyName } from '@aws-mdaa/bedrock-constructs';
 
 import {
   FunctionProps,
@@ -755,6 +756,7 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
     }
 
     this.validateGatewayTargetReferences(props.gateways || {}, props.gatewayTargets || {});
+    this.assertUniqueInlinePolicyNames(gatewayEntries, props.naming);
     const resolutionContext: GatewayTargetResolutionContext = {
       gatewayTargets: props.gatewayTargets || {},
       knowledgeBases: context.knowledgeBases,
@@ -901,6 +903,31 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
         }),
       ],
     });
+  }
+
+  /**
+   * Throws if two inline policies (of one or several gateways) derive the same `AWS::BedrockAgentCore::Policy` name.
+   * AWS requires a policy name to be unique within the account; each gateway scopes its policy names
+   * with its own name, but the scoped name is ambiguous across gateways when the join is (for example
+   * gateway `billing` + key `admin-read` and gateway `billing-admin` + key `read`), which only this
+   * module-wide view can see.
+   *
+   * @throws Error naming both gateway/policy pairs
+   */
+  private assertUniqueInlinePolicyNames(
+    gatewayEntries: [string, BuilderGatewayProps][],
+    naming: MdaaL3ConstructProps['naming'],
+  ): void {
+    const entries: ScopedPolicyName[] = [];
+    gatewayEntries.forEach(([gatewayName, gatewayConfig]) => {
+      const policyEngine = gatewayConfig.policyEngine;
+      const inlinePolicies =
+        typeof policyEngine === 'object' && policyEngine !== null && 'policies' in policyEngine
+          ? policyEngine.policies
+          : undefined;
+      Object.keys(inlinePolicies ?? {}).forEach(policyName => entries.push({ policyName, nameScope: gatewayName }));
+    });
+    assertUniqueScopedPolicyNames(naming, entries);
   }
 
   /**

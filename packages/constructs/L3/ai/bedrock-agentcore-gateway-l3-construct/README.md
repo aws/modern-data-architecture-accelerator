@@ -226,11 +226,13 @@ The service also accepts two authorizer types that MDAA does not expose:
 - `NONE` — leaves the gateway unauthenticated and open. Never compliant.
 - `AUTHENTICATE_ONLY` — verifies only that the caller is an authenticated AWS principal (valid credentials) and performs no authorization check, so **any** authenticated AWS principal can invoke the gateway. This is a weaker security posture than `AWS_IAM` (which authorizes the specific caller) and does not meet MDAA's requirement for explicit per-caller authorization, so it is rejected.
 
-Per-tool, per-operation, and per-parameter authorization is handled by Lambda interceptors, or by attaching a Cedar Policy Engine — see **Policy Engine Attachment** below.
+Per-tool, per-operation, and per-parameter authorization is handled by Lambda interceptors, or by a Cedar Policy Engine — either attached from the separate Policy module or created with the gateway (see **Policy Engine Attachment** and **Inline Policy Engine and Policies** below).
 
 ## Policy Engine Attachment
 
-Attach a Cedar Policy Engine — typically one provisioned by the separate `@aws-mdaa/bedrock-agentcore-policy` module — via the optional `policyEngine` property:
+`policyEngine` takes exactly one of two forms: attach a Cedar Policy Engine provisioned by the separate `@aws-mdaa/bedrock-agentcore-policy` module (`policyEngineArn`, described here), or have the gateway create its own engine and policies (`policies`, see **Inline Policy Engine and Policies** below). Setting both, or neither, fails synth.
+
+Attach an existing engine via the optional `policyEngine` property:
 
 ```yaml
 policyEngine:
@@ -259,6 +261,31 @@ permissions to a role it does not own. Omit `role` on any gateway that sets `pol
 **Where decisions show up.** Cedar decisions do not appear in the gateway's audit log group. Decision visibility comes from the Policy module's CloudWatch metrics (`AllowDecisions`/`DenyDecisions` for enforced decisions, `LogOnlyMatches`/`LogOnlyDecisionFlips` for `LOG_ONLY` policies, in the `AWS/Bedrock-AgentCore` namespace) and, when tracing is enabled on this gateway, the per-call decision in the shared `aws/spans` log group. See the [Policy L3 construct README's Decision Visibility section](../bedrock-agentcore-policy-l3-construct/README.md#decision-visibility-no-log-pipeline).
 
 **Deploy-time note.** Creating or updating a Cedar policy against this engine (`CreatePolicy`/`UpdatePolicy`, in the Policy module) validates the statement's actions against this gateway, authorized as `bedrock-agentcore:InvokeGateway` on the gateway ARN — a permission on the **deploying principal** creating the policy, not the gateway's execution role, and not granted by this construct. With the default `AdministratorAccess` CloudFormation execution policy it is already covered.
+
+## Inline Policy Engine and Policies
+
+Set `policyEngine.policies` instead of `policyEngineArn` to create the engine and its Cedar policies in the gateway's own stack. The whole gateway — engine, gateway attached to it, targets, and every policy — deploys in one `mdaa deploy` with no separate Policy module deploy and no cross-module SSM reference:
+
+```yaml
+policyEngine:
+  mode: LOG_ONLY
+  policies:
+    allow-read:
+      cedarFile: ./policies/allow-read.cedar
+      enforcementMode: ACTIVE
+      validationMode: FAIL_ON_ANY_FINDINGS
+```
+
+- **Order.** Engine → gateway-role access policy → gateway (attached to the engine) → targets → policies. Every policy depends on the engine, the gateway and **every** target, because AgentCore validates a policy's Cedar against the tool schemas of the gateway's targets.
+- **Tokens.** `{{gateway_arn}}` resolves to this gateway's own ARN and `{{target:<key>}}` to the deployed name of this gateway's target `<key>` (the same name the target resource gets). No `gatewayReference` is used. A `<key>` that is not one of this gateway's `targets` fails synth, naming the key. Any other `{{...}}` also fails synth, exactly as in the Policy module.
+- **Policy rules are the Policy module's.** `enforcementMode` is required; `ACTIVE` requires `validationMode: FAIL_ON_ANY_FINDINGS`; policy keys that sanitize to the same name are rejected. The shared code lives in `@aws-mdaa/bedrock-constructs`.
+- **Encryption.** The engine is encrypted with the gateway's own `kmsKey`. `kmsKeyArn` is not allowed with `policies`. For an imported key, the key's provisioner must let the deploying principal's Forward Access Session call `kms:CreateGrant` at `CreatePolicyEngine` (see the Policy module's `kmsKeyArn` documentation); a module-created key's default account-trust policy already covers it.
+- **Access policy.** The gateway execution role gets the same `GetPolicyEngine`, `AuthorizeAction`/`PartiallyAuthorizeActions` and `kms:Decrypt` statements as an attached engine, on the inline engine's ARN and the gateway key.
+- **Replacing the gateway.** Policy statements reference the gateway ARN through the stack, so they follow the gateway the stack holds. A change of the gateway's logical id (a key rename) replaces the gateway and so also its engine and policies; no other gateway property replaces the gateway. Each policy is named from the module naming plus `<gateway name>-<policy key>` (hashed when the name reaches 48 characters; AWS requires a policy name unique within the account, across engines), so replacement policies do not clash with the old ones and two gateways may use the same policy key. The bedrock-builder module fails synth when two of its gateways would derive the same policy name (`billing` + `admin-read`, and `billing-admin` + `read`). The policy name is `<org>-<env>-<domain>-<module>-<gateway name>-<policy key>`, with every non-word character, including `-`, mapped to `_`, so a module whose name is a hyphen-prefix of another module's (module `agentcore` + gateway `policy` + key `allow`, and Policy module `agentcore-policy` + key `allow`) derives the same name. No synth check can see across modules, so the second create fails at deploy with a `ConflictException` (`Policy with the same name already exists`).
+- **Changing the gateway's `kmsKey`.** This is not key rotation: automatic KMS rotation keeps the same key ARN and is unaffected. Only moving to a different key triggers the problem. CloudFormation replaces the custom-named engine create-before-delete, and the new engine collides with the old one's name, so the deploy fails and rolls back (the gateway is not replaced) with `Policy engine with the same name already exists (Service: Bedrock AgentCore Control; Operation: CreatePolicyEngine; Status Code: 409; Error Code: ConflictException ...)` (`HandlerErrorCode: AlreadyExists`). There is no synth guard. Deploy-tested first step: remove `policyEngine` and deploy; the gateway updates in place, then its policies and engine are deleted, and the gateway has **no Cedar authorization** from then on. Changing the key and re-adding `policies` in `LOG_ONLY` is **not deploy-tested** (the key change failed on the log group's key policy). Moving to an interim engine from the Policy module first (see [Migrating from the Policy module](../../../../apps/ai/bedrock-builder-app/README.md#migrating-from-the-policy-module)): the re-attach deploy of each migration was deploy-tested, but the other steps and the key change in between were not, and re-creating policies can be rejected (see there); it is unprotected in `LOG_ONLY` and fail-closed (denies every call until its policies exist) in `ENFORCE`. A new key must also allow CloudWatch Logs and `delivery.logs.amazonaws.com`.
+- **Adding `policies` to a deployed gateway in `ENFORCE`**, or an empty `policies: {}`, leaves the gateway attached to an engine with no policy, so every call is denied (fail closed) until policies exist. Add them in `LOG_ONLY` first.
+- **Engine mode on a fresh environment.** In `ENFORCE`, the gateway is briefly attached to an engine with no policies until the policies are created later in the same deploy; default deny applies in that window, and nothing calls the gateway mid-deploy.
+- **Use the Policy module instead** when the policies are owned separately from the gateway, or when one engine is shared by several gateways.
 
 ## Semantic Search
 
@@ -354,6 +381,13 @@ The construct stores the following information in SSM Parameter Store (resource 
 - Gateway MCP URL: `.../gateway/{gateway-name}/url`
 - Role ARN: `.../gateway/{gateway-name}/role-arn`
 - KMS Key ARN: `.../gateway/{gateway-name}/kms-key-arn`
+
+With inline `policyEngine.policies`, the engine and each policy are published under the gateway as well, so two gateways in one module can use the same policy key:
+
+- Policy engine ARN: `.../gateway/{gateway-name}/policy-engine-arn`
+- Policy engine ID: `.../gateway/{gateway-name}/policy-engine-id`
+- Policy ARN: `.../gateway/{gateway-name}/policy/{policy-key}/arn`
+- Policy ID: `.../gateway/{gateway-name}/policy/{policy-key}/id`
 
 These outputs let downstream modules (for example, gateway targets) resolve the gateway without hardcoding ARNs.
 
