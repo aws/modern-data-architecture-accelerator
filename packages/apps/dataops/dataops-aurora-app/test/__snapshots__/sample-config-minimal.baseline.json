@@ -1358,6 +1358,60 @@
         }
       }
     },
+    "aurorapganalyticsdbclusteranalyticsdbreaderendpointssmA80C95E8": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-minimal/cluster/analytics-db/reader-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsdb914D3C11",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsdb914D3C11",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "aurorapganalyticsdbclusteranalyticsdbresourceidssm7E889FEB": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-minimal/cluster/analytics-db/resource-id",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "aurorapganalyticsdb914D3C11",
+            "DBClusterResourceId"
+          ]
+        }
+      }
+    },
     "dataopsprojectsampleauroraendpointanalyticsdbF5BDC15C": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
@@ -1388,6 +1442,60 @@
                 ]
               }
             ]
+          ]
+        }
+      }
+    },
+    "dataopsprojectsampleaurorareaderendpointanalyticsdb8A6654E7": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/dataops-project-sample/aurora/reader-endpoint/analytics-db",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsdb914D3C11",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsdb914D3C11",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "dataopsprojectsampleauroraresourceidanalyticsdb352605A0": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/dataops-project-sample/aurora/resource-id/analytics-db",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-minimal",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "aurorapganalyticsdb914D3C11",
+            "DBClusterResourceId"
           ]
         }
       }
@@ -1517,6 +1625,42 @@
       "Export": {
         "Name": "test-org:test-domain:test-aurora-minimal:cluster:analyticsdb:endpoint"
       }
+    },
+    "aurorapganalyticsdbclusteranalyticsdbreaderendpointoutD1CF775B": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "aurorapganalyticsdb914D3C11",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "aurorapganalyticsdb914D3C11",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-minimal:cluster:analyticsdb:reader-endpoint"
+      }
+    },
+    "aurorapganalyticsdbclusteranalyticsdbresourceidoutABA0B8B8": {
+      "Value": {
+        "Fn::GetAtt": [
+          "aurorapganalyticsdb914D3C11",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-minimal:cluster:analyticsdb:resource-id"
+      }
     }
   },
   "Mappings": {
@@ -1531,7 +1675,7 @@
       },
       "aws-us-gov": {
         "applicationId": "arn:aws-us-gov:serverlessrepo:us-gov-west-1:023102451235:applications/SecretsManagerRDSPostgreSQLRotationSingleUser",
-        "semanticVersion": "1.1.397"
+        "semanticVersion": "1.1.383"
       }
     }
   },

@@ -2397,6 +2397,70 @@
         "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-kb-kb-test-customer-support/pgvector-cs-vector-store/cluster-cs-vector-store-endpoint/ssm/Resource"
       }
     },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstoreclustercsvectorstorereaderendpointssm1CA820DE": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/genai/customer-support-agent/cluster/cs-vector-store/reader-endpoint",
+        "Tags": {
+          "costcentre": "123456",
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "genai",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "customer-support-agent",
+          "mdaa_org": "test-org",
+          "project": "genai_foundation"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstore16FDAE35",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstore16FDAE35",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-kb-kb-test-customer-support/pgvector-cs-vector-store/cluster-cs-vector-store-reader-endpoint/ssm/Resource"
+      }
+    },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstoreclustercsvectorstoreresourceidssm9972CB1A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/genai/customer-support-agent/cluster/cs-vector-store/resource-id",
+        "Tags": {
+          "costcentre": "123456",
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "genai",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "customer-support-agent",
+          "mdaa_org": "test-org",
+          "project": "genai_foundation"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstore16FDAE35",
+            "DBClusterResourceId"
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-genai-customer-support-agent/bedrock-builder/bedrock-kb-kb-test-customer-support/pgvector-cs-vector-store/cluster-cs-vector-store-resource-id/ssm/Resource"
+      }
+    },
     "bedrockbuilderbedrockkbkbtestcustomersupportcreatedbkbtestcustomersupport5B78FDC6": {
       "Type": "Custom::RDS-Data",
       "Properties": {
@@ -10969,6 +11033,42 @@
       },
       "Export": {
         "Name": "test-org:genai:customer-support-agent:cluster:csvectorstore:endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstoreclustercsvectorstorereaderendpointoutF70E9F5C": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstore16FDAE35",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstore16FDAE35",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:genai:customer-support-agent:cluster:csvectorstore:reader-endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstoreclustercsvectorstoreresourceidout0E8C5F5C": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorcsvectorstore16FDAE35",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:genai:customer-support-agent:cluster:csvectorstore:resource-id"
       }
     },
     "bedrockbuilderbedrockkbkbtestcustomersupportkbloggroupkbtestcustomersupportloggroupkbtestcustomersupportnameout1430E678": {

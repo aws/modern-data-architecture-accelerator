@@ -1332,6 +1332,60 @@
         }
       }
     },
+    "aurorapgnoprojectdbclusternoprojectdbreaderendpointssm6FF8E872": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-noproject/cluster/noproject-db/reader-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-noproject",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "aurorapgnoprojectdb266C01B0",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "aurorapgnoprojectdb266C01B0",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "aurorapgnoprojectdbclusternoprojectdbresourceidssmB90C68E2": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-noproject/cluster/noproject-db/resource-id",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-noproject",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "aurorapgnoprojectdb266C01B0",
+            "DBClusterResourceId"
+          ]
+        }
+      }
+    },
     "auroraaccesspolicynoprojectdb23B32DD3": {
       "Type": "AWS::IAM::ManagedPolicy",
       "Properties": {
@@ -1684,6 +1738,42 @@
         "Name": "test-org:test-domain:test-aurora-noproject:cluster:noprojectdb:endpoint"
       }
     },
+    "aurorapgnoprojectdbclusternoprojectdbreaderendpointout674D1954": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "aurorapgnoprojectdb266C01B0",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "aurorapgnoprojectdb266C01B0",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-noproject:cluster:noprojectdb:reader-endpoint"
+      }
+    },
+    "aurorapgnoprojectdbclusternoprojectdbresourceidoutC7EFF3C2": {
+      "Value": {
+        "Fn::GetAtt": [
+          "aurorapgnoprojectdb266C01B0",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-noproject:cluster:noprojectdb:resource-id"
+      }
+    },
     "auroraaccesspolicynoprojectdbmanagedpolicyauroraaccessnoprojectdbarnout6971E5B5": {
       "Value": {
         "Ref": "auroraaccesspolicynoprojectdb23B32DD3"
@@ -1733,7 +1823,7 @@
       },
       "aws-us-gov": {
         "applicationId": "arn:aws-us-gov:serverlessrepo:us-gov-west-1:023102451235:applications/SecretsManagerRDSPostgreSQLRotationSingleUser",
-        "semanticVersion": "1.1.397"
+        "semanticVersion": "1.1.383"
       }
     }
   },

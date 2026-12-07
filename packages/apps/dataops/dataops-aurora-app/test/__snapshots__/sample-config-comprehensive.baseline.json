@@ -1552,6 +1552,60 @@
         }
       }
     },
+    "aurorapganalyticsprimaryclusteranalyticsprimaryreaderendpointssm01D27F9A": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-main/cluster/analytics-primary/reader-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsprimary41577DC4",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsprimary41577DC4",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "aurorapganalyticsprimaryclusteranalyticsprimaryresourceidssm9AD3B731": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-main/cluster/analytics-primary/resource-id",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "aurorapganalyticsprimary41577DC4",
+            "DBClusterResourceId"
+          ]
+        }
+      }
+    },
     "auroraaccesspolicyanalyticsprimary5FCF4B8E": {
       "Type": "AWS::IAM::ManagedPolicy",
       "Properties": {
@@ -1812,6 +1866,60 @@
                 ]
               }
             ]
+          ]
+        }
+      }
+    },
+    "dataopsprojectsampleaurorareaderendpointanalyticsprimary6DFF298B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/dataops-project-sample/aurora/reader-endpoint/analytics-primary",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsprimary41577DC4",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "aurorapganalyticsprimary41577DC4",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "dataopsprojectsampleauroraresourceidanalyticsprimary883E9BD5": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/dataops-project-sample/aurora/resource-id/analytics-primary",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "aurorapganalyticsprimary41577DC4",
+            "DBClusterResourceId"
           ]
         }
       }
@@ -2891,6 +2999,60 @@
         }
       }
     },
+    "aurorapgdevsandboxclusterdevsandboxreaderendpointssmD619F645": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-main/cluster/dev-sandbox/reader-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "aurorapgdevsandboxA3B9E144",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "aurorapgdevsandboxA3B9E144",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "aurorapgdevsandboxclusterdevsandboxresourceidssmC6644459": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-aurora-main/cluster/dev-sandbox/resource-id",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "aurorapgdevsandboxA3B9E144",
+            "DBClusterResourceId"
+          ]
+        }
+      }
+    },
     "auroraaccesspolicydevsandbox2D917017": {
       "Type": "AWS::IAM::ManagedPolicy",
       "Properties": {
@@ -3097,6 +3259,60 @@
           ]
         }
       }
+    },
+    "dataopsprojectsampleaurorareaderendpointdevsandbox453FE5FF": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/dataops-project-sample/aurora/reader-endpoint/dev-sandbox",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "aurorapgdevsandboxA3B9E144",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "aurorapgdevsandboxA3B9E144",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "dataopsprojectsampleauroraresourceiddevsandboxFDE3D794": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/dataops-project-sample/aurora/resource-id/dev-sandbox",
+        "Tags": {
+          "mdaa_cdk_app": "dataops-aurora",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-aurora-main",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "aurorapgdevsandboxA3B9E144",
+            "DBClusterResourceId"
+          ]
+        }
+      }
     }
   },
   "Outputs": {
@@ -3222,6 +3438,42 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-aurora-main:cluster:analyticsprimary:endpoint"
+      }
+    },
+    "aurorapganalyticsprimaryclusteranalyticsprimaryreaderendpointout7A51FE5A": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "aurorapganalyticsprimary41577DC4",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "aurorapganalyticsprimary41577DC4",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-main:cluster:analyticsprimary:reader-endpoint"
+      }
+    },
+    "aurorapganalyticsprimaryclusteranalyticsprimaryresourceidout79CF6C27": {
+      "Value": {
+        "Fn::GetAtt": [
+          "aurorapganalyticsprimary41577DC4",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-main:cluster:analyticsprimary:resource-id"
       }
     },
     "auroraaccesspolicyanalyticsprimarymanagedpolicyauroraaccessanalyticsprimaryarnoutE6BFF883": {
@@ -3371,6 +3623,42 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-aurora-main:cluster:devsandbox:endpoint"
+      }
+    },
+    "aurorapgdevsandboxclusterdevsandboxreaderendpointout7D52048F": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "aurorapgdevsandboxA3B9E144",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "aurorapgdevsandboxA3B9E144",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-main:cluster:devsandbox:reader-endpoint"
+      }
+    },
+    "aurorapgdevsandboxclusterdevsandboxresourceidout88E752C0": {
+      "Value": {
+        "Fn::GetAtt": [
+          "aurorapgdevsandboxA3B9E144",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-aurora-main:cluster:devsandbox:resource-id"
       }
     },
     "auroraaccesspolicydevsandboxmanagedpolicyauroraaccessdevsandboxarnout1E361DE7": {

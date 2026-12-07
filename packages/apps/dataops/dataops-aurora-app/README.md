@@ -18,9 +18,39 @@ Deploys compliant Aurora Serverless v2 clusters with enterprise security control
 
 **IAM Managed Policy** - Per-cluster access policy granting rds-db:connect, rds:DescribeDBClusters, and Secrets Manager access
 
-**SSM Parameters** - Cluster endpoints published for project integration and cross-module references
+**SSM Parameters** - Cluster endpoints, resource ID and secret name published for project integration and cross-module references (see [Published SSM Parameters](#published-ssm-parameters))
 
 ![DataOps Aurora Architecture](../../../constructs/L3/dataops/dataops-aurora-l3-construct/docs/dataops-aurora.png)
+
+## Published SSM Parameters
+
+Each cluster publishes these SSM parameters, each with a matching CloudFormation output and export. `<cluster>` is the cluster name from `postgresqlClusters`.
+
+| Parameter | Value |
+| --- | --- |
+| `/<org>/<domain>/<module>/cluster/<cluster>/endpoint` | Writer (cluster) endpoint, as `host:port` |
+| `/<org>/<domain>/<module>/cluster/<cluster>/reader-endpoint` | Reader endpoint, as `host:port` |
+| `/<org>/<domain>/<module>/cluster/<cluster>/resource-id` | `DbClusterResourceId` (for example `cluster-ABCDEFGHIJKL01234`) |
+| `/<org>/<domain>/<module>/cluster-secret/<cluster>/name` | Name of the admin credentials secret |
+
+When `projectName` is set, each cluster also publishes these parameters under the project path:
+
+| Parameter | Value |
+| --- | --- |
+| `/<org>/<domain>/<projectName>/aurora/endpoint/<cluster>` | Writer (cluster) endpoint, as `host:port` |
+| `/<org>/<domain>/<projectName>/aurora/reader-endpoint/<cluster>` | Reader endpoint, as `host:port` |
+| `/<org>/<domain>/<projectName>/aurora/resource-id/<cluster>` | `DbClusterResourceId` |
+
+The reader endpoint balances connections across the cluster's Aurora Replicas, and sessions through it are read-only. By default this module deploys one reader instance. If a cluster has no Aurora Replicas (for example a new cluster with `numberOfReaders: 0`), the reader endpoint connects to the writer instance and accepts writes. A reader retained after lowering `numberOfReaders` keeps serving the reader endpoint until you delete it.
+
+The resource ID is published even when `enableIamAuthentication` is `false`. Use it in a consumer's own IAM policy to grant `rds-db:connect` to a single database user, rather than every user on the cluster. This needs IAM database authentication on (the default) and the database user granted the `rds_iam` role (`GRANT rds_iam TO <db-user>;`). It does not narrow the module's own cluster access managed policy, which still grants `dbuser:<resource-id>/*` to the `dataAdminRoles` and `clusterAccessRoles`.
+
+```yaml
+# Example statement in a consumer's IAM policy
+- Effect: Allow
+  Action: rds-db:connect
+  Resource: arn:<partition>:rds-db:<region>:<account>:dbuser:<value of resource-id>/<db-user>
+```
 
 ## Related Modules
 

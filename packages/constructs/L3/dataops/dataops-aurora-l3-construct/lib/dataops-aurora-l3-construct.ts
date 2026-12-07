@@ -560,16 +560,7 @@ export class DataopsAuroraL3Construct extends MdaaL3Construct {
     // Create cluster access managed policy
     this.createClusterAccessPolicy(clusterName, cluster, clusterProps);
 
-    // Publish cluster endpoint to SSM if project integration is enabled
-    if (this.props.projectName) {
-      DataOpsProjectUtils.createProjectSSMParam(
-        this.scope,
-        this.props.naming,
-        this.props.projectName,
-        `aurora/endpoint/${clusterName}`,
-        cluster.clusterEndpoint.socketAddress,
-      );
-    }
+    this.createProjectParams(clusterName, cluster);
 
     return cluster;
   }
@@ -592,6 +583,27 @@ export class DataopsAuroraL3Construct extends MdaaL3Construct {
       maxCapacity: clusterProps.maxCapacity,
       autoPauseDuration: Duration.seconds(clusterProps.autoPauseSeconds),
     };
+  }
+
+  /** Publishes the cluster endpoints and resource ID under the project path when projectName is set. */
+  private createProjectParams(clusterName: string, cluster: MdaaRdsServerlessCluster): void {
+    if (!this.props.projectName) {
+      return;
+    }
+    const projectParams: [string, string][] = [
+      ['endpoint', cluster.clusterEndpoint.socketAddress],
+      ['reader-endpoint', cluster.clusterReadEndpoint.socketAddress],
+      ['resource-id', cluster.clusterResourceIdentifier],
+    ];
+    for (const [paramName, paramValue] of projectParams) {
+      DataOpsProjectUtils.createProjectSSMParam(
+        this.scope,
+        this.props.naming,
+        this.props.projectName,
+        `aurora/${paramName}/${clusterName}`,
+        paramValue,
+      );
+    }
   }
 
   private createClusterAccessPolicy(

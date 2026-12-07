@@ -164,6 +164,42 @@ describe('MdaaAuroraPgVector params and outputs', () => {
       Export: { Name: naming.exportName(`cluster-secret:${exportId}:name`) },
     });
   });
+
+  test('publishes cluster reader endpoint SSM param as ReadEndpoint.Address:port', () => {
+    const template = buildStack();
+    const clusterId = Object.keys(template.findResources('AWS::RDS::DBCluster'))[0];
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Type: 'String',
+      Name: naming.ssmPath(`cluster/${clusterIdentifier}/reader-endpoint`),
+      Value: {
+        'Fn::Join': [
+          '',
+          [{ 'Fn::GetAtt': [clusterId, 'ReadEndpoint.Address'] }, ':', { 'Fn::GetAtt': [clusterId, 'Endpoint.Port'] }],
+        ],
+      },
+    });
+  });
+
+  test('publishes cluster resource ID SSM param as DBClusterResourceId', () => {
+    const template = buildStack();
+    const clusterId = Object.keys(template.findResources('AWS::RDS::DBCluster'))[0];
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Type: 'String',
+      Name: naming.ssmPath(`cluster/${clusterIdentifier}/resource-id`),
+      Value: { 'Fn::GetAtt': [clusterId, 'DBClusterResourceId'] },
+    });
+  });
+
+  test('publishes cluster reader endpoint and resource ID outputs', () => {
+    const template = buildStack();
+    const exportId = clusterIdentifier.replace(/\W/g, '');
+    template.hasOutput('*', {
+      Export: { Name: naming.exportName(`cluster:${exportId}:reader-endpoint`) },
+    });
+    template.hasOutput('*', {
+      Export: { Name: naming.exportName(`cluster:${exportId}:resource-id`) },
+    });
+  });
 });
 
 describe('MdaaAuroraPgVector reader instances', () => {

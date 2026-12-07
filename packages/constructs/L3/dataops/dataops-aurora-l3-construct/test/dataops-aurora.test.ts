@@ -45,6 +45,21 @@ describe('DataOps Aurora L3 Construct Tests', () => {
     template.hasResourceProperties('AWS::SSM::Parameter', {
       Name: '/test-org/test-domain/test-project/aurora/endpoint/test-cluster',
     });
+    const clusterId = Object.keys(template.findResources('AWS::RDS::DBCluster'))[0];
+    // Project SSM parameters published for the reader endpoint and the cluster resource ID
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Name: '/test-org/test-domain/test-project/aurora/reader-endpoint/test-cluster',
+      Value: {
+        'Fn::Join': [
+          '',
+          [{ 'Fn::GetAtt': [clusterId, 'ReadEndpoint.Address'] }, ':', { 'Fn::GetAtt': [clusterId, 'Endpoint.Port'] }],
+        ],
+      },
+    });
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Name: '/test-org/test-domain/test-project/aurora/resource-id/test-cluster',
+      Value: { 'Fn::GetAtt': [clusterId, 'DBClusterResourceId'] },
+    });
     expect(construct.postgresqlClusters['test-cluster']).toBeDefined();
   });
 
@@ -164,6 +179,18 @@ describe('DataOps Aurora L3 Construct Tests', () => {
     template.resourceCountIs('AWS::RDS::DBCluster', 1);
     // Dedicated KMS key created
     template.resourceCountIs('AWS::KMS::Key', 1);
+    // No project, so no aurora/* project SSM parameters
+    const paramNames: string[] = Object.values(template.findResources('AWS::SSM::Parameter')).map(
+      param => param.Properties.Name,
+    );
+    expect(paramNames.filter(name => /\/aurora\/(endpoint|reader-endpoint|resource-id)\//.test(name))).toEqual([]);
+    // Module-level cluster parameters are still published
+    expect(paramNames).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/\/cluster\/standalone-db\/reader-endpoint$/),
+        expect.stringMatching(/\/cluster\/standalone-db\/resource-id$/),
+      ]),
+    );
   });
 
   test('Imports existing security group and adds ingress rules', () => {
@@ -200,6 +227,46 @@ describe('DataOps Aurora L3 Construct Tests', () => {
     template.resourceCountIs('AWS::EC2::SecurityGroup', 1);
     // Ingress rules added to the imported SG (2 from config + 1 from rotation Lambda)
     template.resourceCountIs('AWS::EC2::SecurityGroupIngress', 3);
+  });
+  test('Creates clusters X, X-reader and X-resource under @aws-mdaa/legacyParamScope without an ID clash', () => {
+    const testApp = new MdaaTestApp({ '@aws-mdaa/legacyParamScope': 'true' });
+    const stack = testApp.testStack;
+    const clusterConfig = {
+      engineVersion: '16.13',
+      vpcId: 'vpc-12345',
+      subnets: [
+        { subnetId: 'subnet-1a2b3c4d', availabilityZone: 'test-regiona' },
+        { subnetId: 'subnet-5e6f7g8h', availabilityZone: 'test-regionb' },
+      ],
+      securityGroupIngress: { ipv4: ['10.0.0.0/16'] },
+      port: 15432,
+    };
+    const clusterNames = ['main', 'main-reader', 'main-resource'];
+    const constructProps: DataopsAuroraL3ConstructProps = {
+      postgresqlClusters: Object.fromEntries(clusterNames.map(name => [name, clusterConfig])),
+      projectName: 'test-project',
+      kmsArn: 'arn:test-partition:kms:test-region:test-account:key/test-key-id',
+      naming: testApp.naming,
+      roleHelper: new MdaaRoleHelper(stack, testApp.naming),
+    };
+
+    new DataopsAuroraL3Construct(stack, 'test-aurora-legacy', constructProps);
+
+    const template = Template.fromStack(stack);
+    template.resourceCountIs('AWS::RDS::DBCluster', clusterNames.length);
+    const paramNames = Object.values(template.findResources('AWS::SSM::Parameter'))
+      .map(param => param.Properties.Name as string)
+      .filter(name => /\/(cluster|aurora)\//.test(name))
+      .sort();
+    const expected = clusterNames.flatMap(name => [
+      ...['endpoint', 'reader-endpoint', 'resource-id'].map(param =>
+        testApp.naming.ssmPath(`cluster/${name}/${param}`),
+      ),
+      ...['endpoint', 'reader-endpoint', 'resource-id'].map(
+        param => `/test-org/test-domain/test-project/aurora/${param}/${name}`,
+      ),
+    ]);
+    expect(paramNames).toEqual(expected.sort());
   });
 });
 

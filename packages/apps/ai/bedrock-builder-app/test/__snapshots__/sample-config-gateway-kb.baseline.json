@@ -1335,6 +1335,60 @@
         }
       }
     },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstoreclustersupportvectorstorereaderendpointssm1B7C73C5": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/cluster/support-vector-store/reader-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-kb",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstore262E0B9B",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstore262E0B9B",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstoreclustersupportvectorstoreresourceidssm90A85000": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-gateway-kb/cluster/support-vector-store/resource-id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-gateway-kb",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstore262E0B9B",
+            "DBClusterResourceId"
+          ]
+        }
+      }
+    },
     "bedrockbuilderbedrockkbkbtestcustomersupportcreatedbkbtestcustomersupport5B78FDC6": {
       "Type": "Custom::RDS-Data",
       "Properties": {
@@ -8191,6 +8245,42 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:cluster:supportvectorstore:endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstoreclustersupportvectorstorereaderendpointoutB807F799": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstore262E0B9B",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstore262E0B9B",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:cluster:supportvectorstore:reader-endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstoreclustersupportvectorstoreresourceidout14EDB93B": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockkbkbtestcustomersupportpgvectorsupportvectorstore262E0B9B",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-gateway-kb:cluster:supportvectorstore:resource-id"
       }
     },
     "bedrockbuilderbedrockkbkbtestcustomersupportkbloggroupkbtestcustomersupportloggroupkbtestcustomersupportnameout1430E678": {

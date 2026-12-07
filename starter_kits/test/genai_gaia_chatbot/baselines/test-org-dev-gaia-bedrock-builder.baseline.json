@@ -1450,6 +1450,70 @@
         "aws:cdk:path": "test-org-dev-gaia-bedrock-builder/bedrock-builder/bedrock-kb-bedrock-knowledge-base/pgvector-knowledge-base-vector-store/cluster-knowledge-base-vector-store-endpoint/ssm/Resource"
       }
     },
+    "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstoreclusterknowledgebasevectorstorereaderendpointssmF7D71F00": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/gaia/bedrock-builder/cluster/knowledge-base-vector-store/reader-endpoint",
+        "Tags": {
+          "costcentre": "123456",
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "gaia",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "bedrock-builder",
+          "mdaa_org": "test-org",
+          "project": "genai_gaia_chatbot"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstore16F7260D",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstore16F7260D",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-gaia-bedrock-builder/bedrock-builder/bedrock-kb-bedrock-knowledge-base/pgvector-knowledge-base-vector-store/cluster-knowledge-base-vector-store-reader-endpoint/ssm/Resource"
+      }
+    },
+    "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstoreclusterknowledgebasevectorstoreresourceidssm7711C964": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/gaia/bedrock-builder/cluster/knowledge-base-vector-store/resource-id",
+        "Tags": {
+          "costcentre": "123456",
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "gaia",
+          "mdaa_env": "dev",
+          "mdaa_module_name": "bedrock-builder",
+          "mdaa_org": "test-org",
+          "project": "genai_gaia_chatbot"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstore16F7260D",
+            "DBClusterResourceId"
+          ]
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "test-org-dev-gaia-bedrock-builder/bedrock-builder/bedrock-kb-bedrock-knowledge-base/pgvector-knowledge-base-vector-store/cluster-knowledge-base-vector-store-resource-id/ssm/Resource"
+      }
+    },
     "bedrockbuilderbedrockkbbedrockknowledgebasecreatedbbedrockknowledgebaseB896977C": {
       "Type": "Custom::RDS-Data",
       "Properties": {
@@ -3857,6 +3921,42 @@
       },
       "Export": {
         "Name": "test-org:gaia:bedrock-builder:cluster:knowledgebasevectorstore:endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstoreclusterknowledgebasevectorstorereaderendpointoutA4812EA0": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstore16F7260D",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstore16F7260D",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:gaia:bedrock-builder:cluster:knowledgebasevectorstore:reader-endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstoreclusterknowledgebasevectorstoreresourceidout68445EDD": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockkbbedrockknowledgebasepgvectorknowledgebasevectorstore16F7260D",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:gaia:bedrock-builder:cluster:knowledgebasevectorstore:resource-id"
       }
     },
     "bedrockbuilderbedrockkbbedrockknowledgebasekbloggroupbedrockknowledgebaseloggroupbedrockknowledgebasenameout8833B844": {

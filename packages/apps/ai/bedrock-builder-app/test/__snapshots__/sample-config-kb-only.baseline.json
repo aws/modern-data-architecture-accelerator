@@ -1449,6 +1449,60 @@
         }
       }
     },
+    "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreclusterkbaurorastorereaderendpointssmC4C70B4B": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-kb-only/cluster/kb-aurora-store/reader-endpoint",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-kb-only",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreBFC2ABD8",
+                  "ReadEndpoint.Address"
+                ]
+              },
+              ":",
+              {
+                "Fn::GetAtt": [
+                  "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreBFC2ABD8",
+                  "Endpoint.Port"
+                ]
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreclusterkbaurorastoreresourceidssm9D1443E4": {
+      "Type": "AWS::SSM::Parameter",
+      "Properties": {
+        "Name": "/test-org/test-domain/test-bedrock-builder-kb-only/cluster/kb-aurora-store/resource-id",
+        "Tags": {
+          "mdaa_cdk_app": "bedrock-builder",
+          "mdaa_domain": "test-domain",
+          "mdaa_env": "test-env",
+          "mdaa_module_name": "test-bedrock-builder-kb-only",
+          "mdaa_org": "test-org"
+        },
+        "Type": "String",
+        "Value": {
+          "Fn::GetAtt": [
+            "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreBFC2ABD8",
+            "DBClusterResourceId"
+          ]
+        }
+      }
+    },
     "bedrockbuilderbedrockkbkbproductdocscreatedbkbproductdocs61BCD0B2": {
       "Type": "Custom::RDS-Data",
       "Properties": {
@@ -6658,6 +6712,42 @@
       },
       "Export": {
         "Name": "test-org:test-domain:test-bedrock-builder-kb-only:cluster:kbaurorastore:endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreclusterkbaurorastorereaderendpointout39283B9D": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreBFC2ABD8",
+                "ReadEndpoint.Address"
+              ]
+            },
+            ":",
+            {
+              "Fn::GetAtt": [
+                "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreBFC2ABD8",
+                "Endpoint.Port"
+              ]
+            }
+          ]
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-kb-only:cluster:kbaurorastore:reader-endpoint"
+      }
+    },
+    "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreclusterkbaurorastoreresourceidout5CFA51FF": {
+      "Value": {
+        "Fn::GetAtt": [
+          "bedrockbuilderbedrockkbkbproductdocspgvectorkbaurorastoreBFC2ABD8",
+          "DBClusterResourceId"
+        ]
+      },
+      "Export": {
+        "Name": "test-org:test-domain:test-bedrock-builder-kb-only:cluster:kbaurorastore:resource-id"
       }
     },
     "bedrockbuilderbedrockkbkbproductdocskbloggroupkbproductdocsloggroupkbproductdocsnameoutE1E8244D": {

@@ -321,6 +321,31 @@ export class MdaaRdsServerlessCluster extends DatabaseCluster {
       },
       scope,
     );
+
+    // The params below are new, so they have no legacy logical IDs to keep: unlike the ones above, they are not
+    // given the legacy scope and stay under this cluster even with @aws-mdaa/legacyParamScope. In the shared
+    // legacy scope, cluster 'X' + 'reader-endpoint' would clash with cluster 'X-reader' + 'endpoint'.
+
+    // Reader endpoint (host:port, same format as 'endpoint'). This construct creates one reader by default; with
+    // no Aurora Replicas (a new cluster with numberOfReaderInstances 0) the reader endpoint routes to the writer; a
+    // reader retained after lowering the count keeps serving it until deleted.
+    new MdaaParamAndOutput(this, {
+      resourceType: 'cluster',
+      resourceId: props.clusterIdentifier,
+      name: 'reader-endpoint',
+      value: this.clusterReadEndpoint.socketAddress,
+      ...props,
+    });
+
+    // DbClusterResourceId, used to build rds-db:connect ARNs (dbuser:<resource-id>/<db-user>).
+    // Published regardless of IAM auth, as it also identifies the cluster in CloudTrail KMS entries.
+    new MdaaParamAndOutput(this, {
+      resourceType: 'cluster',
+      resourceId: props.clusterIdentifier,
+      name: 'resource-id',
+      value: this.clusterResourceIdentifier,
+      ...props,
+    });
   }
 
   private addOverrides(cfnDbCluster: CfnDBCluster, suppressions: NagPackSuppression[]) {
