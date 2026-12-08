@@ -61,6 +61,20 @@ interface EnableBlueprintTargetEnv {
   region?: string;
 }
 
+/**
+ * Log group name prefixes that CloudWatch Logs may encrypt with the Tooling KMS key.
+ * Add one entry per service, naming the service that creates the log groups.
+ */
+const TOOLING_KEY_LOG_GROUP_PREFIXES: readonly string[] = [
+  // DataZone / SMUS managed log groups
+  'datazone-*',
+  // Amazon MWAA environments (airflow-<env>-<component>)
+  'airflow-*',
+  // SMUS serverless workflows (Amazon MWAA Serverless):
+  // /aws/mwaa-serverless/<domainId>-<projectId>/<workflowName>
+  '/aws/mwaa-serverless/*',
+];
+
 export class SageMakerDomainHelper extends CommonDomainHelper {
   constructor(props: CommonDomainHelperProps) {
     super(props);
@@ -730,14 +744,15 @@ export class SageMakerDomainHelper extends CommonDomainHelper {
       sid: 'CloudWatchLogsEncryption',
       effect: Effect.ALLOW,
       actions: [...DECRYPT_ACTIONS, ...ENCRYPT_ACTIONS],
-      principals: [new ServicePrincipal(`logs.${this.props.region}.amazonaws.com`)],
+      principals: [new ServicePrincipal(`logs.${region}.amazonaws.com`)],
       resources: ['*'],
       conditions: {
-        ArnEquals: {
-          'kms:EncryptionContext:aws:logs:arn': [
-            `arn:${this.props.partition}:logs:${region}:${account}:log-group:datazone-*`,
-            `arn:${this.props.partition}:logs:${region}:${account}:log-group:airflow-*`,
-          ],
+        // ArnLike and ArnEquals both support wildcards and evaluate identically; ArnLike matches
+        // AllowMwaaLogEncryption in dataops-mwaa-l3-construct. The principal must be in the key's region.
+        ArnLike: {
+          'kms:EncryptionContext:aws:logs:arn': TOOLING_KEY_LOG_GROUP_PREFIXES.map(
+            prefix => `arn:${this.props.partition}:logs:${region}:${account}:log-group:${prefix}`,
+          ),
         },
       },
     });
@@ -967,7 +982,7 @@ export class SageMakerDomainHelper extends CommonDomainHelper {
       crossAccountStack,
       domainName,
       accountProps.account,
-      accountProps.region ?? this.props.region,
+      region,
       accountProps.tooling,
       domainKmsUsagePolicy,
       domainKmsAdminPolicy,

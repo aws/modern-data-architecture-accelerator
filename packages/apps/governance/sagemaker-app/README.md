@@ -53,6 +53,7 @@ This module is designed in alignment with MDAA security/compliance principles an
 - **Encryption at Rest**:
   - Each domain gets a dedicated customer-managed KMS key
   - Domain bucket and all domain resources encrypted at rest
+  - Each domain's Tooling KMS key (in the domain account and in each associated account) encrypts the Tooling bucket and Tooling blueprint resources. Its key policy lets CloudWatch Logs encrypt log groups named `datazone-*`, `airflow-*` (MWAA environments) and `/aws/mwaa-serverless/*` (SageMaker Unified Studio serverless workflows), scoped to that account and Region. MDAA manages this policy, so statements added by hand are removed on the next deploy
 - **Least Privilege**:
   - Blueprint provisioning roles follow least-privilege with base policies
   - User/group profiles control domain membership via IAM roles or SSO identities

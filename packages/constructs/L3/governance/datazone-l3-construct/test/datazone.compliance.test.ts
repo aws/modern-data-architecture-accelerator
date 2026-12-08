@@ -691,3 +691,100 @@ describe('DataZone domain CMK admin grants', () => {
     expect(userIds).toHaveLength(0);
   });
 });
+
+interface KeyPolicyStatement {
+  Sid?: string;
+  Principal?: { Service?: string };
+  Condition?: { ArnLike?: Record<string, string[]> };
+}
+
+describe('SageMaker Tooling key CloudWatchLogsEncryption statement', () => {
+  let testApp: MdaaTestApp;
+  let stack: Stack;
+  let roleHelper: MdaaRoleHelper;
+
+  beforeEach(() => {
+    testApp = new MdaaTestApp();
+    stack = testApp.testStack;
+    roleHelper = new MdaaRoleHelper(stack, testApp.naming);
+  });
+
+  // An associated account in a Region other than the domain's (test-region).
+  const ASSOCIATED_ACCOUNT = '987654321098';
+  const ASSOCIATED_REGION = 'test-region-2';
+
+  const expectedPrefixes = (region: string, account: string) =>
+    ['datazone-*', 'airflow-*', '/aws/mwaa-serverless/*'].map(
+      prefix => `arn:test-partition:logs:${region}:${account}:log-group:${prefix}`,
+    );
+
+  // Scoped to the Tooling key, so another key carrying the same Sid cannot change the count.
+  const logsStatements = (template: Template): KeyPolicyStatement[] =>
+    Object.entries(template.findResources('AWS::KMS::Key'))
+      .filter(([logicalId]) => logicalId.toLowerCase().includes('toolingkms'))
+      .flatMap(([, key]) => key.Properties.KeyPolicy.Statement as KeyPolicyStatement[])
+      .filter(statement => statement.Sid === 'CloudWatchLogsEncryption');
+
+  // The ARN patterns of a statement's condition, with a clear failure when it has none.
+  const logGroupPatterns = (statement: KeyPolicyStatement): string[] => {
+    const patterns = statement.Condition?.ArnLike?.['kms:EncryptionContext:aws:logs:arn'];
+    expect(patterns).toBeDefined();
+    return patterns as string[];
+  };
+
+  const toolingProps = {
+    vpcId: 'test-vpc',
+    subnetIds: ['subnet-id-1', 'subnet-id2'],
+    provisioningRole: { arn: 'arn:test-partition:iam::123456789012:role/test-provisioning-role' },
+  };
+
+  test('primary Tooling key allows every SMUS log group prefix', () => {
+    new DataZoneL3Construct(stack, 'test', {
+      naming: testApp.naming,
+      roleHelper,
+      sageMakerDomains: {
+        'test-domain': {
+          description: 'Test',
+          dataAdminRole: { arn: 'arn:test-partition:iam::123456789012:role/admin' },
+          userAssignment: 'AUTOMATIC',
+          tooling: toolingProps,
+        },
+      },
+    });
+    const statements = logsStatements(Template.fromStack(stack));
+    expect(statements).toHaveLength(1);
+    expect(statements[0].Principal).toEqual({ Service: 'logs.test-region.amazonaws.com' });
+    expect(logGroupPatterns(statements[0])).toEqual(expectedPrefixes('test-region', 'test-account'));
+  });
+
+  test('associated account Tooling key in a different region names its own region principal', () => {
+    const crossAccountStack = new Stack(testApp, 'cross-account-stack-logs', {
+      env: { account: ASSOCIATED_ACCOUNT, region: ASSOCIATED_REGION },
+    });
+    new DataZoneL3Construct(stack, 'test', {
+      naming: testApp.naming,
+      roleHelper,
+      crossAccountStacks: { [ASSOCIATED_ACCOUNT]: { [ASSOCIATED_REGION]: crossAccountStack } },
+      sageMakerDomains: {
+        'test-domain': {
+          description: 'Test',
+          dataAdminRole: { arn: 'arn:test-partition:iam::123456789012:role/admin' },
+          userAssignment: 'AUTOMATIC',
+          tooling: toolingProps,
+          associatedAccounts: {
+            acc1: {
+              tooling: toolingProps,
+              account: ASSOCIATED_ACCOUNT,
+              region: ASSOCIATED_REGION,
+              glueCatalogKmsKeyArn: `arn:test-partition:kms:${ASSOCIATED_REGION}:${ASSOCIATED_ACCOUNT}:key/test`,
+            },
+          },
+        },
+      },
+    });
+    const statements = logsStatements(Template.fromStack(crossAccountStack));
+    expect(statements).toHaveLength(1);
+    expect(statements[0].Principal).toEqual({ Service: `logs.${ASSOCIATED_REGION}.amazonaws.com` });
+    expect(logGroupPatterns(statements[0])).toEqual(expectedPrefixes(ASSOCIATED_REGION, ASSOCIATED_ACCOUNT));
+  });
+});
