@@ -3061,4 +3061,105 @@ describe('Bedrock CMK key policy role grants', () => {
     // Resolving a cross-account role id calls IAM in the deploying account and fails the deploy.
     expect(Object.keys(template.findResources('AWS::CloudFormation::CustomResource'))).toHaveLength(0);
   });
+
+  describe('AgentCore Evaluations Compliance', () => {
+    // Runs the AwsSolutions / NIST / HIPAA / PCI rulesets over a judge and a code-based evaluator, an
+    // online evaluation of a harness with its execution role and managed policy, and score alarms on a
+    // module-created topic. Grant-level assertions live in bedrock-builder-evaluations.test.ts.
+    const dataAdminRoleRef: MdaaRoleRef = {
+      arn: 'arn:test-partition:iam::test-account:role/test-role',
+      name: 'test-role',
+    };
+    const testApp = new MdaaTestApp();
+    const roleHelper = new MdaaRoleHelper(testApp.testStack, testApp.naming);
+    const constructProps: BedrockBuilderL3ConstructProps = {
+      dataAdminRoles: [dataAdminRoleRef],
+      roleHelper,
+      naming: testApp.naming,
+      harnesses: {
+        support: {
+          modelId: 'anthropic.claude-sonnet-4-6-20250514-v1:0',
+          systemPrompt: 'You are a helpful assistant.',
+          networkConfiguration: { securityGroups: ['sg-test'], subnets: ['subnet-test'] },
+        },
+      },
+      evaluators: {
+        tool_boundary: {
+          level: 'TRACE',
+          llmAsAJudge: {
+            modelId: 'us.anthropic.claude-sonnet-4-20250514-v1:0',
+            instructions: 'Did the agent use a tool outside its task? {context}',
+            ratingScale: { numerical: [{ value: 0, label: 'Violation', definition: 'Out of task.' }] },
+          },
+        },
+        pii_check: {
+          level: 'TRACE',
+          codeBased: { lambda: 'arn:test-partition:lambda:test-region:test-account:function:pii-check' },
+        },
+      },
+      onlineEvaluations: {
+        support: {
+          agent: { harness: 'config:support' },
+          samplingPercentage: 10,
+          evaluators: ['Builtin.Harmfulness', 'config:tool_boundary', 'config:pii_check'],
+          scoreAlarms: { 'Builtin.Harmfulness': { threshold: 0.9 } },
+        },
+      },
+      evaluationAlarms: { createNotificationTopic: true, notificationEmails: ['security@example.com'] },
+    };
+    new BedrockBuilderL3Construct(testApp.testStack, 'test-construct', constructProps);
+
+    const template = Template.fromStack(testApp.testStack);
+    test('Evaluation resources are present', () => {
+      template.resourceCountIs('AWS::BedrockAgentCore::Evaluator', 2);
+      template.resourceCountIs('AWS::BedrockAgentCore::OnlineEvaluationConfig', 1);
+      // The score alarm and the no-scores alarm, which is on by default.
+      template.resourceCountIs('AWS::CloudWatch::Alarm', 2);
+    });
+
+    testApp.checkCdkNagCompliance(testApp.testStack);
+  });
+
+  describe('AgentCore Evaluations Compliance with an existing alarm topic', () => {
+    // The same rulesets over the imported-topic shape of evaluationAlarms: an online evaluation of a
+    // runtime by id, whose score and no-scores alarms notify an existing topic, with no module topic.
+    const testApp = new MdaaTestApp();
+    const roleHelper = new MdaaRoleHelper(testApp.testStack, testApp.naming);
+    const constructProps: BedrockBuilderL3ConstructProps = {
+      dataAdminRoles: [{ arn: 'arn:test-partition:iam::test-account:role/test-role', name: 'test-role' }],
+      roleHelper,
+      naming: testApp.naming,
+      evaluators: {
+        tool_boundary: {
+          level: 'TRACE',
+          llmAsAJudge: {
+            modelId: 'us.anthropic.claude-sonnet-4-20250514-v1:0',
+            instructions: 'Did the agent use a tool outside its task? {context}',
+            ratingScale: { numerical: [{ value: 0, label: 'Violation', definition: 'Out of task.' }] },
+          },
+        },
+      },
+      onlineEvaluations: {
+        support: {
+          agent: { runtime: { id: 'support_rt-AbCdEf1234' } },
+          samplingPercentage: 10,
+          evaluators: ['Builtin.Harmfulness', 'config:tool_boundary'],
+          scoreAlarms: { 'Builtin.Harmfulness': { threshold: 0.9 } },
+        },
+      },
+      evaluationAlarms: { notificationTopicArn: 'arn:test-partition:sns:test-region:test-account:security-alarms' },
+    };
+    new BedrockBuilderL3Construct(testApp.testStack, 'test-construct', constructProps);
+    const template = Template.fromStack(testApp.testStack);
+
+    test('Both alarms notify the existing topic and no module topic is created', () => {
+      template.resourceCountIs('AWS::SNS::Topic', 0);
+      template.resourceCountIs('AWS::CloudWatch::Alarm', 2);
+      template.allResourcesProperties('AWS::CloudWatch::Alarm', {
+        AlarmActions: ['arn:test-partition:sns:test-region:test-account:security-alarms'],
+      });
+    });
+
+    testApp.checkCdkNagCompliance(testApp.testStack);
+  });
 });

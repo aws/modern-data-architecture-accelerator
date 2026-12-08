@@ -138,6 +138,12 @@ describe('MdaaDefaultResourceNaming', () => {
     expect(naming.withResourceType(MdaaResourceType.BEDROCK_AGENTCORE_MEMORY).resourceName('memory')).toBe(
       naming.resourceName('memory'),
     );
+    expect(naming.withResourceType(MdaaResourceType.BEDROCK_AGENTCORE_EVALUATOR).resourceName('eval')).toBe(
+      naming.resourceName('eval'),
+    );
+    expect(naming.withResourceType(MdaaResourceType.BEDROCK_AGENTCORE_ONLINE_EVALUATION).resourceName('watch')).toBe(
+      naming.resourceName('watch'),
+    );
     expect(naming.withResourceType(MdaaResourceType.EC2_NETWORK_INTERFACE).resourceName('eni')).toBe(
       naming.resourceName('eni'),
     );

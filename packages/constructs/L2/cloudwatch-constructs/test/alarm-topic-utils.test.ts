@@ -63,6 +63,29 @@ describe('grantCloudWatchAlarmsTopicAccess', () => {
     });
   });
 
+  test('uses keyStatementId as the key-policy Sid, so two topics on one key do not repeat a Sid', () => {
+    const key = new Key(testApp.testStack, 'TestKey');
+    grantCloudWatchAlarmsTopicAccess(testApp.testStack, {
+      topic: new Topic(testApp.testStack, 'TopicA'),
+      masterKey: key,
+      alarmNamePattern: 'myapp-a-*',
+    });
+    grantCloudWatchAlarmsTopicAccess(testApp.testStack, {
+      topic: new Topic(testApp.testStack, 'TopicB'),
+      masterKey: key,
+      alarmNamePattern: 'myapp-b-*',
+      keyStatementId: 'AllowCloudWatchOtherAlarmsToUseKey',
+    });
+
+    const sids = Object.values(Template.fromStack(testApp.testStack).findResources('AWS::KMS::Key')).flatMap(entry =>
+      (entry.Properties.KeyPolicy.Statement as { Sid?: string }[]).flatMap(statement => statement.Sid ?? []),
+    );
+    expect(sids).toEqual(
+      expect.arrayContaining(['AllowCloudWatchAlarmsToUseKey', 'AllowCloudWatchOtherAlarmsToUseKey']),
+    );
+    expect(new Set(sids).size).toEqual(sids.length);
+  });
+
   test('adds no CloudWatch key policy statement when no masterKey is supplied', () => {
     const topic = new Topic(testApp.testStack, 'Topic');
     new Key(testApp.testStack, 'TestKey');

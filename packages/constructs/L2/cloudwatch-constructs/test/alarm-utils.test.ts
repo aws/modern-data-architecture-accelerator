@@ -1,5 +1,6 @@
 import { ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
 import {
+  ALARM_MAX_WARM_UP_MINUTES,
   convertComparisonOperator,
   convertTreatMissingData,
   validateAlarmEvaluationRange,
@@ -7,6 +8,7 @@ import {
   validateDatapointsToAlarm,
   validateEvaluationPeriods,
   validateMetricsInsightsAlarmWindow,
+  validateWarmUpMinutes,
 } from '../lib/alarm-utils';
 
 describe('convertComparisonOperator', () => {
@@ -174,6 +176,26 @@ describe('validateDatapointsToAlarm', () => {
     expect(() => validateDatapointsToAlarm({ evaluationPeriods: 3, datapointsToAlarm }, propNames)).toThrow(
       `alarms.datapointsToAlarm must be between 1 and 3 (got ${datapointsToAlarm}; alarms.evaluationPeriods is 3).`,
     );
+  });
+});
+
+describe('validateWarmUpMinutes', () => {
+  test('caps the warm-up at two days', () => {
+    expect(ALARM_MAX_WARM_UP_MINUTES).toBe(2880);
+  });
+
+  test.each([1, 60, 2880])('accepts %s', minutes => {
+    expect(() => validateWarmUpMinutes(minutes, 'alarm.warmUp.minutes')).not.toThrow();
+  });
+
+  test.each([0, -1, 1.5, 2881])('rejects %s', minutes => {
+    expect(() => validateWarmUpMinutes(minutes, 'alarm.warmUp.minutes')).toThrow(
+      `alarm.warmUp.minutes must be a whole number from 1 to 2880 (got ${minutes}).`,
+    );
+  });
+
+  test('names warmUp.minutes by default', () => {
+    expect(() => validateWarmUpMinutes(0)).toThrow('warmUp.minutes must be a whole number from 1 to 2880 (got 0).');
   });
 });
 

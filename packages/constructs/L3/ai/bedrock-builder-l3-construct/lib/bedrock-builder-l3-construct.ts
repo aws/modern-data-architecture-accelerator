@@ -92,6 +92,13 @@ import {
   validateKnowledgeBaseTarget,
 } from './gateway-knowledge-base';
 import { resolveGuardrailAlarmSettings } from './guardrail-alarm-settings';
+import {
+  EvaluatedHarnessRuntime,
+  EvaluationAlarmsProps,
+  NamedEvaluatorProps,
+  NamedOnlineEvaluationProps,
+} from '@aws-mdaa/bedrock-agentcore-evaluation-l3-construct';
+import { createEvaluations } from './evaluation-settings';
 
 // The connector bounds each Retrieve call, retries included, to 27 seconds (see kb_retrieve.py).
 const KNOWLEDGE_BASE_CONNECTOR_TIMEOUT_SECONDS = 30;
@@ -419,6 +426,43 @@ export interface BedrockBuilderL3ConstructProps extends MdaaL3ConstructProps {
    * by at least one harness or knowledge base connector
    **/
   readonly vpcEndpoints?: NamedVpcEndpointSetProps;
+  /**
+   * Custom AgentCore evaluators (LLM-as-a-judge or code-based), keyed by name and referenced from an
+   * online evaluation as `config:<name>`. Built-in evaluators need no entry. Each evaluator's deployed
+   * name carries a hash of its configuration, so an edit replaces it rather than updating an evaluator
+   * an enabled online evaluation has locked.
+   *
+   * Use cases: workload-specific security judges, deterministic code checks, CI/CD evaluation gates
+   *
+   * AWS: AWS::BedrockAgentCore::Evaluator
+   *
+   * Validation: Optional; NamedEvaluatorProps (map of evaluator name to config)
+   **/
+  readonly evaluators?: NamedEvaluatorProps;
+  /**
+   * Online evaluations, keyed by name: continuous scoring of sampled production traffic for one harness
+   * or runtime agent, with a module-created execution role scoped to that agent's log group and results
+   * written back to it.
+   *
+   * Use cases: detecting prompt injection, tool misuse and safety regression in production
+   *
+   * AWS: AWS::BedrockAgentCore::OnlineEvaluationConfig
+   *
+   * Validation: Optional; NamedOnlineEvaluationProps (map of online evaluation name to config)
+   **/
+  readonly onlineEvaluations?: NamedOnlineEvaluationProps;
+  /**
+   * Notification target and timing for the online evaluation alarms: the `scoreAlarms` each evaluation
+   * opts into, and the no-scores alarm every evaluation gets unless it sets `noScoresAlarm.enabled: false`.
+   * Every alarm notifies the one target set here.
+   *
+   * Use cases: routing behaviour alarms to a security team
+   *
+   * AWS: CloudWatch alarms + SNS notification
+   *
+   * Validation: Optional; EvaluationAlarmsProps; required when any online evaluation has an alarm
+   **/
+  readonly evaluationAlarms?: EvaluationAlarmsProps;
 }
 
 /**
@@ -552,7 +596,16 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
     // Create AgentCore Harnesses. Runs after gateways/guardrails so `config:<name>` references in a
     // harness's `tools[].agentCoreGateway.gatewayArn` / `guardrail.id` resolve against their live
     // in-stack ARNs/ids.
-    this.createHarnesses(props, kmsKey, { ...agentcoreContext, gatewayArns });
+    const harnessRuntimes = this.createHarnesses(props, kmsKey, { ...agentcoreContext, gatewayArns });
+
+    // Create AgentCore evaluators and online evaluations. Runs after the harnesses, whose runtimes an
+    // online evaluation reads, and after createLambdaFunctions, which code-based evaluators reference.
+    createEvaluations(this, {
+      ...props,
+      kmsKey,
+      harnesses: harnessRuntimes,
+      resolveLambdaRef: (value, context) => this.resolveGeneratedFunctionRef(value, context),
+    });
 
     // Add suppressions for internal CDK constructs
     this.addInternalConstructSuppressions();
@@ -577,17 +630,18 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
     props: BedrockBuilderL3ConstructProps,
     kmsKey: IKey,
     context: AgentcoreResourceContext & { readonly gatewayArns: ResolvedGatewayArnMap },
-  ): void {
+  ): { [harnessName: string]: EvaluatedHarnessRuntime } {
+    const harnessRuntimes: { [harnessName: string]: EvaluatedHarnessRuntime } = {};
     const harnessEntries = Object.entries(props.harnesses || {});
     if (harnessEntries.length === 0) {
-      return;
+      return harnessRuntimes;
     }
     const { gatewayArns, endpointsBySet } = context;
     const resolvedGuardrails = this.resolveHarnessGuardrailRefs(context.guardrails);
 
     harnessEntries.forEach(([harnessName, harnessConfig]) => {
       this.warnOnUnretainedPinnedGuardrailVersion(harnessName, harnessConfig, props.guardrails ?? {});
-      new BedrockAgentcoreHarnessL3Construct(this, `bedrock-harness-${harnessName}`, {
+      const harness = new BedrockAgentcoreHarnessL3Construct(this, `bedrock-harness-${harnessName}`, {
         ...props,
         ...harnessConfig,
         harnessName,
@@ -599,7 +653,13 @@ export class BedrockBuilderL3Construct extends MdaaL3Construct {
           region: this.region,
         }),
       });
+      harnessRuntimes[harnessName] = {
+        runtimeId: harness.harness.attrEnvironmentAgentCoreRuntimeEnvironmentAgentRuntimeId,
+        runtimeName: harness.harness.attrEnvironmentAgentCoreRuntimeEnvironmentAgentRuntimeName,
+        hasNamedEndpoint: harness.harnessEndpoint !== undefined,
+      };
     });
+    return harnessRuntimes;
   }
 
   /**

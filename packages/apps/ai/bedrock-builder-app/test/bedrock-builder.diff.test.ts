@@ -164,6 +164,33 @@ describe('Bedrock Builder Baseline Diff Tests', () => {
   );
 
   baselineDiffTestApp(
+    'Bedrock Builder Evaluation Alarms Existing Topic',
+    Create.appProvider(
+      context => {
+        const moduleApp = new BedrockBuilderApp({
+          context: {
+            ...context,
+            module_configs: path.join(
+              __dirname,
+              '..',
+              'sample_configs',
+              'sample-config-evaluation-alarms-existing-topic.yaml',
+            ),
+          },
+        });
+        moduleApp.generateStack();
+        return moduleApp;
+      },
+      {
+        module_name: 'test-bedrock-builder-evaluation-alarms-existing-topic',
+        org: 'test-org',
+        env: 'test-env',
+        domain: 'test-domain',
+      },
+    ),
+  );
+
+  baselineDiffTestApp(
     'Bedrock Builder Guardrail Alarms Existing Topic',
     Create.appProvider(
       context => {

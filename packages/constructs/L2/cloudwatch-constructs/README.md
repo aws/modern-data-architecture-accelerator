@@ -28,6 +28,11 @@ Opinionated implementation of the Layer 2 CDK Construct for CloudWatch.
   Insights query (starting with `SELECT`) requires a period, which must be a multiple of
   60 seconds, and period x evaluation periods must not exceed 3 hours, the window
   CloudWatch evaluates these alarms over.
+* Warm-up: `MdaaAlarm`'s optional `warmUp` sets the alarm's CloudWatch warm-up period, during
+  which a newly created alarm stays in `INSUFFICIENT_DATA` and performs no actions. An update
+  to the alarm does not start a new warm-up.
+  `minutes` must be a whole number from 1 to 2880, checked at synth; `waitForFullPeriod`
+  (default false) keeps the alarm waiting even if data arrives earlier. No warm-up by default.
 * `validateMetricsInsightsAlarmWindow`, `validateAlarmEvaluationRange`,
   `validateEvaluationPeriods`, and `validateDatapointsToAlarm` (`lib/alarm-utils`) reject
   at synth the alarm timing that `PutMetricAlarm` would reject at deploy, naming the

@@ -1,0 +1,38 @@
+# Construct Overview
+
+The Bedrock AgentCore Evaluation L3 construct deploys [AgentCore Evaluations](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations.html), the detective control for agent behaviour: custom evaluators, and online evaluations that continuously score a sample of an agent's production sessions. The [Bedrock Builder](../../../../apps/ai/bedrock-builder-app/README.md) module exposes it as the `evaluators`, `onlineEvaluations` and `evaluationAlarms` config; its [AgentCore evaluations](../../../../apps/ai/bedrock-builder-app/README.md#agentcore-evaluations) section covers configuration, the security-relevant built-in evaluators, the release-gate use of on-demand evaluation, and the customer obligations.
+
+Evaluations detect what preventive controls missed. They do not replace least-privilege roles, resource policies or Cedar policies, and sampled scores do not establish that access controls work.
+
+---
+
+## Deployed Resources
+
+- **Custom Evaluators**: One `AWS::BedrockAgentCore::Evaluator` per entry in `evaluators`, either an LLM judge (a Bedrock model in your account, encrypted with the caller's customer-managed KMS key) or code-based (a Lambda function in your account, given by ARN). Its id, ARN and deployed name are published to SSM as `evaluator/<name>/id`, `arn` and `name`.
+- **Online Evaluations**: One `AWS::BedrockAgentCore::OnlineEvaluationConfig` per entry in `onlineEvaluations`, enabled, sampling `samplingPercentage` of the sessions of one agent: a harness passed in `harnesses` (`config:<name>`, DEFAULT endpoint only) or an AgentCore Runtime by id. Results are written back to the agent's own log group (`SOURCE_LOG_GROUP`), which already carries its CMK, retention and PII masking; no results log group is created. Its id and ARN are published to SSM as `onlineevaluation/<name>/id` and `arn`.
+- **Execution Roles**: One role and customer-managed policy per online evaluation, trusted by `bedrock-agentcore.amazonaws.com` with `aws:SourceAccount`, `aws:ResourceAccount` and `aws:SourceArn` conditions, named by the MDAA naming convention as `<prefix>-agentcore-evaluation-<name>`, which with most prefixes exceeds IAM's 64 characters and is shortened with a hash. Scope a deployer's `iam:PassRole` to `role/<prefix>-*` with an `iam:PassedToService` condition of `bedrock-agentcore.amazonaws.com`, or to the exact role ARN, published to SSM as `role/agentcore-evaluation-<name>/arn`. The policy reads and writes only the evaluated agent's log group, may set field index policies on that group and on the shared `aws/spans` group (indexes, not data), and invokes only the judge models and Lambda functions this evaluation uses.
+- **Score Alarms**: (Optional) One CloudWatch alarm per `scoreAlarms` entry, on the score metric AgentCore publishes for that evaluator and the agent's service name, notifying `alarmSettings.alarmTopicArn`. A score drop on a security-relevant evaluator is an incident indicator, not a quality regression.
+- **No-Scores Alarm**: (On unless `noScoresAlarm.enabled` is false) One metric math alarm per online evaluation that fires when no score is published in any hour of `windowHours` (24 by default): the evaluation stopped, lost access, or sampled nothing. It warms up after creation so a fresh deployment does not page.
+
+---
+
+## What the composing module provides
+
+The construct does not change anything it is given:
+
+- **`kmsKey`**: its policy must let `bedrock-agentcore.amazonaws.com` `kms:Decrypt`, scoped by `aws:SourceAccount` and an `aws:SourceArn` of `evaluator/*`, for any LLM judge an online evaluation runs. Bedrock Builder adds that statement to its module key, or warns when the key is imported.
+- **`alarmSettings`**: the topic every evaluation alarm notifies and the score alarms' timing, which needs a period of 10, 30 or a multiple of 60 seconds, an evaluation range within CloudWatch's limit, and no more datapoints than evaluation periods. Synth rejects a range over the limit, too many datapoints, and any other period except 1 and 5 seconds: those pass synth and CloudWatch refuses them at deploy. When the module created the topic and scoped its CloudWatch grants to `evaluationAlarmNamePattern(naming)`, set `alarmNamePattern` and every alarm name is checked against it. Required when any online evaluation has an alarm.
+- **`harnesses`**: the runtime id and name of each harness an online evaluation can reference.
+- **Code-based evaluators** take the ARN of one Lambda function in the stack's partition, region and account, optionally with a version or alias. Synth rejects a wildcard, or another partition, account or region, wherever it can read them, because the execution role is granted invoke on that ARN and its `:*` form, so on every version and alias of that one function unless the ARN pins one; a CDK token is checked again once resolved, including the literal parts of an `Fn::Join` or `Fn::Sub`. What synth cannot read, it cannot reject: the value behind any other CloudFormation expression (such as a function's `Arn` attribute, an `Fn::If` or an SSM parameter) or an SSM dynamic reference is only known at deploy, so only a wildcard in its template is rejected; and in a stack with no account or region, or whose partition synth cannot tell from its region, a literal ARN's parts are checked for their shape only. The invoke statement carries `aws:ResourceAccount` and `aws:RequestedRegion` conditions for the stack's own account and region for every code-based evaluator, so even such a value cannot reach a function outside them, and a literal ARN that passed a shape-only check in a stack with no account or region is denied at invocation if it names another account or region. The conditions cannot bound a deploy-time value that resolves to more than one function inside that account and region (a wildcard, or an ARN prefix the `:*` form turns into one), so give such values only from a source you control. Bedrock Builder resolves its `generated-function:<name>` references before passing them in.
+
+---
+
+## Replacement on change
+
+A custom evaluator is locked while an enabled online evaluation uses it, so the construct never edits one in place. Each evaluator's deployed name carries a hash of its configuration as deployed, and each online evaluation's name a hash of its evaluator set: an edit creates a new evaluator and online evaluation, and CloudFormation deletes the old online evaluation before the evaluator it locked. All of them live in one construct, and so one stack, which is what keeps that order.
+
+---
+
+## Synth-time checks
+
+The construct rejects, with an error naming the key, any value CloudFormation or the service would reject, and configs that would deploy an evaluation or alarm that silently never works: an evaluator that sets neither or both of `llmAsAJudge` and `codeBased`, a rating scale with neither or both of `numerical` and `categorical`, an agent with neither or both of `harness` and `runtime`, a code-based evaluator whose Lambda ARN has a wildcard or is outside the stack's partition, region or account (as far as synth can read it; see above), a reference to an evaluator or harness that does not exist, an alarm on a categorical evaluator (which publishes no metric), a no-scores alarm over only categorical evaluators, and names that differ only in case or by `-` and `_`, or that would generate the same construct id or alarm name. It warns when online evaluations with alarms share a score metric, when a no-scores alarm cannot watch every numeric evaluator, and when only a harness's DEFAULT endpoint is evaluated. Warning ids start with `@aws-mdaa/bedrock-agentcore-evaluation:`.

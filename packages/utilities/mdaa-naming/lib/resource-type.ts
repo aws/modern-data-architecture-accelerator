@@ -86,6 +86,8 @@ export enum MdaaResourceType {
   BEDROCK_AGENTCORE_MEMORY = 'agentcore-memory',
   BEDROCK_AGENTCORE_POLICY_ENGINE = 'agentcore-policy-engine',
   BEDROCK_AGENTCORE_POLICY = 'agentcore-policy',
+  BEDROCK_AGENTCORE_EVALUATOR = 'agentcore-evaluator',
+  BEDROCK_AGENTCORE_ONLINE_EVALUATION = 'agentcore-online-eval',
   BEDROCK_GUARDRAIL = 'bedrock-guardrail',
   BEDROCK_KNOWLEDGE_BASE = 'bedrock-kb',
   MLFLOW_TRACKING_SERVER = 'mlflow',

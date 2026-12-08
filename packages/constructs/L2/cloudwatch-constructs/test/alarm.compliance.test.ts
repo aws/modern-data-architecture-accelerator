@@ -706,3 +706,66 @@ describe('MDAA Alarm Compliance Tests - Error Handling', () => {
     });
   });
 });
+
+describe('MDAA Alarm warm-up period', () => {
+  const singleMetric = {
+    metricName: 'Errors',
+    namespace: 'Test/Namespace',
+    statistic: 'Sum',
+    period: 300,
+  };
+  const mathMetrics = [
+    { id: 'm1', metricName: 'Errors', namespace: 'Test/Namespace', statistic: 'Sum', period: 300 },
+    { id: 'total', expression: 'FILL(m1, 0)', returnData: true },
+  ];
+
+  function alarmProperties(props: Partial<MdaaAlarmProps>): { [key: string]: unknown } {
+    const testApp = new MdaaTestApp();
+    new MdaaAlarm(testApp.testStack, 'test-alarm-warm-up', {
+      naming: testApp.naming,
+      alarmName: 'warm-up',
+      evaluationPeriods: 1,
+      threshold: 1,
+      comparisonOperator: 'LessThanThreshold',
+      ...props,
+    });
+    const [alarm] = Object.values(Template.fromStack(testApp.testStack).findResources('AWS::CloudWatch::Alarm'));
+    return alarm.Properties;
+  }
+
+  test('MetricMathAlarmRendersWarmUp', () => {
+    expect(
+      alarmProperties({ metrics: mathMetrics, warmUp: { minutes: 1440, waitForFullPeriod: true } }).WarmUpConfiguration,
+    ).toEqual({ WarmUpPeriodDurationInMinutes: 1440, OnlyStartEvaluatingAfterWarmUpPeriodEnds: true });
+  });
+
+  test('SingleMetricAlarmRendersWarmUpWithEarlyEndByDefault', () => {
+    expect(alarmProperties({ ...singleMetric, warmUp: { minutes: 60 } }).WarmUpConfiguration).toEqual({
+      WarmUpPeriodDurationInMinutes: 60,
+      OnlyStartEvaluatingAfterWarmUpPeriodEnds: false,
+    });
+  });
+
+  test('NoWarmUpByDefault', () => {
+    expect(alarmProperties({ metrics: mathMetrics }).WarmUpConfiguration).toBeUndefined();
+    expect(alarmProperties(singleMetric).WarmUpConfiguration).toBeUndefined();
+  });
+
+  test('WarmUpBoundsAccepted', () => {
+    expect(alarmProperties({ metrics: mathMetrics, warmUp: { minutes: 1 } }).WarmUpConfiguration).toMatchObject({
+      WarmUpPeriodDurationInMinutes: 1,
+    });
+    expect(alarmProperties({ metrics: mathMetrics, warmUp: { minutes: 2880 } }).WarmUpConfiguration).toMatchObject({
+      WarmUpPeriodDurationInMinutes: 2880,
+    });
+  });
+
+  test.each([0, 2881, 1.5])('WarmUpMinutes %p throws', minutes => {
+    expect(() => alarmProperties({ metrics: mathMetrics, warmUp: { minutes } })).toThrow(
+      `warmUp.minutes must be a whole number from 1 to 2880 (got ${minutes}).`,
+    );
+    expect(() => alarmProperties({ ...singleMetric, warmUp: { minutes } })).toThrow(
+      `warmUp.minutes must be a whole number from 1 to 2880 (got ${minutes}).`,
+    );
+  });
+});

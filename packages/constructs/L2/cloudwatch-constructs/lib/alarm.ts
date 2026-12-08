@@ -14,6 +14,7 @@ import {
   convertTreatMissingData,
   validateAlarmPeriodSeconds,
   validateMetricsInsightsAlarmWindow,
+  validateWarmUpMinutes,
 } from './alarm-utils';
 import { convertUnit } from './metric-utils';
 import { createSsmParamWithSuppression } from './ssm-utils';
@@ -82,6 +83,25 @@ export interface MetricDataQueryProps {
    * @default - No dimensions
    */
   readonly dimensions?: { [key: string]: string };
+}
+
+/**
+ * Warm-up period of an alarm. For this long after the alarm is created, it stays in INSUFFICIENT_DATA
+ * and performs no actions, so a resource that has not yet published data does not page. CloudWatch
+ * applies it once: an update to the alarm, including to this setting, does not start a new warm-up.
+ */
+export interface MdaaAlarmWarmUpProps {
+  /**
+   * Length of the warm-up period, in minutes: a whole number from 1 to 2880.
+   */
+  readonly minutes: number;
+
+  /**
+   * Whether the alarm waits the whole warm-up period even if metric data arrives earlier. When false,
+   * the warm-up ends as soon as the alarm has data for its evaluation window.
+   * @default false
+   */
+  readonly waitForFullPeriod?: boolean;
 }
 
 /**
@@ -202,6 +222,13 @@ export interface MdaaAlarmProps extends MdaaConstructProps {
    * @default - No insufficient data actions
    */
   readonly insufficientDataActions?: string[];
+
+  /**
+   * Warm-up period after the alarm is created, during which it performs no actions; an update does not
+   * restart it
+   * @default - No warm-up period
+   */
+  readonly warmUp?: MdaaAlarmWarmUpProps;
 }
 
 /**
@@ -280,6 +307,11 @@ export class MdaaAlarm extends Construct {
       actionsEnabled: props.actionsEnabled ?? true,
       datapointsToAlarm: props.datapointsToAlarm,
     });
+
+    const cfnAlarm = alarm.node.defaultChild;
+    if (cfnAlarm instanceof CfnAlarm) {
+      cfnAlarm.warmUpConfiguration = MdaaAlarm.warmUpConfiguration(props.warmUp);
+    }
 
     // Add SNS actions
     if (props.alarmActions) {
@@ -378,7 +410,22 @@ export class MdaaAlarm extends Construct {
       alarmActions: props.alarmActions,
       okActions: props.okActions,
       insufficientDataActions: props.insufficientDataActions,
+      warmUpConfiguration: MdaaAlarm.warmUpConfiguration(props.warmUp),
     });
+  }
+
+  /** The validated CloudFormation warm-up configuration, or none when no warm-up is set. */
+  private static warmUpConfiguration(
+    warmUp: MdaaAlarmWarmUpProps | undefined,
+  ): CfnAlarm.WarmUpConfigurationProperty | undefined {
+    if (!warmUp) {
+      return undefined;
+    }
+    validateWarmUpMinutes(warmUp.minutes);
+    return {
+      warmUpPeriodDurationInMinutes: warmUp.minutes,
+      onlyStartEvaluatingAfterWarmUpPeriodEnds: warmUp.waitForFullPeriod ?? false,
+    };
   }
 
   /**

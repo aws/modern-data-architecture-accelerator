@@ -93,6 +93,13 @@ export interface ResolveAlarmNotificationTopicProps extends AlarmNotificationPro
    * @default 'alarms'
    */
   readonly configPath?: string;
+  /**
+   * `Sid` of the key-policy statement granting CloudWatch use of a created topic's key. See
+   * {@link GrantCloudWatchAlarmsTopicAccessProps.keyStatementId}.
+   *
+   * @default 'AllowCloudWatchAlarmsToUseKey'
+   */
+  readonly keyStatementId?: string;
 }
 
 /**
@@ -157,6 +164,7 @@ export function resolveAlarmNotificationTopic(
     topic,
     masterKey,
     alarmNamePattern: props.alarmNamePattern,
+    keyStatementId: props.keyStatementId,
   });
   // An imported key's policy cannot be changed, so the topic would deploy cleanly and
   // never receive a notification.

@@ -128,6 +128,23 @@ export function validateEvaluationPeriods(evaluationPeriods: number, propName: s
   }
 }
 
+/** Longest warm-up period, in minutes, CloudWatch accepts on an alarm: 2 days. */
+export const ALARM_MAX_WARM_UP_MINUTES = 2880;
+
+/**
+ * Validates an alarm's warm-up period, which CDK passes to CloudFormation unvalidated and
+ * `PutMetricAlarm` would otherwise reject during deployment.
+ *
+ * @param minutes - The warm-up period, in minutes
+ * @param propName - Name of the property, used in the error message
+ * @throws Error if minutes is not a whole number from 1 to 2880
+ */
+export function validateWarmUpMinutes(minutes: number, propName = 'warmUp.minutes'): void {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > ALARM_MAX_WARM_UP_MINUTES) {
+    throw new Error(`${propName} must be a whole number from 1 to ${ALARM_MAX_WARM_UP_MINUTES} (got ${minutes}).`);
+  }
+}
+
 /** Longest evaluation range, in seconds, of an alarm with a period of at least one hour: 7 days. */
 export const ALARM_MAX_EVALUATION_RANGE_SECONDS = 604800;
 

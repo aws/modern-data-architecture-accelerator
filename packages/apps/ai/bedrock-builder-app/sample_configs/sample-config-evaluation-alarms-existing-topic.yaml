@@ -1,0 +1,34 @@
+# Bedrock Builder online evaluation with score and no-scores alarms notifying an EXISTING SNS topic.
+# Demonstrates evaluationAlarms.notificationTopicArn; the comprehensive config shows
+# evaluationAlarms.createNotificationTopic instead.
+
+# See CONFIGURATION.md for role reference options (name, arn, id). Admin roles are granted
+# key-admin rights on the module's KMS key.
+dataAdminRoles:
+  - name: 'Admin'
+
+# Online evaluation of an AgentCore Runtime deployed by the Runtime module.
+onlineEvaluations:
+  runtime_agent:
+    agent:
+      runtime:
+        id: 'ssm:/{{org}}/{{domain}}/agentcore-runtime/agentruntime/support-runtime/id'
+    samplingPercentage: 25
+    evaluators:
+      - Builtin.Harmfulness
+      - Builtin.Stereotyping
+    scoreAlarms:
+      Builtin.Harmfulness:
+        threshold: 0.9
+      Builtin.Stereotyping:
+        threshold: 0.9
+    # Alarm when the evaluation publishes no score for 72 hours. On by default; set enabled: false to
+    # skip it, for example for an agent idle for longer than a week.
+    noScoresAlarm:
+      enabled: true
+      windowHours: 72
+
+# Notification target for the score alarms and the no-scores alarm.
+evaluationAlarms:
+  # Notify an existing SNS topic instead of creating one
+  notificationTopicArn: 'arn:{{partition}}:sns:{{region}}:{{account}}:security-alerts'

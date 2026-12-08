@@ -39,6 +39,36 @@ describe('guardrailAlarms notification target schema', () => {
   });
 });
 
+// The evaluation alarms' notification target is the same two-shape union, so it is rejected the same way.
+describe('evaluationAlarms notification target schema', () => {
+  const parseEvaluationAlarms = (evaluationAlarms: object): BedrockBuilderConfigParser => {
+    const app = new MdaaTestApp();
+    return new BedrockBuilderConfigParser(app.testStack, {
+      org: 'test-org',
+      domain: 'test-domain',
+      environment: 'test-env',
+      module_name: 'test-module',
+      naming: app.naming,
+      rawConfig: { dataAdminRoles: [{ name: 'Admin' }], evaluationAlarms },
+    });
+  };
+
+  test.each([
+    ['an existing topic', { notificationTopicArn: TOPIC_ARN }],
+    ['a created topic with emails', { createNotificationTopic: true, notificationEmails: ['ops@example.com'] }],
+  ])('accepts %s', (_, evaluationAlarms) => {
+    expect(parseEvaluationAlarms(evaluationAlarms).evaluationAlarms).toEqual(evaluationAlarms);
+  });
+
+  test.each([
+    ['both targets', { notificationTopicArn: TOPIC_ARN, createNotificationTopic: true }],
+    ['no target', { periodSeconds: 300 }],
+    ['emails with an existing topic', { notificationTopicArn: TOPIC_ARN, notificationEmails: ['ops@example.com'] }],
+  ])('rejects %s', (_, evaluationAlarms) => {
+    expect(() => parseEvaluationAlarms(evaluationAlarms)).toThrow(/shape errors/);
+  });
+});
+
 describe('harness guardrail enforce schema', () => {
   const parseHarnessGuardrail = (guardrail: object): BedrockBuilderConfigParser => {
     const app = new MdaaTestApp();

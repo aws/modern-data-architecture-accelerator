@@ -16,6 +16,9 @@ import {
   NamedHarnessProps,
   NamedMemoryProps,
   NamedVpcEndpointSetProps,
+  NamedEvaluatorProps,
+  NamedOnlineEvaluationProps,
+  EvaluationAlarmsProps,
 } from '@aws-mdaa/bedrock-builder-l3-construct';
 import { Schema } from 'ajv';
 import { Stack } from 'aws-cdk-lib';
@@ -179,6 +182,44 @@ export interface BedrockBuilderConfigContents extends MdaaBaseConfigContents {
    * by at least one harness or knowledge base connector
    **/
   readonly vpcEndpoints?: NamedVpcEndpointSetProps;
+  /**
+   * Custom AgentCore evaluators (LLM-as-a-judge or code-based), keyed by name and referenced from an
+   * online evaluation as `config:<name>`. Built-in evaluators (`Builtin.<Name>`) need no entry. A code-based
+   * evaluator may reference a function in `lambdaFunctions` via `generated-function:<name>`. Each
+   * evaluator's deployed name carries a hash of its configuration, so an edit replaces it rather than
+   * updating an evaluator an enabled online evaluation has locked.
+   *
+   * Use cases: workload-specific security judges, deterministic code checks, CI/CD evaluation gates
+   *
+   * AWS: AWS::BedrockAgentCore::Evaluator
+   *
+   * Validation: Optional; NamedEvaluatorProps (map of evaluator name to config)
+   **/
+  readonly evaluators?: NamedEvaluatorProps;
+  /**
+   * Online evaluations, keyed by name: continuous scoring of sampled production traffic for one agent, a
+   * harness in this module (`config:<name>`) or a runtime referenced by its SSM id. Each gets an execution
+   * role scoped to that agent's own log group, and its results are written back to that log group.
+   *
+   * Use cases: detecting prompt injection, tool misuse and safety regression in production
+   *
+   * AWS: AWS::BedrockAgentCore::OnlineEvaluationConfig
+   *
+   * Validation: Optional; NamedOnlineEvaluationProps (map of online evaluation name to config)
+   **/
+  readonly onlineEvaluations?: NamedOnlineEvaluationProps;
+  /**
+   * Notification target and timing for the online evaluation alarms: the `scoreAlarms` each evaluation
+   * opts into, and the no-scores alarm every evaluation gets unless it sets `noScoresAlarm.enabled: false`.
+   * Every alarm notifies the one target set here.
+   *
+   * Use cases: routing agent-behaviour alarms to a security team
+   *
+   * AWS: CloudWatch alarms + SNS notification
+   *
+   * Validation: Optional; EvaluationAlarmsProps; required when any online evaluation has an alarm
+   **/
+  readonly evaluationAlarms?: EvaluationAlarmsProps;
 }
 
 export class BedrockBuilderConfigParser extends MdaaAppConfigParser<BedrockBuilderConfigContents> {
@@ -236,6 +277,12 @@ export class BedrockBuilderConfigParser extends MdaaAppConfigParser<BedrockBuild
   public readonly memories?: NamedMemoryProps;
   /** VPC endpoint sets referenced by the module's harnesses. */
   public readonly vpcEndpoints?: NamedVpcEndpointSetProps;
+  /** (Optional) Custom AgentCore evaluators */
+  public readonly evaluators?: NamedEvaluatorProps;
+  /** (Optional) AgentCore online evaluations */
+  public readonly onlineEvaluations?: NamedOnlineEvaluationProps;
+  /** (Optional) Notification target for the evaluation score and no-scores alarms, and the score alarms' timing */
+  public readonly evaluationAlarms?: EvaluationAlarmsProps;
 
   constructor(stack: Stack, props: MdaaAppConfigParserProps) {
     super(stack, props, configSchema as Schema);
@@ -251,5 +298,8 @@ export class BedrockBuilderConfigParser extends MdaaAppConfigParser<BedrockBuild
     this.harnesses = this.configContents.harnesses;
     this.memories = this.configContents.memories;
     this.vpcEndpoints = this.configContents.vpcEndpoints;
+    this.evaluators = this.configContents.evaluators;
+    this.onlineEvaluations = this.configContents.onlineEvaluations;
+    this.evaluationAlarms = this.configContents.evaluationAlarms;
   }
 }

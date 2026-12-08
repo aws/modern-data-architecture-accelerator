@@ -44,6 +44,15 @@ export interface GrantCloudWatchAlarmsTopicAccessProps {
    * delivery at runtime, with no synth or deploy error.
    */
   readonly alarmNamePattern: string;
+
+  /**
+   * `Sid` of the statement added to the key's policy. A key encrypting more than one alarm
+   * topic receives one statement per topic, each scoped to its own alarm names, and a
+   * policy should not repeat a `Sid`, so a second topic on the same key needs its own.
+   *
+   * @default 'AllowCloudWatchAlarmsToUseKey'
+   */
+  readonly keyStatementId?: string;
 }
 
 /**
@@ -114,7 +123,7 @@ export function grantCloudWatchAlarmsTopicAccess(
 
   const keyGrant = props.masterKey?.addToResourcePolicy(
     new PolicyStatement({
-      sid: 'AllowCloudWatchAlarmsToUseKey',
+      sid: props.keyStatementId ?? 'AllowCloudWatchAlarmsToUseKey',
       effect: Effect.ALLOW,
       principals: [new ServicePrincipal(CLOUDWATCH_SERVICE_PRINCIPAL)],
       actions: ['kms:Decrypt', 'kms:GenerateDataKey*'],

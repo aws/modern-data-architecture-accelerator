@@ -38,6 +38,9 @@
       "path": "../../../../utilities/ai-helper"
     },
     {
+      "path": "../bedrock-agentcore-evaluation-l3-construct"
+    },
+    {
       "path": "../bedrock-agentcore-gateway-l3-construct"
     },
     {

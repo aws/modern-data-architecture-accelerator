@@ -23,6 +23,7 @@
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
   "devDependencies": {
+    "@aws-mdaa/bedrock-agentcore-evaluation-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-gateway-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-harness-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-memory-l3-construct": "1.10.1",
@@ -56,6 +57,7 @@
     "typescript-json-schema": "0.68.0"
   },
   "peerDependencies": {
+    "@aws-mdaa/bedrock-agentcore-evaluation-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-gateway-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-harness-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-memory-l3-construct": "1.10.1",
@@ -80,6 +82,7 @@
   },
   "dependencies": {
     "@aws-mdaa/ai-helper": "1.10.1",
+    "@aws-mdaa/bedrock-agentcore-evaluation-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-gateway-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-harness-l3-construct": "1.10.1",
     "@aws-mdaa/bedrock-agentcore-memory-l3-construct": "1.10.1",

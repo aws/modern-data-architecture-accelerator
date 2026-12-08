@@ -28,6 +28,7 @@
 
 - Added `memories` for AgentCore Memory, with semantic, summary, user preference and episodic strategies, explicit event and record expiry, and access and erasure roles. See [AgentCore memories](packages/apps/ai/bedrock-builder-app/README.md#agentcore-memories).
 - Added optional `tier` (`CLASSIC` or `STANDARD`) and `crossRegionProfileId` to guardrails, to opt in to the Standard safeguard tier, which adds language support and prompt leakage detection through a cross-Region guardrail profile. A Standard-tier guardrail publishes its profile ID to SSM as `guardrail/<name>/profile-id`. See [Guardrail safeguard tier](packages/apps/ai/bedrock-builder-app/README.md#guardrail-safeguard-tier).
+- Added `evaluators`, `onlineEvaluations` and `evaluationAlarms` for AgentCore Evaluations: custom evaluators, continuous evaluation of an agent's sampled traffic with a role scoped to its log group, score alarms, and a no-scores alarm that is on by default. Editing a custom evaluator replaces it. See [AgentCore evaluations](packages/apps/ai/bedrock-builder-app/README.md#agentcore-evaluations).
 - Added `enforce` to a harness `guardrail`, refusing the harness's model calls that do not name the guardrail. On by default; `enforce: false` leaves the guardrail advisory. `Upgrade impact:` a harness with a guardrail starts refusing model calls that do not name it, and one with a referenced `role` fails synth until it sets `enforce`. See [Mandatory harness guardrail](packages/apps/ai/bedrock-builder-app/README.md#mandatory-harness-guardrail).
 
 #### DataOps Aurora Module

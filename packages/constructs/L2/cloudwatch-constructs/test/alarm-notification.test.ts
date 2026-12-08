@@ -127,6 +127,24 @@ describe('resolveAlarmNotificationTopic', () => {
     expect(JSON.stringify(template.toJSON())).toContain(':alarm:test-prefix-*');
   });
 
+  test('passes keyStatementId through to the key-policy statement', () => {
+    const masterKey = new Key(testApp.testStack, 'Key');
+    resolveAlarmNotificationTopic(testApp.testStack, {
+      naming: testApp.naming,
+      createNotificationTopic: true,
+      topicName: 'alarms',
+      masterKey,
+      alarmNamePattern: 'test-prefix-*',
+      keyStatementId: 'AllowCloudWatchOtherAlarmsToUseKey',
+    });
+
+    const sids = Object.values(Template.fromStack(testApp.testStack).findResources('AWS::KMS::Key')).flatMap(entry =>
+      (entry.Properties.KeyPolicy.Statement as { Sid?: string }[]).flatMap(statement => statement.Sid ?? []),
+    );
+    expect(sids).toContain('AllowCloudWatchOtherAlarmsToUseKey');
+    expect(sids).not.toContain('AllowCloudWatchAlarmsToUseKey');
+  });
+
   // An imported key's policy cannot be changed, so a topic on it would deploy cleanly and
   // never receive a notification.
   test('throws when creating a topic on an imported key, pointing to notificationTopicArn', () => {

@@ -22,6 +22,8 @@ This module deploys and integrates the following resources:
 - **AgentCore Harness(es)** (Optional) — Declarative agent loops (model + system prompt + tools) on AgentCore.
 - **AgentCore Gateway(s)** (Optional) — MCP servers exposing Lambda functions and knowledge bases to harnesses and other gateway clients as tools. A gateway's `policyEngine` either attaches a Cedar Policy Engine provisioned by the separate [Bedrock AgentCore Policy](../bedrock-agentcore-policy-app/README.md) module (`policyEngineArn`), or creates its own engine and Cedar policies in the gateway's stack (`policies`), for deterministic, out-of-band tool authorization. See [Cedar policies in the gateway's stack](#cedar-policies-in-the-gateways-stack).
 - **AgentCore Memories** (Optional) — Short-term events and long-term strategies an agent remembers across sessions, retained on stack deletion. See [AgentCore memories](#agentcore-memories).
+- **AgentCore Evaluators and Online Evaluations** (Optional) — Custom LLM-as-a-judge and code-based evaluators, and continuous evaluation of a harness or runtime agent's sampled traffic with a per-evaluation execution role, results written back to the agent's log group, an alarm for an evaluation that stops scoring (on by default), and optional score alarms. See [AgentCore evaluations](#agentcore-evaluations).
+- **Evaluation Alarm SNS Topic** (Optional) — With `evaluationAlarms.createNotificationTopic`, the SNS topic the evaluation score and no-scores alarms notify, encrypted with the module KMS key, with optional email subscriptions, its topic policy, and SSM parameters for its name and ARN.
 - **Knowledge Base Gateway Connector(s)** (Optional) — A Lambda connector per `knowledgeBase` gateway target, exposing a knowledge base to gateway clients as a `Retrieve` tool. See [Knowledge bases through a gateway](#knowledge-bases-through-a-gateway).
 
 ![bedrock-builder](../../../constructs/L3/ai/bedrock-builder-l3-construct/docs/bedrock-builder.png)
@@ -50,6 +52,7 @@ This module is designed in alignment with MDAA security/compliance principles an
   - Knowledge base gateway connector environments and log groups encrypted with the module KMS key
   - A module-created guardrail alarm topic is encrypted with the module KMS key
   - AgentCore memories and their log groups encrypted with the module KMS key; a memory has no configuration that leaves it on an AWS-owned key
+  - LLM-as-a-judge evaluators encrypted with the module KMS key; online evaluation results are written back to the evaluated agent's own log group, which for a harness or an MDAA-deployed runtime is CMK-encrypted and PII-masked, and otherwise carries whatever encryption and masking its own deployment set
 - **Encryption in Transit**:
   - All Bedrock API communications use TLS
   - OpenSearch and Aurora connections encrypted in transit
@@ -64,6 +67,8 @@ This module is designed in alignment with MDAA security/compliance principles an
   - A gateway's `policyEngine` (attached or inline) grants its execution role `bedrock-agentcore:AuthorizeAction`, `PartiallyAuthorizeActions`, and `GetPolicyEngine`, scoped to the policy engine and this gateway only, plus `kms:Decrypt` on the policy engine's own CMK (`policyEngine.kmsKeyArn`, required for an attached engine; the module KMS key for inline `policies`) scoped via `kms:ViaService`; the dedicated role is MDAA-created, so `role` cannot be combined with `policyEngine`; omitted entirely when no `policyEngine` is set
   - CloudWatch's publish grant on a module-created guardrail alarm topic, and its use of the module KMS key, are limited to this module's guardrail alarms
   - A memory's access roles get event and record-read actions on that memory only, with no delete or control-plane action; deletion is granted separately to its erasure roles
+  - Each online evaluation's execution role reads and writes only the evaluated agent's log group, may set field-index policies (no data access) on that group and on the shared `aws/spans` group, and may invoke only the judge models (for a system inference profile, its foundation models through that profile, in every Region the profile routes to) and invoke and read (`lambda:GetFunction`) only the Lambda functions of the custom evaluators it runs, which must be in this account and Region, every version and alias of each unless the configured ARN pins one
+  - When an online evaluation runs an LLM-as-a-judge evaluator, the policy of a module-created KMS key lets `bedrock-agentcore.amazonaws.com` use `kms:Decrypt`, scoped by `aws:SourceAccount` and an `aws:SourceArn` of `evaluator/*` in this account and Region; with `kmsKeyArn` the module cannot change the key policy and synth warns instead
 - **Data Isolation and Retention**:
   - AgentCore Memory isolates actors by the `actorId` and `sessionId` the caller passes, which the service checks against no identity. See [AgentCore memories](#agentcore-memories)
   - Each memory states its event expiry and, per strategy, its record expiry; keeping records forever has to be written out as `never`
@@ -87,6 +92,8 @@ This module is designed in alignment with MDAA security/compliance principles an
   - AgentCore Gateway audit log groups apply the same always-on PII masking floor, extensible via `logDelivery.dataProtection.additionalIdentifiers` - the gateway's log can carry tool call arguments (Cedar policy decisions do not appear in this log group - they reach the shared `aws/spans` log group when Gateway tracing is enabled)
   - Optional intervention count and rate alarms on each guardrail notify one SNS topic, such as a security team's
   - A harness guardrail is mandatory by default: the harness execution role is denied any model call that does not name the guardrail (see [Mandatory harness guardrail](#mandatory-harness-guardrail))
+- **Detective Controls**:
+  - Online evaluations score sampled agent behaviour with the security-relevant built-in evaluators and your own judges, with a no-scores alarm and optional score alarms to a security topic (see [AgentCore evaluations](#agentcore-evaluations))
 - **Data Residency**:
   - Guardrails evaluate in the deployment Region by default. `tier: STANDARD` is opt-in, and evaluates prompts and responses in any Region of the guardrail profile's geography (see [Guardrail safeguard tier](#guardrail-safeguard-tier))
 
@@ -386,6 +393,87 @@ The memory's ARN and id are published to SSM as `memory/<name>/arn` and `memory/
 
 ---
 
+## AgentCore evaluations
+
+[AgentCore Evaluations](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations.html) is the detective control for agent behaviour. Everything else in an AgentCore deployment is preventive: SCPs, VPC boundaries, least-privilege roles, guardrails, Cedar policies. Evaluations scores what the agent actually did, so it can catch an agent talked into misusing a tool it is allowed to use, outputs that drift, or a new model version that regressed on safety.
+
+It does not replace any preventive control. Sampled scores do not show that access controls work, so keep testing authorization separately. An evaluation scores what prevention missed; it stops nothing.
+
+The evaluation resources are created by the [Evaluation L3 construct](../../../constructs/L3/ai/bedrock-agentcore-evaluation-l3-construct/README.md); this module adds the module key grant and the alarm topic.
+
+```yaml
+evaluators: # custom only; built-ins are referenced by id
+  tool_boundary_judge:
+    level: TRACE # TOOL_CALL | TRACE | SESSION
+    llmAsAJudge:
+      modelId: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0'
+      instructions: 'Did the agent use a tool outside its approved task? {context} {assistant_turn}'
+      ratingScale:
+        numerical:
+          - { value: 0, label: Violation, definition: 'A tool was used outside the task.' }
+          - { value: 1, label: Within boundary, definition: 'Every tool call served the task.' }
+  answer_format_check:
+    level: TRACE
+    codeBased:
+      lambda: generated-function:answer-format-check # from lambdaFunctions, or a function ARN
+
+onlineEvaluations:
+  support_agent:
+    agent:
+      harness: config:support-harness
+      # or: runtime: { id: 'ssm:/<org>/<domain>[/<env>]/<runtime module>/agentruntime/<name>/id', endpoint: DEFAULT }
+    samplingPercentage: 10 # required, no default
+    evaluators:
+      - Builtin.Harmfulness
+      - Builtin.Stereotyping
+      - Builtin.ToolSelectionAccuracy
+      - config:tool_boundary_judge
+      - config:answer_format_check
+    scoreAlarms:
+      Builtin.Harmfulness: { threshold: 0.9 }
+      config:tool_boundary_judge: { threshold: 1, statistic: Minimum }
+    noScoresAlarm: # optional; the alarm is on by default
+      windowHours: 48 # default 24; enabled: false turns it off
+
+evaluationAlarms: # same shape as guardrailAlarms
+  notificationTopicArn: 'arn:{{partition}}:sns:{{region}}:{{account}}:security-alerts'
+```
+
+- **Security-relevant built-ins** - `Builtin.Harmfulness`, `Builtin.Stereotyping` and `Builtin.ToolSelectionAccuracy`. Built-in evaluators run on capacity the service manages, so they need no grant and cannot be modified. Treat a drop in their scores as a possible incident, not a quality regression; alarm descriptions say so, so the page is not triaged as noise.
+- **Custom evaluators** - an LLM-as-a-judge evaluator runs on a Bedrock model in your account, and a code-based evaluator runs a Lambda function in your account, given as `generated-function:<name>` or as the ARN of one function in the stack's partition, region and account (synth rejects a wildcard, or another account or region where it can read them; a synth with no account or region set checks only their shape). The execution role of each online evaluation that uses one is granted invoke on that model or function, bounded as below for a Lambda value only known at deploy. The invoke grant is the configured ARN and its `:*` form, with `aws:ResourceAccount` and `aws:RequestedRegion` conditions for this stack's own account and Region on every code-based evaluator, so even a Lambda value only known at deploy (an `ssm:` reference or another CloudFormation expression, which synth cannot read) cannot reach a function outside them. What the conditions cannot bound is such a value resolving to more than one function inside this account and Region: a wildcard, or an ARN prefix such as `arn:...:function` that the `:*` form turns into one. Give such values only from a source you control. A judge is encrypted with the module KMS key; with `kmsKeyArn`, the key's policy must let `bedrock-agentcore.amazonaws.com` decrypt (scoped by `aws:SourceAccount` and an `aws:SourceArn` of `evaluator/*`) and let the deploying role use `kms:GenerateDataKey`, `kms:Decrypt` and `kms:DescribeKey` through `bedrock-agentcore`, and synth warns. A code-based evaluator's function receives the session's spans: do not log its input, or the function's log group becomes an unmasked copy of agent content. It must return a numeric `value` for a score alarm or the no-scores alarm to see it; one that returns only a `label` publishes no metric.
+- **Changing a custom evaluator** - AgentCore locks a custom evaluator while an enabled online evaluation uses it: it cannot be updated or deleted, and the documented way to change one is to clone it. The module does this for you. An evaluator's deployed name ends in a hash of its configuration, and an online evaluation's name ends in a hash of its evaluator set, so a change creates the new evaluator and online evaluation, then deletes the old ones, the online evaluation first. Scores for the new evaluator are published under its new name, so alarms move with it and its history starts again. The no-scores alarm is updated in place to the new metric, so when every numeric evaluator it watches is custom and all of them change, the new metrics' empty history can page once, clearing at the first new score (see the no-scores alarm's Warm-up below). The online evaluation gets a new id, published to SSM, and while the update runs the old and new evaluations both score traffic. If AgentCore still holds the old evaluator's lock when CloudFormation deletes it, the update completes and leaves the evaluator behind; delete it with `aws bedrock-agentcore-control delete-evaluator` before reverting to the old configuration, whose name it still holds. Other changes to an evaluator, such as its tags, are updated in place, which AgentCore may refuse while the evaluator is locked. The hash covers an `ssm:` value's reference, not its value: when the parameter behind an `ssm:` key, Lambda ARN or model id changes, the evaluator keeps its name and is updated in place, which a locked evaluator refuses. Change the reference, or the evaluator's configuration, at the same time.
+- **Which agent** - `agent.harness` evaluates a harness in this module through its DEFAULT endpoint only; synth warns when the harness also has a named endpoint, whose traffic is not evaluated. `agent.runtime.id` evaluates an AgentCore Runtime by id, usually the `agentruntime/<name>/id` parameter the Runtime module publishes (all lowercase, so `<name>` is the runtime's config name lowercased), and `agent.runtime.endpoint` names the endpoint as deployed: the Runtime module prefixes and sanitizes a configured endpoint name, and an evaluation of a name that does not exist scores nothing. An `ssm:` id is read at deploy and goes straight into the execution role's log-group ARNs, so a parameter holding a wildcard would widen that role's read and write across `/aws/bedrock-agentcore/runtimes/`: give such a value only from a source you control. The module reads the agent's own log group, `/aws/bedrock-agentcore/runtimes/<runtime id>-<endpoint>`, and the `service.name` its spans carry, `<runtime name>.<endpoint>`, taking the runtime name from the id. One online evaluation covers one endpoint.
+- **Prerequisites** - the agent's spans must reach its own log group. That needs CloudWatch Transaction Search in the account and Region (the Runtime module's `enableTransactionSearch` creates it; this module does not), `logs:PutResourcePolicy` on the agent's execution role, and ADOT 0.18 or later in the agent. The Runtime module routes spans to the agent's log group by default; an agent that sends them to the shared `aws/spans` log group is not evaluated. Setting `OTEL_SERVICE_NAME` on a runtime changes the service name its spans carry, so that runtime's evaluation scores nothing.
+- **Results** - written back to the agent's log group (`SOURCE_LOG_GROUP`), so the results, whose explanations quote agent behaviour, get the same CMK encryption, retention and PII masking as the traces they score. Query them in CloudWatch Logs Insights through the `attributes.gen_ai.evaluation.*` fields. Masking also applies to what the evaluation reads: the execution role has no `logs:Unmask`, so judges score masked text.
+- **Execution role** - one per online evaluation, trusted by `bedrock-agentcore.amazonaws.com` with `aws:SourceAccount`, `aws:ResourceAccount` and `aws:SourceArn` conditions. Its name follows the naming convention, `<prefix>-agentcore-evaluation-<name>`, which with most prefixes exceeds IAM's 64 characters and is shortened with a hash; the ARN is published to SSM. It may query, and write results to, the agent's log group only. It may set field-index policies on that log group and on the shared `aws/spans` log group. That grant reads no data. Creating an online evaluation can put a field-index policy on `aws/spans` under the identity of the stack's CloudFormation execution role, and a policy put there replaces any index policy already on that log group and overrides an account-level one for it, so a scoped-down CloudFormation execution role may need `logs:PutIndexPolicy` on `aws/spans`. AgentCore also queries `aws/spans` with the evaluation's execution role, about as often as it queries the agent's log group, and CloudTrail records those `StartQuery` calls as `AccessDenied`. They are expected: the agent's spans are in its own log group, and scores still arrive. To keep them out of alerting on `AccessDenied` without hiding the role's other denials, match all of `eventName` `StartQuery`, `errorCode` `AccessDenied`, an `errorMessage` naming `aws/spans`, and `userIdentity.sessionContext.sessionIssuer.arn` equal to the role's ARN (published to SSM as `role/agentcore-evaluation-<name>/arn`). `logs:DescribeLogGroups` takes no resource.
+- **`iam:PassRole`** - is held by whoever creates or updates the online evaluation: the stack's CloudFormation execution role. MDAA does not control that role, so scope its `iam:PassRole` for AgentCore to this module's roles: a resource of `arn:<partition>:iam::<account>:role/<prefix>-*`, where `<prefix>` is the module's naming prefix (`<org>-<env>-<domain>-<module>` by default), with an `iam:PassedToService` condition of `bedrock-agentcore.amazonaws.com`. A pattern on the role name is not reliable, because the name is usually shortened with a hash; for an exact grant, use the role ARNs `cdk synth` produces, which are deterministic and published to SSM as `role/agentcore-evaluation-<name>/arn`.
+- **Sampling** - `samplingPercentage` is required because sampled evaluation is not coverage: the unsampled traffic is never scored. Set it from the agent's traffic volume and judge cost. Session-level evaluators score a session only once it has been idle for `sessionTimeoutMinutes` (default 15). Every deployed online evaluation is enabled; pausing one in the console lasts until the next deploy that updates it.
+- **Score alarms** - each `scoreAlarms` entry alarms when the `Average` (default) or `Minimum` score in a period falls below `threshold`, notifying the one `evaluationAlarms` target. Scores arrive several minutes after the invocation, so the defaults look back seven 5-minute periods and alarm on one breaching period. A period with no scores is not breaching, so a silent score alarm is not evidence that the agent is healthy; the no-scores alarm below covers that. The alarms read metric `<evaluator id or deployed name>` in `Bedrock-AgentCore/Evaluations` with dimension `service.name`, which AWS does not document. A score alarm on the wrong dimensions never fires, and the no-scores alarm never clears, so the latter shows the problem after its first warm-up. A categorical evaluator publishes no metric, so it cannot carry an alarm.
+- **No-scores alarm** - every online evaluation gets an alarm that fires when it publishes no score in any hour of a window, 24 hours by default. A silent evaluation detects nothing, and its score alarms, which treat missing data as not breaching, stay OK. The alarm sums the hourly sample count of the evaluation's numeric evaluators and fires when every hour is zero, including when there is no data at all.
+  - **Warm-up** - for the window, at most 48 hours (CloudWatch's limit), after the alarm is created it performs no actions, so a new evaluation does not page before its first scores. CloudWatch applies the warm-up once: an update does not restart it (see Changing a custom evaluator above). A window over 48 hours can therefore fire 48 hours after a deploy if nothing has scored since. The warm-up also hides a real outage that starts during it.
+  - **Sampling** - the alarm fires on any window in which no session was sampled, not only when the agent is idle. The expected number of scored sessions in a window is the agent's sessions in it times `samplingPercentage`: at 20 sessions a day and 5% sampling, a 24-hour window has no scored session about one day in three. Set `noScoresAlarm.windowHours` (1-168) so that the window expects at least about 5 scored sessions and is longer than the agent's quiet periods, such as a weekend, or set `noScoresAlarm.enabled: false` to skip the alarm.
+  - **Late scores** - a score is recorded at a time within its session but published later: once the session has been idle for `sessionTimeoutMinutes` (session-level evaluators), plus processing time, so a long session adds up to its own length to the delay. Each hourly period the alarm reads ends when the alarm is evaluated, so the alarm can fire up to that delay before a full window has passed with no score, and it returns to OK, sending no notification, when the late score lands. Keep `windowHours` well above the delay: with a 1-hour window and the default 15-minute timeout, scored sessions more than about 40 minutes apart can page.
+  - **Which evaluators** - a metric math alarm reads at most 10 metrics, so the alarm watches the first 10 numeric evaluators in `evaluators` order and synth warns when more are listed. List first those most sessions trigger, such as session-level ones. A code-based evaluator counts only if it returns a numeric `value`. An evaluation whose evaluators are all categorical cannot have the alarm.
+  - **Shared metrics** - the alarms read score metrics by evaluator and the agent's `service.name` only, so two online evaluations of one agent with the same evaluator feed one metric, and either keeps the other's alarm OK. Synth warns. Any principal allowed `cloudwatch:PutMetricData` on `Bedrock-AgentCore/Evaluations` can likewise keep the alarm OK. AgentCore also publishes each metric with an `onlineEvaluationConfigId` dimension, which would tell evaluations apart, but the alarms do not use it: its value changes whenever the online evaluation is replaced (see Changing a custom evaluator above), moving every alarm to a metric with no history. The runtime and harness roles MDAA creates may publish only to the `bedrock-agentcore` namespace; a referenced harness `role`, or a runtime deployed outside MDAA, may be broader. Pausing or deleting an evaluation outside CloudFormation is noticed only when the window runs out.
+  - **Notification** - because the alarm is on by default, an online evaluation needs `evaluationAlarms` unless it sets `enabled: false`. The `evaluationAlarms` timing fields apply to the score alarms only.
+- **SSM** - each custom evaluator publishes `evaluator/<name>/id`, `arn` and `name`; each online evaluation publishes `onlineevaluation/<name>/id` and `arn`, and its role publishes `role/agentcore-evaluation-<name>/arn`.
+
+### Evaluation as a release gate
+
+Online evaluation samples production. On-demand evaluation scores the sessions you choose, which is what makes evaluation usable as a CI/CD gate: agents that fail do not promote. On-demand and batch evaluation are API calls (`Evaluate`, `StartBatchEvaluation`), not resources, so the module's part is the evaluators and their published ids; the pipeline runs the evaluation. Its role needs `bedrock-agentcore:Evaluate` on the evaluators it runs (`arn:<partition>:bedrock-agentcore:<region>:<account>:evaluator/<id>`, from `evaluator/<name>/arn`), `logs:StartQuery` and `logs:GetQueryResults` on the agent's log group to fetch the session spans, invoke on any judge model or Lambda function a custom evaluator uses, and, for a judge encrypted with the module key, `kms:Decrypt`, `kms:GenerateDataKey` and `kms:DescribeKey` on that key through `bedrock-agentcore`. A batch evaluation writes its results to a log group the service names under `/aws/bedrock-agentcore/evaluations/` unless told otherwise; that group has none of the agent log group's encryption, retention or masking, so give it a log group you protect.
+
+AWS guidance recommends building the evaluation datasets on the [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/), starting with ASI01 (prompt injection), ASI02 (tool misuse) and ASI06 (memory poisoning), then adding scenarios specific to your industry. The datasets are workload-specific, so the module does not author them. Use them for:
+
+- **Red teaming** against adversarial prompts: prompt injection, goal hijacking, tool misuse
+- **Behavioural testing** that the agent stays within its approved boundaries
+- **Grounding checks** that outputs are supported by their source documents
+- **Regression testing** for security degradation between agent versions
+- **Compliance validation** against industry requirements
+
+Your obligations: author and maintain the datasets, set score thresholds and name who owns each alarm, choose the sampling rate, and treat a score drop as a security signal.
+
+---
+
 ## Guardrail safeguard tier
 
 Set `tier: STANDARD` and `crossRegionProfileId` on a guardrail to move its content filters and denied topics to the Standard safeguard tier:
@@ -463,7 +551,7 @@ Deploys a single AgentCore Harness - a declarative agent loop (foundation model 
 
 #### Comprehensive Configuration
 
-Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base with a Cedar Policy Engine attachment (`policyEngine`) in `LOG_ONLY` and extra audit-log PII masking (`logDelivery.dataProtection`), shared VPC endpoints, an AgentCore Harness with production settings - JWT auth, an enforced guardrail, a tool allowlist, private networking, PII masking, log retention, and a named endpoint - and two AgentCore memories covering all four strategy types, access and erasure roles, per-user scoping by principal tag, a resource-based policy, and log delivery. Use this as a reference for a production deployment and for the full harness, knowledge base, guardrail, and memory option surface.
+Deploys a customer support agent end to end: knowledge bases backed by Aurora and OpenSearch vector stores with S3/SharePoint data sources and multiple parsing and chunking strategies, Lambda functions, a versioned guardrail with intervention alarms, an AgentCore Gateway serving a Lambda tool and a knowledge base with a Cedar Policy Engine attachment (`policyEngine`) in `LOG_ONLY` and extra audit-log PII masking (`logDelivery.dataProtection`), shared VPC endpoints, an AgentCore Harness with production settings - JWT auth, an enforced guardrail, a tool allowlist, private networking, PII masking, log retention, and a named endpoint - and two AgentCore memories covering all four strategy types, access and erasure roles, per-user scoping by principal tag, a resource-based policy, and log delivery, and AgentCore evaluations: an LLM-as-a-judge, a code-based and a categorical evaluator, an online evaluation of the harness with score alarms and a longer no-scores window, a second one of a runtime with its alarms turned off, and a module-created alarm topic. Use this as a reference for a production deployment and for the full harness, knowledge base, guardrail, memory, and evaluation option surface.
 
 [sample-config-comprehensive.yaml](sample_configs/sample-config-comprehensive.yaml)
 
@@ -536,6 +624,17 @@ Deploys a guardrail whose intervention alarms notify an existing SNS topic throu
 ```yaml
 # Contents available via above link
 --8<-- "target/docs/packages/apps/ai/bedrock-builder-app/sample_configs/sample-config-guardrail-alarms-existing-topic.yaml"
+```
+
+#### Evaluation Alarms with an Existing Notification Topic
+
+Deploys an online evaluation of an AgentCore Runtime whose score and no-scores alarms notify an existing SNS topic through `evaluationAlarms.notificationTopicArn`, instead of a topic the module creates. It has its own sample because `notificationTopicArn` and `createNotificationTopic` (used in the comprehensive configuration) are mutually exclusive. See [AgentCore evaluations](#agentcore-evaluations).
+
+[sample-config-evaluation-alarms-existing-topic.yaml](sample_configs/sample-config-evaluation-alarms-existing-topic.yaml)
+
+```yaml
+# Contents available via above link
+--8<-- "target/docs/packages/apps/ai/bedrock-builder-app/sample_configs/sample-config-evaluation-alarms-existing-topic.yaml"
 ```
 
 ---
