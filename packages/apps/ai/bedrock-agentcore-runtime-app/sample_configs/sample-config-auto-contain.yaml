@@ -1,7 +1,8 @@
 # Bedrock AgentCore Runtime that contains itself when its execution role is denied
 # a call to a service the agent has no business calling, after two people approve.
 # Demonstrates containment.autoContain with a custom event source list, two
-# required approvers, and an alarms topic that carries each match.
+# required approvers, and an alarms topic that carries each match. For the
+# GuardDuty and alarm signals, see sample-config-auto-contain-signals-only.yaml.
 #
 # Prerequisite: a CloudTrail trail in this account and Region logging read and
 # write management events. Without one, the rule deploys cleanly and never fires.

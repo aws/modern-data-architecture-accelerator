@@ -142,12 +142,57 @@
             },
             "type": "object"
         },
+        "AutoContainAlarmProperty": {
+            "additionalProperties": false,
+            "description": "A CloudWatch alarm whose change to the ALARM state starts `contain`.\n\nUse cases: a DNS Firewall block alarm forwarded from a central networking account\n\nAWS: EventBridge `account` and `detail.alarmName` exact match, with `detail.state.value` ALARM\n\nValidation: Required account and alarmName",
+            "properties": {
+                "account": {
+                    "description": "The 12-digit ID of the account the alarm is raised in: the runtime's own account, or the account that\nforwards the alarm's state changes to the runtime account's default event bus.\n\nUse cases: a central networking or security account, the runtime's own account\n\nAWS: EventBridge `account` exact match\n\nValidation: Required; String; 12 digits",
+                    "pattern": "^\\d{12}$",
+                    "type": "string"
+                },
+                "alarmName": {
+                    "description": "The exact name of the alarm. A VPC-scoped alarm, such as one on DNS Firewall blocks, contains every\nruntime that names it. Matched in every Region the account forwards it from.\n\nUse cases: a DNS Firewall block alarm, an alarm on the agent's own metrics\n\nAWS: EventBridge `detail.alarmName` exact match\n\nValidation: Required; String; non-empty",
+                    "minLength": 1,
+                    "type": "string"
+                }
+            },
+            "required": [
+                "account",
+                "alarmName"
+            ],
+            "type": "object"
+        },
+        "AutoContainGuardDutyProperty": {
+            "additionalProperties": false,
+            "description": "GuardDuty findings that start `contain`: those about the runtime's execution role at or above a severity.\n\nUse cases: containing on High-severity findings only, or on Medium ones as well\n\nAWS: EventBridge `detail.severity` numeric match on GuardDuty findings\n\nValidation: Optional; omit minSeverity for 7 (High)",
+            "properties": {
+                "minSeverity": {
+                    "default": 7,
+                    "description": "Lowest GuardDuty severity that starts `contain`. GuardDuty rates findings from 1 to 10: Low below 4,\nMedium from 4, High from 7 and Critical from 9. Set 4 to include Medium findings such as\n`UnauthorizedAccess:IAMUser/MaliciousIPCaller`; Low findings never contain by default.\n\nUse cases: containing on High and Critical findings only, including Medium ones\n\nAWS: EventBridge `detail.severity` `>=` numeric match\n\nValidation: Optional; Number; 1 to 10, decimals allowed",
+                    "maximum": 10,
+                    "minimum": 1,
+                    "type": "number"
+                }
+            },
+            "type": "object"
+        },
         "AutoContainProperty": {
             "additionalProperties": false,
-            "description": "Automatic containment on the execution role's own denied calls. MDAA creates an EventBridge rule\nmatching CloudTrail events in which this runtime's execution role was denied a call to a listed service,\ntargeting the `contain` runbook and the alarms topic. Denied read-only calls match too, since most\nreconnaissance is `Describe*`, `List*` and `Get*`.\n\nUse cases: containing a prompt-injected agent that probes its permissions\n\nAWS: EventBridge rule (state `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`), target role, SSM Automation\n\nValidation: Optional; omit eventSources for the default list",
+            "description": "Automatic containment on signals about this runtime. MDAA creates one EventBridge rule per signal, each\nstarting the `contain` runbook with `SkipIfContained` and the shared `approvers` and `minRequiredApprovals`,\nand notifying the alarms topic:\n- `deniedCalls` (on by default): CloudTrail events in which this runtime's execution role was denied a call\n  to a listed service. Denied read-only calls match too, since most reconnaissance is `Describe*`, `List*`\n  and `Get*`.\n- `guardDuty`: GuardDuty findings at or above a severity whose access key belongs to the execution role.\n- `alarms`: one rule per named CloudWatch alarm entering the ALARM state in a named account.\n\nUse cases: containing a prompt-injected agent that probes its permissions, containing on GuardDuty findings\nabout the agent's credentials, containing on an alarm forwarded to the runtime's account from a central account\n\nAWS: EventBridge rules (the denied-calls rule in state `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`),\ntarget role, SSM Automation\n\nValidation: Optional; at least one signal; omit eventSources for the default list",
             "properties": {
+                "alarms": {
+                    "description": "CloudWatch alarms whose change to the ALARM state starts `contain`, each matched by the account it is\nraised in and its exact name. An alarm in another account reaches this rule only when that account\nforwards it to this account's default event bus and the bus's resource policy allows `events:PutEvents`\nfrom it, which the module does not create. The Region is not matched, so an alarm of that name raised\nin the named account in any Region, and forwarded here, matches. Anyone in the named account who can set\nthe alarm's state can contain the runtime.\n\nUse cases: containing on a DNS Firewall block alarm raised in a central networking account, containing on an alarm\nin the runtime's own account\n\nAWS: one EventBridge rule per entry on `aws.cloudwatch` `CloudWatch Alarm State Change` events\n\nValidation: Optional; AutoContainAlarmProperty[]; 1 to 10 entries, so the shared target role's trust\npolicy, which names every rule, stays within IAM's size limit; no two entries with the same account and\nalarm name",
+                    "items": {
+                        "$ref": "#/definitions/AutoContainAlarmProperty"
+                    },
+                    "maxItems": 10,
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                },
                 "approvers": {
-                    "description": "Principals passed to `contain` as its `Approvers` input, any one of whom must approve before the\ncontainment policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or IAM user names, as\n`aws:approve` accepts them. Approval requests send no notification of their own, so pair this with an\n`alarms` topic. Omit to contain immediately.\n\nUse cases: requiring a human before the outage\n\nAWS: `aws:approve` step in the `contain` Automation runbook\n\nValidation: Optional; String[]; 1 to 10 entries, the `aws:approve` maximum",
+                    "description": "Principals passed to `contain` as its `Approvers` input by every signal's rule, any one of whom must\napprove before the containment policy is attached: IAM role ARNs, assumed-role ARNs, IAM user ARNs or\nIAM user names, as `aws:approve` accepts them. Approval requests send no notification of their own, so\npair this with a topic from the runtime's top-level `alarms` block. Omit to contain immediately.\n\nUse cases: requiring a human before the outage\n\nAWS: `aws:approve` step in the `contain` Automation runbook\n\nValidation: Optional; String[]; 1 to 10 entries, the `aws:approve` maximum",
                     "items": {
                         "type": "string"
                     },
@@ -155,18 +200,27 @@
                     "minItems": 1,
                     "type": "array"
                 },
+                "deniedCalls": {
+                    "default": true,
+                    "description": "Whether the execution role's denied calls to `eventSources` start `contain`. Set `false` to contain only\non `guardDuty` or `alarms`, which drops the denied-calls rule and its CloudTrail-trail prerequisite.\n\nUse cases: containing only on GuardDuty findings or forwarded alarms, accounts without a CloudTrail trail\nlogging management events\n\nAWS: EventBridge rule on CloudTrail `AWS API Call via CloudTrail` events\n\nValidation: Optional; Boolean; `false` requires `guardDuty` or `alarms` and fails synth with\n`eventSources`",
+                    "type": "boolean"
+                },
                 "eventSources": {
                     "default": [
                         "ec2.amazonaws.com",
                         "cloudtrail.amazonaws.com",
                         "guardduty.amazonaws.com"
                     ],
-                    "description": "CloudTrail event sources whose denied calls by the execution role start `contain`. Replaces the\ndefault list rather than extending it. IAM, Organizations and CloudFront events are logged only in\nus-east-1, so listing them fails synth when the stack's Region is known and is another one, and warns\nwhen the Region is unresolved at synth. A source whose service the execution role is granted, by the\nmodule or by `policies`, fails synth, because a call just outside the grant would contain a healthy agent.\n\nUse cases: adding services the agent has no business calling, removing one the agent uses\n\nAWS: EventBridge `detail.eventSource` pattern match\n\nValidation: Optional; String[]; non-empty; each `<service>.amazonaws.com`",
+                    "description": "CloudTrail event sources whose denied calls by the execution role start `contain`, for the `deniedCalls`\nsignal only. Replaces the default list rather than extending it. IAM, Organizations and CloudFront\nevents are logged only in us-east-1, so listing them fails synth when the stack's Region is known and is\nanother one, and warns when the Region is unresolved at synth. A source whose service the execution role\nis granted, by the module or by `policies`, fails synth, because a call just outside the grant would\ncontain a healthy agent.\n\nUse cases: adding services the agent has no business calling, removing one the agent uses\n\nAWS: EventBridge `detail.eventSource` pattern match\n\nValidation: Optional; String[]; non-empty; each `<service>.amazonaws.com`; fails synth with\n`deniedCalls: false`",
                     "items": {
                         "type": "string"
                     },
                     "minItems": 1,
                     "type": "array"
+                },
+                "guardDuty": {
+                    "$ref": "#/definitions/AutoContainGuardDutyProperty",
+                    "description": "Starts `contain` on GuardDuty findings about the execution role: a finding at or above `minSeverity`\nwhose `resource.accessKeyDetails.principalId` starts with the role's unique ID, as an assumed-role session\nof the role does. Findings about other principals in the account never match. Supported only for the\nexecution role the module creates, since a `roleArn` role's ID is not known at synth.\n\nUse cases: containing an agent whose credentials are used from a malicious IP, or behave anomalously\n\nAWS: EventBridge rule on `aws.guardduty` `GuardDuty Finding` events on the account's default bus;\nrequires GuardDuty enabled in the runtime's account and Region\n\nValidation: Optional; AutoContainGuardDutyProperty; fails synth with `roleArn`"
                 },
                 "minRequiredApprovals": {
                     "default": 1,
@@ -868,7 +922,7 @@
             "properties": {
                 "autoContain": {
                     "$ref": "#/definitions/AutoContainProperty",
-                    "description": "Starts `contain` automatically when the execution role is denied a call to a listed service. Opt-in:\nthe presence of the block enables it. A match is an outage: the agent stays contained until someone runs\n`release`, which refuses until the release gate opens (at least about 9 hours with defaults) unless\nforced, so list only services a working agent never calls.\n\nUse cases: automatic containment without cross-account detection wiring, a second signal that names\nthe runtime directly\n\nAWS: EventBridge rule on CloudTrail events -> Systems Manager Automation (`contain`), plus the alarms\nSNS topic when there is one\n\nValidation: Optional; AutoContainProperty; requires containment enabled and a CloudTrail trail\nlogging read and write management events"
+                    "description": "Starts `contain` automatically on a signal about this runtime. Opt-in: the presence of the block enables\nit, and by default its only signal is the execution role being denied a call to a listed service\n(`deniedCalls`). `guardDuty` and `alarms` add GuardDuty findings on the execution role and named\nCloudWatch alarms, including ones forwarded from another account. A match is an outage: the agent stays\ncontained until someone runs `release`, which refuses until the release gate opens (at least about 9 hours\nwith defaults) unless forced, so enable only signals a working agent never trips.\n\nUse cases: automatic containment without cross-account detection wiring, a second signal that names\nthe runtime directly, containing on GuardDuty findings or on an alarm in a central account, such as a DNS Firewall block\n\nAWS: EventBridge rules on CloudTrail events, GuardDuty findings and CloudWatch alarm state changes ->\nSystems Manager Automation (`contain`), plus the alarms SNS topic when there is one\n\nValidation: Optional; AutoContainProperty; requires containment enabled; `deniedCalls` requires a\nCloudTrail trail logging read and write management events"
                 },
                 "enabled": {
                     "default": true,

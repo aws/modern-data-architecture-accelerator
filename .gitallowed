@@ -7,6 +7,10 @@
 222222222222
 333333333333
 
+# AWS documentation example account IDs, used as placeholder alarm accounts in agentcore auto-contain samples and tests
+111122223333
+444455556666
+
 # AWS DLC (Deep Learning Container) image repository account IDs per region
 # Used in SageMaker model deployments - these are public AWS-owned accounts
 626614931356

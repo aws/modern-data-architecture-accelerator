@@ -37,12 +37,16 @@ import { Effect, ManagedPolicy, PolicyDocument, PolicyStatement, ServicePrincipa
 import { ResourcePolicy } from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import {
+  AutoContainDeniedCallsSignal,
   resolveAutoContainEventSources,
+  resolveAutoContainGuardDutyMinSeverity,
   RuntimeAutoContainment,
+  validateAutoContainAlarms,
   validateAutoContainApprovers,
   validateAutoContainMinApprovals,
   validateAutoContainPolicyOverlap,
   validateAutoContainRegion,
+  validateAutoContainSignals,
 } from './auto-containment';
 import {
   AGENTCORE_DEFAULT_MAX_LIFETIME_SECONDS,
@@ -1334,6 +1338,7 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
         autoContain: props.containment.autoContain,
         containment: this.containment,
         executionRoleArn: this.getRoleArn(runtimeRole),
+        executionRoleId: runtimeRole instanceof MdaaRole ? runtimeRole.roleId : undefined,
         executionRoleGrantedActions: grantedActions,
         notificationTopic,
       });
@@ -1962,9 +1967,10 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
   }
 
   /**
-   * Validates `containment.autoContain` and creates its rule. Fails synth on an event source the rule could
-   * never see or one the execution role is granted, or approvals `aws:approve` would refuse, and warns where
-   * the rule works but a human may not hear of a match.
+   * Validates `containment.autoContain` and creates its rules. Fails synth on a block that starts `contain` on
+   * nothing, a denied-calls event source the rule could never see or one the execution role is granted, a
+   * GuardDuty signal on a referenced role, alarms a rule could never match, or approvals `aws:approve` would
+   * refuse, and warns where a rule works but a human may not hear of a match.
    */
   private createAutoContainment(
     props: BedrockAgentcoreRuntimeL3ConstructProps,
@@ -1972,50 +1978,77 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
       autoContain: AutoContainProperty;
       containment: RuntimeContainment;
       executionRoleArn: string;
+      /** Unique ID of the created execution role; undefined for a `roleArn` role. */
+      executionRoleId?: string;
       /** Actions the created execution role is granted; undefined for a `roleArn` role. */
       executionRoleGrantedActions?: string[];
       notificationTopic?: ITopic;
     },
   ): RuntimeAutoContainment {
-    const { minRequiredApprovals } = inputs.autoContain;
+    const { autoContain } = inputs;
+    validateAutoContainSignals(autoContain, { referencedExecutionRole: inputs.executionRoleId === undefined });
     // aws:approve matches approvers as given, so surrounding spaces from the config are not passed on.
-    const approvers = inputs.autoContain.approvers?.map(approver => approver.trim());
-    const eventSources = resolveAutoContainEventSources(inputs.autoContain.eventSources);
-    if (inputs.executionRoleGrantedActions) {
-      validateAutoContainPolicyOverlap(eventSources, inputs.executionRoleGrantedActions);
-    }
+    const approvers = autoContain.approvers?.map(approver => approver.trim());
     validateAutoContainApprovers(approvers);
-    validateAutoContainMinApprovals(approvers, minRequiredApprovals);
-    this.addAutoContainWarnings(
-      props,
-      validateAutoContainRegion(eventSources, Stack.of(this).region),
-      inputs.notificationTopic,
-    );
+    validateAutoContainMinApprovals(approvers, autoContain.minRequiredApprovals);
+    validateAutoContainAlarms(autoContain.alarms);
+    const deniedCalls =
+      autoContain.deniedCalls === false ? undefined : this.resolveAutoContainDeniedCalls(autoContain, inputs);
+    const guardDuty =
+      autoContain.guardDuty && inputs.executionRoleId
+        ? {
+            executionRoleId: inputs.executionRoleId,
+            minSeverity: resolveAutoContainGuardDutyMinSeverity(autoContain.guardDuty.minSeverity),
+          }
+        : undefined;
+    this.addAutoContainWarnings(props, deniedCalls, inputs.notificationTopic);
 
     return new RuntimeAutoContainment(this, 'AutoContainment', {
       naming: this.props.naming,
       createParams: this.props.createParams,
       createOutputs: this.props.createOutputs,
       runtimeName: props.agentRuntimeName,
-      executionRoleArn: inputs.executionRoleArn,
-      eventSources,
+      deniedCalls,
+      guardDuty,
+      alarms: autoContain.alarms,
       approvers,
-      minRequiredApprovals,
+      minRequiredApprovals: autoContain.minRequiredApprovals,
       containment: inputs.containment,
       notificationTopic: inputs.notificationTopic,
     });
   }
 
   /**
-   * Warns about what `autoContain` cannot check or do at synth: us-east-1-only sources in a Region not known
-   * yet, nobody to notify, an imported topic whose key policy MDAA cannot change, and a referenced role
-   * shared with other users.
+   * Resolves the denied-calls signal's event sources and fails synth on one the rule could never see or one
+   * the execution role is granted. Returns the us-east-1-only sources too, when the Region is unresolved at
+   * synth, so the caller can warn.
+   */
+  private resolveAutoContainDeniedCalls(
+    autoContain: AutoContainProperty,
+    inputs: { executionRoleArn: string; executionRoleGrantedActions?: string[] },
+  ): AutoContainDeniedCallsSignal & { unresolvedRegionSources: string[] } {
+    const eventSources = resolveAutoContainEventSources(autoContain.eventSources);
+    if (inputs.executionRoleGrantedActions) {
+      validateAutoContainPolicyOverlap(eventSources, inputs.executionRoleGrantedActions);
+    }
+    return {
+      executionRoleArn: inputs.executionRoleArn,
+      eventSources,
+      unresolvedRegionSources: validateAutoContainRegion(eventSources, Stack.of(this).region),
+    };
+  }
+
+  /**
+   * Warns about what `autoContain` cannot check or do at synth: us-east-1-only denied-call sources in a Region
+   * not known yet, nobody to notify, an imported topic whose key policy MDAA cannot change, and denied calls
+   * matched on a referenced role shared with other users.
    */
   private addAutoContainWarnings(
     props: BedrockAgentcoreRuntimeL3ConstructProps,
-    unresolvedRegionSources: string[],
+    deniedCalls?: { unresolvedRegionSources: string[] },
     notificationTopic?: ITopic,
   ): void {
+    const unresolvedRegionSources = deniedCalls?.unresolvedRegionSources ?? [];
     if (unresolvedRegionSources.length > 0) {
       Annotations.of(this).addWarningV2(
         '@aws-mdaa/bedrock-agentcore-runtime:autoContainUsEast1OnlySource',
@@ -2038,7 +2071,9 @@ export class BedrockAgentcoreRuntimeL3Construct extends MdaaL3Construct {
           `MDAA cannot grant for a topic it did not create, or the notifications are dropped.`,
       );
     }
-    if (props.roleArn) {
+    // The containmentReferencedRole warning already says contain stops every user of the role; this one is
+    // about the denied-calls match, which any of those users can trip.
+    if (props.roleArn && deniedCalls) {
       Annotations.of(this).addWarningV2(
         '@aws-mdaa/bedrock-agentcore-runtime:autoContainReferencedRole',
         `containment.autoContain matches denied calls by the referenced execution role ${props.roleArn}, so a ` +

@@ -12,7 +12,8 @@ import { CfnRule, EventField, IRuleTarget, Match, RuleTargetInput } from 'aws-cd
 import { ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { ITopic } from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
-import { RuntimeContainment } from './containment';
+import { createHash } from 'node:crypto';
+import { AutoContainAlarmProperty, AutoContainProperty, RuntimeContainment } from './containment';
 
 /** Event sources the rule matches when `autoContain.eventSources` is omitted: regional services a working agent never calls. */
 export const DEFAULT_AUTO_CONTAIN_EVENT_SOURCES = [
@@ -59,6 +60,12 @@ const AWS_EVENT_SOURCE_PREFIX = 'aws.';
  * `cloudwatch:` actions, `PutMetricData` among them, are recorded under `monitoring.amazonaws.com`.
  */
 const IAM_PREFIX_BY_EVENT_SOURCE_LABEL: { [label: string]: string } = { monitoring: 'cloudwatch' };
+
+const GUARDDUTY_EVENT_SOURCE = 'aws.guardduty';
+const GUARDDUTY_FINDING_DETAIL_TYPE = 'GuardDuty Finding';
+const CLOUDWATCH_EVENT_SOURCE = 'aws.cloudwatch';
+const ALARM_STATE_CHANGE_DETAIL_TYPE = 'CloudWatch Alarm State Change';
+const ALARM_STATE = 'ALARM';
 
 /** Also matches read-only management events, where most reconnaissance lands. */
 const ALL_MANAGEMENT_EVENTS_STATE = 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS';
@@ -220,83 +227,373 @@ export function validateAutoContainPolicyOverlap(eventSources: string[], granted
   }
 }
 
-/** Inputs for {@link RuntimeAutoContainment}, resolved and validated by the runtime L3 construct. */
-export interface RuntimeAutoContainmentProps extends MdaaConstructProps {
-  /** Runtime name from config; keys the resource names. */
-  readonly runtimeName: string;
+/** GuardDuty severity at and above which a finding starts `contain` when `guardDuty.minSeverity` is omitted: High. */
+export const DEFAULT_AUTO_CONTAIN_GUARDDUTY_MIN_SEVERITY = 7;
+
+/** GuardDuty's severity range. */
+const GUARDDUTY_MIN_SEVERITY = 1;
+const GUARDDUTY_MAX_SEVERITY = 10;
+
+/**
+ * The most `alarms` entries one runtime takes. Every rule's ARN is listed in the shared target role's trust
+ * policy, about 125 characters each at the longest partition, Region and rule name, so the denied-calls and
+ * GuardDuty rules plus this many alarm rules stay near 1,750 characters, under IAM's default 2,048-character
+ * limit for a role trust policy.
+ */
+export const MAX_AUTO_CONTAIN_ALARMS = 10;
+
+const AUTO_CONTAIN_CONFIG_PATH = 'containment.autoContain';
+const ALARMS_CONFIG_PATH = `${AUTO_CONTAIN_CONFIG_PATH}.alarms`;
+const ACCOUNT_ID_PATTERN = /^\d{12}$/;
+
+/** Options for {@link validateAutoContainSignals}. */
+export interface AutoContainSignalValidationOptions {
+  /** Whether the execution role is referenced through `roleArn`, so its unique ID is not known at synth. */
+  readonly referencedExecutionRole: boolean;
+}
+
+/**
+ * Rejects an `autoContain` block whose signals cannot work as written: one that turns off the denied-calls
+ * signal and enables no other, so it would start `contain` on nothing; `eventSources` with the denied-calls
+ * signal off, which nothing would read; and `guardDuty` on a `roleArn` execution role, whose unique ID the
+ * finding match needs and synth cannot know.
+ *
+ * @throws Error naming the setting
+ */
+export function validateAutoContainSignals(
+  autoContain: AutoContainProperty,
+  options: AutoContainSignalValidationOptions,
+): void {
+  if (autoContain.deniedCalls === false) {
+    if (!autoContain.guardDuty && !autoContain.alarms) {
+      throw new Error(
+        `${AUTO_CONTAIN_CONFIG_PATH}.deniedCalls is false and neither ${AUTO_CONTAIN_CONFIG_PATH}.guardDuty nor ` +
+          `${ALARMS_CONFIG_PATH} is set, so the block would start contain on nothing. Set guardDuty or alarms, ` +
+          'or remove deniedCalls: false.',
+      );
+    }
+    if (autoContain.eventSources !== undefined) {
+      throw new Error(
+        `${EVENT_SOURCES_CONFIG_PATH} applies only to the denied-calls signal, which ` +
+          `${AUTO_CONTAIN_CONFIG_PATH}.deniedCalls: false turns off. Remove eventSources, or remove deniedCalls: false.`,
+      );
+    }
+  }
+  if (autoContain.guardDuty && options.referencedExecutionRole) {
+    throw new Error(
+      `${AUTO_CONTAIN_CONFIG_PATH}.guardDuty matches findings by the execution role's unique ID, which is not ` +
+        'known at synth for a roleArn role. Remove guardDuty and deploy the GuardDuty rule yourself, as in the ' +
+        'module README\'s "Example EventBridge trigger".',
+    );
+  }
+}
+
+/**
+ * Returns the lowest GuardDuty severity that starts `contain`: the configured value, or
+ * {@link DEFAULT_AUTO_CONTAIN_GUARDDUTY_MIN_SEVERITY} when none is configured.
+ *
+ * @throws Error when the value is not a number from 1 to 10, GuardDuty's severity range
+ */
+export function resolveAutoContainGuardDutyMinSeverity(minSeverity?: number): number {
+  if (minSeverity === undefined) {
+    return DEFAULT_AUTO_CONTAIN_GUARDDUTY_MIN_SEVERITY;
+  }
+  if (
+    typeof minSeverity !== 'number' ||
+    !Number.isFinite(minSeverity) ||
+    minSeverity < GUARDDUTY_MIN_SEVERITY ||
+    minSeverity > GUARDDUTY_MAX_SEVERITY
+  ) {
+    throw new Error(
+      `${AUTO_CONTAIN_CONFIG_PATH}.guardDuty.minSeverity must be a number from ${GUARDDUTY_MIN_SEVERITY} to ` +
+        `${GUARDDUTY_MAX_SEVERITY}, GuardDuty's severity range; received ${JSON.stringify(minSeverity)}.`,
+    );
+  }
+  return minSeverity;
+}
+
+/**
+ * Rejects `alarms` entries a rule could never match, or that would create the same rule twice: an empty list,
+ * an account that is not a 12-digit ID, a blank alarm name, or an account and alarm name listed more than once.
+ *
+ * @throws Error naming the entry and the setting
+ */
+export function validateAutoContainAlarms(alarms?: AutoContainAlarmProperty[]): void {
+  if (alarms === undefined) {
+    return;
+  }
+  if (alarms.length === 0) {
+    throw new Error(`${ALARMS_CONFIG_PATH} must list at least one alarm. Omit it to contain on no alarm.`);
+  }
+  if (alarms.length > MAX_AUTO_CONTAIN_ALARMS) {
+    throw new Error(
+      `${ALARMS_CONFIG_PATH} lists ${alarms.length} alarms; at most ${MAX_AUTO_CONTAIN_ALARMS} are allowed, because ` +
+        "the shared target role's trust policy names every rule and would exceed IAM's size limit. Trigger on a " +
+        'composite alarm over the others instead.',
+    );
+  }
+  alarms.forEach((alarm, index) => {
+    if (typeof alarm.account !== 'string' || !ACCOUNT_ID_PATTERN.test(alarm.account)) {
+      throw new Error(
+        `${ALARMS_CONFIG_PATH}[${index}].account must be a 12-digit AWS account ID, quoted so YAML keeps it a ` +
+          `string; received ${JSON.stringify(alarm.account)}.`,
+      );
+    }
+    if (typeof alarm.alarmName !== 'string' || alarm.alarmName.trim() === '') {
+      throw new Error(
+        `${ALARMS_CONFIG_PATH}[${index}].alarmName must name the alarm; received ${JSON.stringify(alarm.alarmName)}.`,
+      );
+    }
+  });
+  const keys = alarms.map(alarmKey);
+  const repeated = alarms.find((alarm, index) => keys.indexOf(alarmKey(alarm)) !== index);
+  if (repeated) {
+    throw new Error(
+      `${ALARMS_CONFIG_PATH} lists alarm ${repeated.alarmName} in account ${repeated.account} more than once. ` +
+        'List each alarm once.',
+    );
+  }
+}
+
+/** Identifies an `alarms` entry by its account and exact name; the account's fixed length keeps it unambiguous. */
+function alarmKey(alarm: AutoContainAlarmProperty): string {
+  return `${alarm.account}:${alarm.alarmName}`;
+}
+
+/**
+ * A short, stable suffix for an `alarms` entry's resource names and construct IDs. Hashing keeps characters an
+ * alarm name may hold out of rule names and SSM parameter paths, and keeps an entry's resources when the list
+ * is reordered.
+ */
+function alarmNameSuffix(alarm: AutoContainAlarmProperty): string {
+  return createHash('sha256').update(alarmKey(alarm)).digest('hex').slice(0, 8);
+}
+
+/** Inputs for the denied-calls rule of {@link RuntimeAutoContainment}. */
+export interface AutoContainDeniedCallsSignal {
   /** ARN of the execution role whose denied calls start `contain`, matched against `sessionIssuer.arn`. */
   readonly executionRoleArn: string;
   /** Event sources to match, from {@link resolveAutoContainEventSources}. */
   readonly eventSources: string[];
+}
+
+/** Inputs for the GuardDuty rule of {@link RuntimeAutoContainment}. */
+export interface AutoContainGuardDutySignal {
+  /** Unique ID of the execution role, which prefixes the `principalId` of its sessions' access keys. */
+  readonly executionRoleId: string;
+  /** Lowest finding severity that starts `contain`, from {@link resolveAutoContainGuardDutyMinSeverity}. */
+  readonly minSeverity: number;
+}
+
+/** Inputs for {@link RuntimeAutoContainment}, resolved and validated by the runtime L3 construct. */
+export interface RuntimeAutoContainmentProps extends MdaaConstructProps {
+  /** Runtime name from config; keys the resource names. */
+  readonly runtimeName: string;
+  /** The denied-calls signal; no denied-calls rule without it. */
+  readonly deniedCalls?: AutoContainDeniedCallsSignal;
+  /** The GuardDuty signal; no GuardDuty rule without it. */
+  readonly guardDuty?: AutoContainGuardDutySignal;
+  /** Alarms whose change to ALARM starts `contain`, one rule each, validated by {@link validateAutoContainAlarms}. */
+  readonly alarms?: AutoContainAlarmProperty[];
   /** Passed to `contain` as its `Approvers` input. */
   readonly approvers?: string[];
   /** Passed to `contain` as its `MinRequiredApprovals` input. */
   readonly minRequiredApprovals?: number;
-  /** The runtime's containment runbooks; the rule starts its `contain` runbook with its responder policy. */
+  /** The runtime's containment runbooks; the rules start its `contain` runbook with its responder policy. */
   readonly containment: RuntimeContainment;
   /**
    * The alarms topic, notified on each match so the containment, or the approval it waits for, reaches a
-   * human, and by an alarm when the rule fails to start `contain`.
+   * human, and by an alarm when a rule fails to start `contain`.
    */
   readonly notificationTopic?: ITopic;
 }
 
+/** One signal's rule, with the names and notification text of the resources that hang off it. */
+interface SignalRule {
+  readonly rule: MdaaRule;
+  /** Name of the delivery role publishing the rule's matches to the alarms topic. */
+  readonly notificationRoleName: string;
+  /** First line of the notification. */
+  readonly summary: string;
+  /** Lines naming the event's fields, after the account, Region and time. */
+  readonly detailLines: string[];
+  readonly failedInvocationsAlarmId: string;
+  readonly failedInvocationsAlarmName: string;
+  /** Names the rule in the failed-invocations alarm's description. */
+  readonly ruleLabel: string;
+}
+
 /**
- * Starts a runtime's `contain` runbook when CloudTrail records its execution role being denied a call to a
- * listed service. A prompt-injected agent probing its permissions makes such calls; a working agent does not.
- * The rule passes `SkipIfContained`, so matches after containment change nothing and do not push the release
- * gate out, and with approvers, matches while an earlier match's run waits for approval change nothing either.
+ * Starts a runtime's `contain` runbook on signals about it, one EventBridge rule per signal: CloudTrail
+ * recording its execution role being denied a call to a listed service (a prompt-injected agent probing its
+ * permissions makes such calls; a working agent does not), GuardDuty findings about the execution role, and
+ * named CloudWatch alarms entering ALARM. Every rule passes `SkipIfContained` and the same approvals, so
+ * matches after containment change nothing and do not push the release gate out, and with approvers, matches
+ * while an earlier match's run waits for approval change nothing either, whichever rule they come from.
  */
 export class RuntimeAutoContainment extends Construct {
-  public readonly rule: MdaaRule;
+  /** The denied-calls rule; undefined with `deniedCalls: false`. */
+  public readonly rule?: MdaaRule;
+  /** The GuardDuty findings rule; undefined without `guardDuty`. */
+  public readonly guardDutyRule?: MdaaRule;
+  /** One rule per `alarms` entry, in config order. */
+  public readonly alarmRules: MdaaRule[];
+  /** The role every rule assumes to start `contain`. */
   public readonly targetRole: MdaaRole;
-  /** The role publishing matches to the alarms topic; undefined without a topic. */
-  public readonly notificationRole?: MdaaRole;
-  /** Alarm on the rule's failed invocations, such as a `contain` start refused; undefined without a topic. */
-  public readonly failedInvocationsAlarm?: MdaaAlarm;
+  /** The roles publishing each rule's matches to the alarms topic; empty without a topic. */
+  public readonly notificationRoles: MdaaRole[];
+  /** Alarms on each rule's failed invocations, such as a `contain` start refused; empty without a topic. */
+  public readonly failedInvocationsAlarms: MdaaAlarm[];
   private readonly props: RuntimeAutoContainmentProps;
 
   constructor(scope: Construct, id: string, props: RuntimeAutoContainmentProps) {
     super(scope, id);
     this.props = props;
 
-    this.rule = new MdaaRule(this, 'Rule', {
-      naming: props.naming,
-      createParams: props.createParams,
-      createOutputs: props.createOutputs,
-      ruleName: `autocontain-${props.runtimeName}`,
-      description: `Starts the contain runbook of Bedrock AgentCore Runtime ${props.runtimeName} when its execution role is denied a call to a listed service`,
+    const deniedCalls = props.deniedCalls ? this.createDeniedCallsRule(props.deniedCalls) : undefined;
+    const guardDuty = props.guardDuty ? this.createGuardDutyRule(props.guardDuty) : undefined;
+    const alarms = (props.alarms ?? []).map(alarm => this.createAlarmRule(alarm));
+    const signals = [...(deniedCalls ? [deniedCalls] : []), ...(guardDuty ? [guardDuty] : []), ...alarms];
+    if (signals.length === 0) {
+      throw new Error('Internal error: RuntimeAutoContainment needs at least one signal.');
+    }
+    this.rule = deniedCalls?.rule;
+    this.guardDutyRule = guardDuty?.rule;
+    this.alarmRules = alarms.map(signal => signal.rule);
+
+    this.targetRole = this.createTargetRole(signals.map(signal => signal.rule));
+    const topic = props.notificationTopic;
+    signals.forEach(signal => signal.rule.addTarget(this.containTarget()));
+    this.notificationRoles = topic ? signals.map(signal => this.addNotificationTarget(signal, topic)) : [];
+    this.failedInvocationsAlarms = topic ? signals.map(signal => this.createFailedInvocationsAlarm(signal, topic)) : [];
+  }
+
+  /** The rule on CloudTrail events in which the execution role was denied a call to a listed service. */
+  private createDeniedCallsRule(signal: AutoContainDeniedCallsSignal): SignalRule {
+    const runtimeName = this.props.runtimeName;
+    const rule = new MdaaRule(this, 'Rule', {
+      naming: this.props.naming,
+      createParams: this.props.createParams,
+      createOutputs: this.props.createOutputs,
+      ruleName: `autocontain-${runtimeName}`,
+      description: `Starts the contain runbook of Bedrock AgentCore Runtime ${runtimeName} when its execution role is denied a call to a listed service`,
       enabled: true,
       eventPattern: {
         source: Match.prefix(AWS_EVENT_SOURCE_PREFIX),
         detailType: [CLOUDTRAIL_API_CALL_DETAIL_TYPE],
         detail: {
-          eventSource: props.eventSources,
+          eventSource: signal.eventSources,
           errorCode: AUTO_CONTAIN_ERROR_CODES,
-          userIdentity: { sessionContext: { sessionIssuer: { arn: [props.executionRoleArn] } } },
+          userIdentity: { sessionContext: { sessionIssuer: { arn: [signal.executionRoleArn] } } },
         },
       },
     });
-    const cfnRule = this.rule.node.defaultChild;
+    const cfnRule = rule.node.defaultChild;
     if (!(cfnRule instanceof CfnRule)) {
       throw new TypeError('Internal error: MdaaRule has no CfnRule, so the auto-contain rule state cannot be set.');
     }
     // MdaaRule exposes only enabled/disabled; the default ENABLED state skips read-only management events.
     cfnRule.state = ALL_MANAGEMENT_EVENTS_STATE;
+    return {
+      rule,
+      notificationRoleName: `agentcore-autocontain-notify-${runtimeName}`,
+      summary: `AgentCore auto-containment: runtime ${runtimeName} was denied a listed call, so its contain runbook was started.`,
+      detailLines: [
+        `Event source: ${EventField.fromPath('$.detail.eventSource')}`,
+        `Event: ${EventField.fromPath('$.detail.eventName')}`,
+        `Error code: ${EventField.fromPath('$.detail.errorCode')}`,
+        `Principal: ${EventField.fromPath('$.detail.userIdentity.arn')}`,
+        `Source IP: ${EventField.fromPath('$.detail.sourceIPAddress')}`,
+      ],
+      failedInvocationsAlarmId: 'FailedInvocationsAlarm',
+      failedInvocationsAlarmName: `agentcore-autocontain-failed-${runtimeName}`,
+      ruleLabel: 'auto-contain rule',
+    };
+  }
 
-    this.targetRole = this.createTargetRole();
-    this.rule.addTarget(this.containTarget());
-    if (props.notificationTopic) {
-      this.notificationRole = this.addNotificationTarget(props.notificationTopic);
-      this.failedInvocationsAlarm = this.createFailedInvocationsAlarm(props.notificationTopic);
-    }
+  /**
+   * The rule on GuardDuty findings at or above the severity whose access key belongs to a session of the
+   * execution role. An assumed-role session's `principalId` is `<role unique ID>:<session name>`, so the
+   * prefix with the trailing colon matches this role's sessions only.
+   */
+  private createGuardDutyRule(signal: AutoContainGuardDutySignal): SignalRule {
+    const runtimeName = this.props.runtimeName;
+    const rule = new MdaaRule(this, 'GuardDutyRule', {
+      naming: this.props.naming,
+      createParams: this.props.createParams,
+      createOutputs: this.props.createOutputs,
+      ruleName: `autocontain-guardduty-${runtimeName}`,
+      description: `Starts the contain runbook of Bedrock AgentCore Runtime ${runtimeName} on GuardDuty findings of severity ${signal.minSeverity} or higher about its execution role`,
+      enabled: true,
+      eventPattern: {
+        source: [GUARDDUTY_EVENT_SOURCE],
+        detailType: [GUARDDUTY_FINDING_DETAIL_TYPE],
+        detail: {
+          severity: Match.greaterThanOrEqual(signal.minSeverity),
+          resource: { accessKeyDetails: { principalId: Match.prefix(`${signal.executionRoleId}:`) } },
+        },
+      },
+    });
+    return {
+      rule,
+      notificationRoleName: `agentcore-autocontain-guardduty-notify-${runtimeName}`,
+      summary: `AgentCore auto-containment: GuardDuty reported a finding about the execution role of runtime ${runtimeName}, so its contain runbook was started.`,
+      detailLines: [
+        `Finding type: ${EventField.fromPath('$.detail.type')}`,
+        `Severity: ${EventField.fromPath('$.detail.severity')}`,
+        `Finding ID: ${EventField.fromPath('$.detail.id')}`,
+        `Title: ${EventField.fromPath('$.detail.title')}`,
+      ],
+      failedInvocationsAlarmId: 'GuardDutyFailedInvocationsAlarm',
+      failedInvocationsAlarmName: `agentcore-autocontain-guardduty-failed-${runtimeName}`,
+      ruleLabel: 'GuardDuty auto-contain rule',
+    };
+  }
+
+  /**
+   * The rule on one alarm, matched by the account it is raised in and its exact name, entering ALARM. A
+   * forwarded event keeps its source account in `account`, so another account's alarm of the same name does
+   * not match. `region` is left open, since an account may forward alarms from several Regions.
+   */
+  private createAlarmRule(alarm: AutoContainAlarmProperty): SignalRule {
+    const runtimeName = this.props.runtimeName;
+    // Construct IDs and names come from the entry's content rather than its list index, so reordering or
+    // removing another entry replaces no resource of this one.
+    const suffix = alarmNameSuffix(alarm);
+    const rule = new MdaaRule(this, `Alarm${suffix}Rule`, {
+      naming: this.props.naming,
+      createParams: this.props.createParams,
+      createOutputs: this.props.createOutputs,
+      ruleName: `autocontain-alarm-${suffix}-${runtimeName}`,
+      description: `Starts the contain runbook of Bedrock AgentCore Runtime ${runtimeName} when alarm ${alarm.alarmName} in account ${alarm.account} enters ALARM`,
+      enabled: true,
+      eventPattern: {
+        source: [CLOUDWATCH_EVENT_SOURCE],
+        detailType: [ALARM_STATE_CHANGE_DETAIL_TYPE],
+        account: [alarm.account],
+        detail: { alarmName: [alarm.alarmName], state: { value: [ALARM_STATE] } },
+      },
+    });
+    return {
+      rule,
+      notificationRoleName: `agentcore-autocontain-alarm-${suffix}-notify-${runtimeName}`,
+      summary: `AgentCore auto-containment: an alarm entered ALARM, so the contain runbook of runtime ${runtimeName} was started.`,
+      detailLines: [
+        `Alarm: ${EventField.fromPath('$.detail.alarmName')}`,
+        `Reason: ${EventField.fromPath('$.detail.state.reason')}`,
+      ],
+      failedInvocationsAlarmId: `Alarm${suffix}FailedInvocationsAlarm`,
+      failedInvocationsAlarmName: `agentcore-autocontain-alarm-${suffix}-failed-${runtimeName}`,
+      ruleLabel: `auto-contain rule for alarm ${alarm.alarmName} in account ${alarm.account}`,
+    };
   }
 
   /**
    * The role EventBridge assumes to start `contain`, holding the contain responder policy. Trusted only for
-   * this rule, by an ARN built from the rule's name, since the rule references this role as its target.
+   * these rules, by ARNs built from the rules' names, since each rule references this role as its target.
    */
-  private createTargetRole(): MdaaRole {
+  private createTargetRole(rules: MdaaRule[]): MdaaRole {
+    const sourceArns = rules.map(rule => rule.ruleArnForTrustPolicy);
     return new MdaaRole(this, 'TargetRole', {
       naming: this.props.naming,
       createParams: this.props.createParams,
@@ -306,11 +603,11 @@ export class RuntimeAutoContainment extends Construct {
         conditions: {
           StringEquals: {
             'aws:SourceAccount': Stack.of(this).account,
-            'aws:SourceArn': this.rule.ruleArnForTrustPolicy,
+            'aws:SourceArn': sourceArns.length === 1 ? sourceArns[0] : sourceArns,
           },
         },
       }),
-      description: `Lets the auto-contain rule of Bedrock AgentCore Runtime ${this.props.runtimeName} start its contain runbook`,
+      description: `Lets the auto-contain ${rules.length === 1 ? 'rule' : 'rules'} of Bedrock AgentCore Runtime ${this.props.runtimeName} start its contain runbook`,
       managedPolicies: [this.props.containment.containResponderPolicy],
     });
   }
@@ -334,7 +631,7 @@ export class RuntimeAutoContainment extends Construct {
     return { bind: () => ({ arn, role, input: RuleTargetInput.fromObject(parameters) }) };
   }
 
-  private addNotificationTarget(topic: ITopic): MdaaRole {
+  private addNotificationTarget(signal: SignalRule, topic: ITopic): MdaaRole {
     const approvers = this.props.approvers ?? [];
     const approval =
       approvers.length > 0
@@ -344,44 +641,40 @@ export class RuntimeAutoContainment extends Construct {
     // EventField.fromPath renders as an input-transformer variable, so these become InputPathsMap entries.
     const message = RuleTargetInput.fromMultilineText(
       [
-        `AgentCore auto-containment: runtime ${this.props.runtimeName} was denied a listed call, so its contain runbook was started.`,
+        signal.summary,
         `${approval} On a runtime that is already contained, the run changes nothing.`,
         `Account: ${EventField.account}`,
         `Region: ${EventField.region}`,
         `Time: ${EventField.time}`,
-        `Event source: ${EventField.fromPath('$.detail.eventSource')}`,
-        `Event: ${EventField.fromPath('$.detail.eventName')}`,
-        `Error code: ${EventField.fromPath('$.detail.errorCode')}`,
-        `Principal: ${EventField.fromPath('$.detail.userIdentity.arn')}`,
-        `Source IP: ${EventField.fromPath('$.detail.sourceIPAddress')}`,
+        ...signal.detailLines,
       ].join('\n'),
     );
-    return addSnsNotificationTarget(this.rule, {
+    return addSnsNotificationTarget(signal.rule, {
       naming: this.props.naming,
       createParams: this.props.createParams,
       createOutputs: this.props.createOutputs,
       topic,
       message,
-      roleName: `agentcore-autocontain-notify-${this.props.runtimeName}`,
+      roleName: signal.notificationRoleName,
     });
   }
 
   /**
-   * Alarms when EventBridge fails to deliver a match, for example because a permissions boundary or SCP refuses
-   * `StartAutomationExecution`. Without it, a failed `contain` start would be silent.
+   * Alarms when EventBridge fails to deliver a rule's match, for example because a permissions boundary or SCP
+   * refuses `StartAutomationExecution`. Without it, a failed `contain` start would be silent.
    */
-  private createFailedInvocationsAlarm(topic: ITopic): MdaaAlarm {
-    return new MdaaAlarm(this, 'FailedInvocationsAlarm', {
+  private createFailedInvocationsAlarm(signal: SignalRule, topic: ITopic): MdaaAlarm {
+    return new MdaaAlarm(this, signal.failedInvocationsAlarmId, {
       naming: this.props.naming,
       createParams: this.props.createParams,
       createOutputs: this.props.createOutputs,
-      alarmName: `agentcore-autocontain-failed-${this.props.runtimeName}`,
-      alarmDescription: `The auto-contain rule of Bedrock AgentCore Runtime ${this.props.runtimeName} failed to deliver a match, such as a contain start that was refused`,
+      alarmName: signal.failedInvocationsAlarmName,
+      alarmDescription: `The ${signal.ruleLabel} of Bedrock AgentCore Runtime ${this.props.runtimeName} failed to deliver a match, such as a contain start that was refused`,
       metricName: 'FailedInvocations',
       namespace: 'AWS/Events',
       statistic: 'Sum',
       period: 300,
-      dimensions: { RuleName: this.rule.ruleName },
+      dimensions: { RuleName: signal.rule.ruleName },
       threshold: 0,
       evaluationPeriods: 1,
       comparisonOperator: 'GreaterThanThreshold',

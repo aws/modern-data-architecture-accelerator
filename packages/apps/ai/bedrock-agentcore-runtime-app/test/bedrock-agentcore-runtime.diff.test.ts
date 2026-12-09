@@ -208,6 +208,33 @@ describe('Bedrock Agentcore Runtime Baseline Diff Tests', () => {
   );
 
   baselineDiffTestApp(
+    'Bedrock Agentcore Runtime Auto Contain Signals Only',
+    Create.appProvider(
+      context => {
+        const moduleApp = new BedrockAgentcoreRuntimeApp({
+          context: {
+            ...context,
+            module_configs: path.join(
+              __dirname,
+              '..',
+              'sample_configs',
+              'sample-config-auto-contain-signals-only.yaml',
+            ),
+          },
+        });
+        moduleApp.generateStack();
+        return moduleApp;
+      },
+      {
+        module_name: 'test-bedrock-agentcore-runtime-auto-contain-signals-only',
+        org: 'test-org',
+        env: 'test-env',
+        domain: 'test-domain',
+      },
+    ),
+  );
+
+  baselineDiffTestApp(
     'Bedrock Agentcore Runtime Cognito',
     Create.appProvider(
       context => {

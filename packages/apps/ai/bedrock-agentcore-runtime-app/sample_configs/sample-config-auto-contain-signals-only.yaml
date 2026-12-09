@@ -1,0 +1,75 @@
+# Bedrock AgentCore Runtime that contains itself, after one person approves, when
+# GuardDuty reports a Medium or higher finding about its execution role, or when
+# a DNS Firewall block alarm forwarded from a central networking account goes
+# to ALARM.
+# Demonstrates containment.autoContain with the denied-calls signal turned off,
+# the GuardDuty and alarm signals, and an alarms topic that carries each match.
+#
+# Prerequisites, without which the matching rule deploys cleanly and never fires:
+# - GuardDuty enabled in this account and Region, with its findings reaching this
+#   account's default event bus;
+# - a policy on this account's default event bus allowing events:PutEvents from
+#   the networking account, and a rule there forwarding the alarm. The module
+#   creates neither.
+
+# Unique name for the Bedrock AgentCore Runtime
+agentRuntimeName: testAgentRuntime
+# Container deployment configuration specifying Docker image source
+agentRuntimeArtifact:
+  # Container configuration for the agent runtime Docker image
+  containerConfiguration:
+    # Pre-built container image URI from ECR
+    containerUri: '{{account}}.dkr.ecr.{{region}}.amazonaws.com/test-runtime:latest'
+# VPC network configuration for secure runtime deployment
+networkConfiguration:
+  # Security group IDs controlling inbound/outbound traffic
+  # Often created by your VPC/networking stack.
+  # Example SSM: ssm:/path/to/security-group/id
+  securityGroups:
+    - sg-12345678
+  # Subnet IDs for runtime instance placement
+  # Often created by your VPC/networking stack.
+  # Example SSM: ssm:/path/to/subnet/id
+  subnets:
+    - subnet-12345678
+# (Optional) CloudWatch alarms; their topic also carries the auto-contain
+# notifications and the alarms on failed contain starts.
+alarms:
+  # Alarm when the throttle count exceeds 50 over the period.
+  throttleCountThreshold: 50
+  # Have MDAA create a CMK-encrypted SNS topic for notifications.
+  createNotificationTopic: true
+  # Subscribers to that topic. Approval requests send no notification of their
+  # own, so this is how approvers learn a containment is waiting for them.
+  notificationEmails:
+    - 'agentcore-security@example.com'
+# (Optional) Containment runbooks for the execution role, created by default.
+containment:
+  # (Optional) Start contain automatically on the signals below. A match is an
+  # outage: the agent stays contained until someone runs release, which refuses
+  # for at least about 9 hours with defaults.
+  autoContain:
+    # (Optional) Turn off the default signal, the execution role's denied calls,
+    # so only GuardDuty findings and the alarms below start contain. No
+    # CloudTrail trail is needed then.
+    deniedCalls: false
+    # (Optional) 1 to 10 IAM role or user ARNs who may approve before the
+    # policy is attached. Omit to contain immediately.
+    approvers:
+      - 'arn:{{partition}}:iam::{{account}}:role/security-lead'
+    # (Optional) Start contain on GuardDuty findings about this runtime's
+    # execution role.
+    guardDuty:
+      # (Optional) Lowest severity that starts contain. Defaults to 7 (High);
+      # 4 also includes Medium findings such as calls from a malicious IP.
+      minSeverity: 4
+    # (Optional) 1 to 10 alarms whose change to ALARM starts contain, each named
+    # by the 12-digit account it is raised in (quoted) and its exact name.
+    alarms:
+      # A DNS Firewall block alarm, raised in a central networking account and
+      # forwarded to this account's default event bus.
+      - account: '111122223333'
+        alarmName: dns-firewall-block-agent
+      # A second alarm from the same account gets its own rule.
+      - account: '111122223333'
+        alarmName: network-firewall-drop-agent

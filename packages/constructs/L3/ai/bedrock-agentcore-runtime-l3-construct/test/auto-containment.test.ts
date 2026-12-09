@@ -12,12 +12,18 @@ import {
   BedrockAgentcoreRuntimeL3Construct,
   BedrockAgentcoreRuntimeL3ConstructProps,
   DEFAULT_AUTO_CONTAIN_EVENT_SOURCES,
+  DEFAULT_AUTO_CONTAIN_GUARDDUTY_MIN_SEVERITY,
   resolveAutoContainEventSources,
+  resolveAutoContainGuardDutyMinSeverity,
+  MAX_AUTO_CONTAIN_ALARMS,
   MAX_AUTO_CONTAIN_APPROVERS,
+  RuntimeAutoContainment,
+  validateAutoContainAlarms,
   validateAutoContainApprovers,
   validateAutoContainMinApprovals,
   validateAutoContainPolicyOverlap,
   validateAutoContainRegion,
+  validateAutoContainSignals,
 } from '../lib';
 
 type Resource = { Properties: Record<string, unknown> };
@@ -71,6 +77,70 @@ function targets(template: Template): RuleTarget[] {
   return rule(template).Targets as RuleTarget[];
 }
 
+const GUARDDUTY_SOURCE = 'aws.guardduty';
+const TARGET_ROLE = 'AutoContainmentTargetRole';
+const SSM_PARAMETER = 'AWS::SSM::Parameter';
+const NETWORK_ACCOUNT = '111122223333';
+const DNS_ALARM = 'dns-firewall-block-agent';
+const DNS_ALARM_ENTRY = { account: NETWORK_ACCOUNT, alarmName: DNS_ALARM };
+const OTHER_ALARM_ENTRY = { account: '444455556666', alarmName: 'agent-error-rate' };
+
+/**
+ * The auto-contain resources a block with only the denied-calls signal created before `guardDuty` and `alarms`
+ * existed, with an alarms topic. A changed ID would replace a deployed resource.
+ */
+const EXISTING_AUTO_CONTAIN_LOGICAL_IDS = [
+  'runtimeAutoContainmentFailedInvocationsAlarmalarmagentcoreautocontainfailedautoruntimearnssmAFD02EF6',
+  'runtimeAutoContainmentFailedInvocationsAlarmalarmagentcoreautocontainfailedautoruntimenamessm83B022FE',
+  'runtimeAutoContainmentFailedInvocationsAlarmB4830704',
+  'runtimeAutoContainmentRule82F3724D',
+  'runtimeAutoContainmentRuleeventbridgeruleautocontainautoruntimearnssmC74F05B3',
+  'runtimeAutoContainmentRuleeventbridgeruleautocontainautoruntimenamessm17C7C838',
+  'runtimeAutoContainmentRuleNotificationRoleDB1E8B88',
+  'runtimeAutoContainmentRuleNotificationRoleDefaultPolicy2DE4DFF7',
+  'runtimeAutoContainmentRuleNotificationRoleroleagentcoreautocontainnotifyautoruntimearnssmD7135F46',
+  'runtimeAutoContainmentRuleNotificationRoleroleagentcoreautocontainnotifyautoruntimeidssmE7A25652',
+  'runtimeAutoContainmentRuleNotificationRoleroleagentcoreautocontainnotifyautoruntimenamessm1DC5D616',
+  'runtimeAutoContainmentTargetRoleE73A7509',
+  'runtimeAutoContainmentTargetRoleroleagentcoreautocontainautoruntimearnssm032839D0',
+  'runtimeAutoContainmentTargetRoleroleagentcoreautocontainautoruntimeidssm8E9C23D2',
+  'runtimeAutoContainmentTargetRoleroleagentcoreautocontainautoruntimenamessmD360EFED',
+];
+
+/** Every auto-contain rule, keyed by logical ID. */
+function autoContainRules(template: Template): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(template.findResources('AWS::Events::Rule'))
+      .filter(([id]) => id.includes('AutoContainment'))
+      .map(([id, resource]) => [id, (resource as Resource).Properties]),
+  );
+}
+
+/** The auto-contain rule whose event pattern names the source. */
+function ruleWithSource(template: Template, source: string): Record<string, unknown> {
+  const match = Object.values(autoContainRules(template)).find(props =>
+    JSON.stringify((props.EventPattern as { source: unknown }).source).includes(source),
+  );
+  if (!match) {
+    throw new Error(`No auto-contain rule matching source ${source}`);
+  }
+  return match;
+}
+
+/** The alarm rules, keyed by the alarm name each matches. */
+function alarmRules(template: Template): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.values(autoContainRules(template))
+      .filter(props => JSON.stringify(props.EventPattern).includes('aws.cloudwatch'))
+      .map(props => [(props.EventPattern as { detail: { alarmName: string[] } }).detail.alarmName[0], props]),
+  );
+}
+
+function containInput(ruleProps: Record<string, unknown>): unknown {
+  const [contain] = ruleProps.Targets as RuleTarget[];
+  return JSON.parse(String(contain.Input));
+}
+
 function warnings(stack: Stack, pattern: string): unknown[] {
   return Annotations.fromStack(stack).findWarning('*', Match.stringLikeRegexp(pattern));
 }
@@ -95,7 +165,7 @@ describe('Runtime auto-containment', () => {
     beforeAll(() => {
       ({ template, stack } = synth({ containment: { autoContain: {} } }));
       executionRoleId = logicalId(template, 'AWS::IAM::Role', 'RuntimeRole');
-      targetRoleId = logicalId(template, 'AWS::IAM::Role', 'AutoContainmentTargetRole');
+      targetRoleId = logicalId(template, 'AWS::IAM::Role', TARGET_ROLE);
     });
 
     test("matches only the execution role's denied calls to the default sources", () => {
@@ -143,7 +213,7 @@ describe('Runtime auto-containment', () => {
 
     test('trusts EventBridge only for this rule in this account', () => {
       const ruleName = rule(template).Name as string;
-      expect(properties(template, 'AWS::IAM::Role', 'AutoContainmentTargetRole').AssumeRolePolicyDocument).toEqual({
+      expect(properties(template, 'AWS::IAM::Role', TARGET_ROLE).AssumeRolePolicyDocument).toEqual({
         Version: '2012-10-17',
         Statement: [
           {
@@ -163,7 +233,7 @@ describe('Runtime auto-containment', () => {
 
     test('gives the target role only the contain responder policy', () => {
       const responderId = logicalId(template, 'AWS::IAM::ManagedPolicy', 'ContainmentContainResponderPolicy');
-      const role = properties(template, 'AWS::IAM::Role', 'AutoContainmentTargetRole');
+      const role = properties(template, 'AWS::IAM::Role', TARGET_ROLE);
       expect(role.ManagedPolicyArns).toEqual([{ Ref: responderId }]);
       expect(role.Policies).toBeUndefined();
     });
@@ -177,7 +247,7 @@ describe('Runtime auto-containment', () => {
     });
 
     test('publishes the rule name and ARN to SSM', () => {
-      const names = Object.values(template.findResources('AWS::SSM::Parameter')).map(p => String(p.Properties.Name));
+      const names = Object.values(template.findResources(SSM_PARAMETER)).map(p => String(p.Properties.Name));
       expect(names).toEqual(
         expect.arrayContaining([
           expect.stringMatching(/eventbridge-rule\/autocontain-auto-runtime\/name$/),
@@ -190,7 +260,7 @@ describe('Runtime auto-containment', () => {
   describe('Runtime with createParams: false', () => {
     test('publishes no auto-contain SSM parameters', () => {
       const { template } = synth({ createParams: false, containment: { autoContain: {} } });
-      const names = Object.values(template.findResources('AWS::SSM::Parameter')).map(p => String(p.Properties.Name));
+      const names = Object.values(template.findResources(SSM_PARAMETER)).map(p => String(p.Properties.Name));
       expect(names.filter(n => n.includes('autocontain'))).toEqual([]);
     });
   });
@@ -399,6 +469,406 @@ describe('Runtime auto-containment', () => {
     });
   });
 
+  describe('Runtime with containment.autoContain.guardDuty: {}', () => {
+    let template: Template;
+    let executionRoleId: string;
+    let targetRoleId: string;
+
+    beforeAll(() => {
+      ({ template } = synth({ containment: { autoContain: { guardDuty: {} } } }));
+      executionRoleId = logicalId(template, 'AWS::IAM::Role', 'RuntimeRole');
+      targetRoleId = logicalId(template, 'AWS::IAM::Role', TARGET_ROLE);
+    });
+
+    test("matches GuardDuty findings of severity 7 or more about the execution role's sessions", () => {
+      expect(ruleWithSource(template, GUARDDUTY_SOURCE).EventPattern).toEqual({
+        source: [GUARDDUTY_SOURCE],
+        'detail-type': ['GuardDuty Finding'],
+        detail: {
+          severity: [{ numeric: ['>=', 7] }],
+          resource: {
+            accessKeyDetails: {
+              principalId: [{ prefix: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [executionRoleId, 'RoleId'] }, ':']] } }],
+            },
+          },
+        },
+      });
+      expect(DEFAULT_AUTO_CONTAIN_GUARDDUTY_MIN_SEVERITY).toBe(7);
+    });
+
+    test('keeps the default rule state, which GuardDuty findings need no other for', () => {
+      expect(ruleWithSource(template, GUARDDUTY_SOURCE).State).toBe('ENABLED');
+    });
+
+    test('keeps the denied-calls rule alongside it', () => {
+      expect(Object.keys(autoContainRules(template))).toHaveLength(2);
+      expect(rule(template).State).toBe('ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS');
+    });
+
+    test('starts contain with SkipIfContained through the shared target role', () => {
+      const guardDuty = ruleWithSource(template, GUARDDUTY_SOURCE);
+      const [contain] = guardDuty.Targets as RuleTarget[];
+      expect(guardDuty.Targets).toHaveLength(1);
+      expect(JSON.stringify(contain.Arn)).toContain('automation-definition');
+      expect(contain.RoleArn).toEqual({ 'Fn::GetAtt': [targetRoleId, 'Arn'] });
+      expect(containInput(guardDuty)).toEqual({ SkipIfContained: ['true'] });
+      // Without a topic, the target role is the only auto-contain role, shared by both rules.
+      expect(
+        Object.keys(template.findResources('AWS::IAM::Role')).filter(id => id.includes('AutoContainment')),
+      ).toEqual([targetRoleId]);
+    });
+
+    test('trusts EventBridge for both rules in this account, and no other', () => {
+      const ruleNames = Object.values(autoContainRules(template)).map(props => props.Name as string);
+      const trust = properties(template, 'AWS::IAM::Role', TARGET_ROLE).AssumeRolePolicyDocument as {
+        Statement: { Condition: { StringEquals: Record<string, unknown> } }[];
+      };
+      expect(trust.Statement).toHaveLength(1);
+      expect(trust.Statement[0].Condition.StringEquals['aws:SourceAccount']).toBe('test-account');
+      expect(trust.Statement[0].Condition.StringEquals['aws:SourceArn']).toEqual(
+        ruleNames.map(name => `arn:test-partition:events:test-region:test-account:rule/${name}`),
+      );
+    });
+
+    test('publishes the GuardDuty rule name and ARN to SSM', () => {
+      const names = Object.values(template.findResources(SSM_PARAMETER)).map(p => String(p.Properties.Name));
+      expect(names).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/eventbridge-rule\/autocontain-guardduty-auto-runtime\/name$/),
+          expect.stringMatching(/eventbridge-rule\/autocontain-guardduty-auto-runtime\/arn$/),
+        ]),
+      );
+    });
+  });
+
+  describe('Runtime with guardDuty.minSeverity', () => {
+    test.each([[4], [6.5]])('matches findings of severity %p or more', minSeverity => {
+      const { template } = synth({ containment: { autoContain: { guardDuty: { minSeverity } } } });
+      expect(
+        (ruleWithSource(template, GUARDDUTY_SOURCE).EventPattern as { detail: { severity: unknown } }).detail.severity,
+      ).toEqual([{ numeric: ['>=', minSeverity] }]);
+    });
+  });
+
+  describe('Runtime with containment.autoContain.alarms', () => {
+    let template: Template;
+    let targetRoleId: string;
+
+    beforeAll(() => {
+      ({ template } = synth({ containment: { autoContain: { alarms: [DNS_ALARM_ENTRY, OTHER_ALARM_ENTRY] } } }));
+      targetRoleId = logicalId(template, 'AWS::IAM::Role', TARGET_ROLE);
+    });
+
+    test('matches only ALARM state changes of the named alarm raised in the named account', () => {
+      expect(alarmRules(template)[DNS_ALARM].EventPattern).toEqual({
+        source: ['aws.cloudwatch'],
+        'detail-type': ['CloudWatch Alarm State Change'],
+        account: [NETWORK_ACCOUNT],
+        detail: { alarmName: [DNS_ALARM], state: { value: ['ALARM'] } },
+      });
+      expect(alarmRules(template)[OTHER_ALARM_ENTRY.alarmName].EventPattern).toEqual({
+        source: ['aws.cloudwatch'],
+        'detail-type': ['CloudWatch Alarm State Change'],
+        account: [OTHER_ALARM_ENTRY.account],
+        detail: { alarmName: [OTHER_ALARM_ENTRY.alarmName], state: { value: ['ALARM'] } },
+      });
+    });
+
+    test('creates one rule per entry, each starting contain with SkipIfContained', () => {
+      const rules = alarmRules(template);
+      expect(Object.keys(rules).sort((a, b) => a.localeCompare(b))).toEqual([OTHER_ALARM_ENTRY.alarmName, DNS_ALARM]);
+      expect(Object.keys(autoContainRules(template))).toHaveLength(3);
+      for (const ruleProps of Object.values(rules)) {
+        const [contain] = ruleProps.Targets as RuleTarget[];
+        expect(JSON.stringify(contain.Arn)).toContain('automation-definition');
+        expect(contain.RoleArn).toEqual({ 'Fn::GetAtt': [targetRoleId, 'Arn'] });
+        expect(containInput(ruleProps)).toEqual({ SkipIfContained: ['true'] });
+        expect(ruleProps.State).toBe('ENABLED');
+      }
+    });
+
+    test('names each rule by a hash of its account and alarm name, never the alarm name itself', () => {
+      const ssmNames = Object.values(template.findResources(SSM_PARAMETER)).map(p => String(p.Properties.Name));
+      const alarmRuleParams = ssmNames.filter(name => /eventbridge-rule\/autocontain-alarm-/.test(name));
+      expect(alarmRuleParams).toHaveLength(4);
+      for (const name of alarmRuleParams) {
+        expect(name).toMatch(/eventbridge-rule\/autocontain-alarm-[0-9a-f]{8}-auto-runtime\/(name|arn)$/);
+        expect(name).not.toContain(DNS_ALARM);
+      }
+    });
+
+    test('keeps every resource when the entries are reordered', () => {
+      const reordered = synth({ containment: { autoContain: { alarms: [OTHER_ALARM_ENTRY, DNS_ALARM_ENTRY] } } });
+      expect(Object.keys(reordered.template.toJSON().Resources).sort((a, b) => a.localeCompare(b))).toEqual(
+        Object.keys(template.toJSON().Resources).sort((a, b) => a.localeCompare(b)),
+      );
+      expect(alarmRules(reordered.template)[DNS_ALARM].Name).toEqual(alarmRules(template)[DNS_ALARM].Name);
+    });
+
+    test('an alarm of the same name in another account gets its own rule', () => {
+      const { template: twoAccounts } = synth({
+        containment: { autoContain: { alarms: [DNS_ALARM_ENTRY, { account: '111111111111', alarmName: DNS_ALARM }] } },
+      });
+      const accounts = Object.values(autoContainRules(twoAccounts))
+        .map(props => (props.EventPattern as { account?: string[] }).account)
+        .filter(account => account !== undefined);
+      expect(accounts).toEqual(expect.arrayContaining([[NETWORK_ACCOUNT], ['111111111111']]));
+    });
+  });
+
+  describe('Runtime with approvers and every signal, with a created alarms topic', () => {
+    let template: Template;
+
+    beforeAll(() => {
+      ({ template } = synth({
+        alarms: { throttleCountThreshold: 100, createNotificationTopic: true },
+        containment: {
+          autoContain: {
+            approvers: [APPROVER, SECOND_APPROVER],
+            minRequiredApprovals: 2,
+            guardDuty: {},
+            alarms: [DNS_ALARM_ENTRY],
+          },
+        },
+      }));
+    });
+
+    test("passes the shared approvals in every rule's contain Input", () => {
+      const rules = Object.values(autoContainRules(template));
+      expect(rules).toHaveLength(3);
+      for (const ruleProps of rules) {
+        expect(containInput(ruleProps)).toEqual({
+          SkipIfContained: ['true'],
+          Approvers: [APPROVER, SECOND_APPROVER],
+          MinRequiredApprovals: ['2'],
+        });
+      }
+    });
+
+    test('notifies the topic from every rule through its own delivery role, each with its own message', () => {
+      const topicId = logicalId(template, 'AWS::SNS::Topic', '');
+      const notify = Object.values(autoContainRules(template)).map(props => (props.Targets as RuleTarget[])[1]);
+      expect(notify.map(target => target.Arn)).toEqual([{ Ref: topicId }, { Ref: topicId }, { Ref: topicId }]);
+      expect(new Set(notify.map(target => JSON.stringify(target.RoleArn))).size).toBe(3);
+      const guardDutyMessage = JSON.stringify((ruleWithSource(template, GUARDDUTY_SOURCE).Targets as RuleTarget[])[1]);
+      expect(guardDutyMessage).toContain('GuardDuty reported a finding');
+      expect(guardDutyMessage).toContain('$.detail.type');
+      expect(guardDutyMessage).toContain('waits for 2 approval(s)');
+      expect(guardDutyMessage).not.toContain('$.detail.errorCode');
+      const alarmMessage = JSON.stringify((alarmRules(template)[DNS_ALARM].Targets as RuleTarget[])[1]);
+      expect(alarmMessage).toContain('an alarm entered ALARM');
+      expect(alarmMessage).toContain('$.detail.state.reason');
+      expect(alarmMessage).not.toContain('$.detail.errorCode');
+    });
+
+    test('gives every rule its own FailedInvocations alarm on the topic, with names that do not collide', () => {
+      const topicId = logicalId(template, 'AWS::SNS::Topic', '');
+      const failed = Object.values(template.findResources('AWS::CloudWatch::Alarm'))
+        .map(resource => (resource as Resource).Properties)
+        .filter(props => props.MetricName === 'FailedInvocations');
+      expect(failed).toHaveLength(3);
+      const ruleRefs = Object.keys(autoContainRules(template)).map(id => ({ Ref: id }));
+      expect(failed.map(props => (props.Dimensions as { Value: unknown }[])[0].Value)).toEqual(
+        expect.arrayContaining(ruleRefs),
+      );
+      expect(new Set(failed.map(props => props.AlarmName)).size).toBe(3);
+      for (const props of failed) {
+        expect(props.AlarmActions).toEqual([{ Ref: topicId }]);
+      }
+    });
+
+    test('gives the delivery roles distinct names', () => {
+      const roleNames = Object.entries(template.findResources('AWS::IAM::Role'))
+        .filter(([id]) => id.includes('NotificationRole'))
+        .map(([, resource]) => (resource as Resource).Properties.RoleName);
+      expect(roleNames).toHaveLength(3);
+      expect(new Set(roleNames).size).toBe(3);
+    });
+
+    test.each([
+      ['GuardDuty', 'GuardDuty'],
+      ['alarm', 'Alarm[0-9a-f]{8}'],
+    ])(
+      "trusts the %s rule's delivery role only for that rule, and lets it publish to the topic and use its key",
+      (_signal, constructPrefix) => {
+        const topicId = logicalId(template, 'AWS::SNS::Topic', '');
+        const findId = (type: string, pattern: string): string => {
+          const id = Object.keys(template.findResources(type)).find(key => new RegExp(pattern).test(key));
+          if (!id) {
+            throw new Error(`No ${type} matching ${pattern}`);
+          }
+          return id;
+        };
+        const ruleId = findId('AWS::Events::Rule', `^runtimeAutoContainment${constructPrefix}Rule[0-9A-F]{8}$`);
+        const roleId = findId(
+          'AWS::IAM::Role',
+          `^runtimeAutoContainment${constructPrefix}RuleNotificationRole[0-9A-F]{8}$`,
+        );
+        const ruleName = autoContainRules(template)[ruleId].Name as string;
+        const trust = properties(template, 'AWS::IAM::Role', roleId).AssumeRolePolicyDocument as {
+          Statement: { Condition: unknown; Principal: unknown }[];
+        };
+        expect(trust.Statement).toHaveLength(1);
+        expect(trust.Statement[0].Principal).toEqual({ Service: 'events.amazonaws.com' });
+        expect(trust.Statement[0].Condition).toEqual({
+          StringEquals: {
+            'aws:SourceAccount': 'test-account',
+            'aws:SourceArn': `arn:test-partition:events:test-region:test-account:rule/${ruleName}`,
+          },
+        });
+        template.hasResourceProperties('AWS::IAM::Policy', {
+          Roles: [{ Ref: roleId }],
+          PolicyDocument: {
+            Statement: Match.arrayWith([
+              Match.objectLike({ Action: 'sns:Publish', Resource: { Ref: topicId } }),
+              Match.objectLike({ Action: ['kms:Decrypt', 'kms:GenerateDataKey*'] }),
+            ]),
+          },
+        });
+        const [, notify] = autoContainRules(template)[ruleId].Targets as RuleTarget[];
+        expect(notify.RoleArn).toEqual({ 'Fn::GetAtt': [roleId, 'Arn'] });
+      },
+    );
+  });
+
+  describe('Runtime with the GuardDuty and alarm signals and an existing alarms topic', () => {
+    test('notifies the existing topic from each new rule and alarms on each one to it', () => {
+      const { template, stack } = synth({
+        alarms: { throttleCountThreshold: 100, notificationTopicArn: EXISTING_TOPIC_ARN },
+        containment: { autoContain: { deniedCalls: false, guardDuty: {}, alarms: [DNS_ALARM_ENTRY] } },
+      });
+      const rules = Object.values(autoContainRules(template));
+      expect(rules).toHaveLength(2);
+      for (const ruleProps of rules) {
+        expect((ruleProps.Targets as RuleTarget[])[1].Arn).toBe(EXISTING_TOPIC_ARN);
+      }
+      const failed = Object.values(template.findResources('AWS::CloudWatch::Alarm'))
+        .map(resource => (resource as Resource).Properties)
+        .filter(props => props.MetricName === 'FailedInvocations');
+      expect(failed.map(props => props.AlarmActions)).toEqual([[EXISTING_TOPIC_ARN], [EXISTING_TOPIC_ARN]]);
+      expect(warnings(stack, `notifies the existing SNS topic ${EXISTING_TOPIC_ARN}`)).toHaveLength(1);
+    });
+  });
+
+  describe('Runtime with the GuardDuty and alarm signals and createParams: false', () => {
+    test('publishes no SSM parameters for the new rules', () => {
+      const { template } = synth({
+        createParams: false,
+        containment: { autoContain: { guardDuty: {}, alarms: [DNS_ALARM_ENTRY] } },
+      });
+      const names = Object.values(template.findResources(SSM_PARAMETER)).map(p => String(p.Properties.Name));
+      expect(names.filter(n => n.includes('autocontain'))).toEqual([]);
+      expect(Object.keys(autoContainRules(template))).toHaveLength(3);
+    });
+  });
+
+  describe('Runtime with the most alarms allowed and every other signal', () => {
+    test("keeps the shared target role's trust policy within IAM's 2048-character limit at the longest names", () => {
+      const alarms = Array.from({ length: MAX_AUTO_CONTAIN_ALARMS }, (_, i) => ({
+        account: NETWORK_ACCOUNT,
+        alarmName: `alarm-${i}`,
+      }));
+      const { template } = synth({ containment: { autoContain: { guardDuty: {}, alarms } } });
+      const trust = properties(template, 'AWS::IAM::Role', TARGET_ROLE).AssumeRolePolicyDocument as {
+        Statement: { Condition: { StringEquals: { 'aws:SourceArn': string[] } } }[];
+      };
+      const sourceArns = trust.Statement[0].Condition.StringEquals['aws:SourceArn'];
+      expect(sourceArns).toHaveLength(MAX_AUTO_CONTAIN_ALARMS + 2);
+      // The longest partition and Region, a real account ID, and rule names at their 64-character cap.
+      const longestArn = `arn:aws-us-gov:events:ap-southeast-4:123456789012:rule/${'x'.repeat(64)}`;
+      const worstCase = JSON.stringify({
+        ...trust,
+        Statement: [
+          {
+            ...trust.Statement[0],
+            Condition: {
+              StringEquals: { 'aws:SourceAccount': '123456789012', 'aws:SourceArn': sourceArns.map(() => longestArn) },
+            },
+          },
+        ],
+      });
+      expect(worstCase.length).toBeLessThan(1900);
+    });
+  });
+
+  describe('Runtime with deniedCalls: false and guardDuty', () => {
+    let template: Template;
+    let stack: Stack;
+
+    beforeAll(() => {
+      ({ template, stack } = synth({
+        // A grant the denied-calls check would reject on the default list.
+        policies: [{ policyDocument: { Statement: [{ Effect: 'Allow', Action: 'ec2:*', Resource: '*' }] } }],
+        containment: { autoContain: { deniedCalls: false, guardDuty: {} } },
+      }));
+    });
+
+    test('creates the GuardDuty rule and no CloudTrail denied-call rule', () => {
+      const rules = Object.values(autoContainRules(template));
+      expect(rules).toHaveLength(1);
+      expect((rules[0].EventPattern as { source: unknown }).source).toEqual([GUARDDUTY_SOURCE]);
+      expect(JSON.stringify(rules)).not.toContain('AWS API Call via CloudTrail');
+      expect(JSON.stringify(rules)).not.toContain('ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS');
+    });
+
+    test('trusts EventBridge for the GuardDuty rule alone', () => {
+      const trust = properties(template, 'AWS::IAM::Role', TARGET_ROLE).AssumeRolePolicyDocument as {
+        Statement: { Condition: { StringEquals: Record<string, unknown> } }[];
+      };
+      expect(trust.Statement[0].Condition.StringEquals['aws:SourceArn']).toBe(
+        `arn:test-partition:events:test-region:test-account:rule/${ruleWithSource(template, GUARDDUTY_SOURCE).Name}`,
+      );
+    });
+
+    test('publishes no denied-calls rule parameters', () => {
+      const names = Object.values(template.findResources(SSM_PARAMETER)).map(p => String(p.Properties.Name));
+      expect(names.filter(name => /eventbridge-rule\/autocontain-auto-runtime\//.test(name))).toEqual([]);
+    });
+
+    test('raises no denied-calls warning', () => {
+      expect(warnings(stack, 'eventSources lists')).toHaveLength(0);
+    });
+  });
+
+  describe('Runtime with deniedCalls: false and alarms on a referenced roleArn', () => {
+    test("creates only the alarm rule, and no denied-call warning about the role's other users", () => {
+      const { template, stack } = synth({
+        roleArn: EXISTING_ROLE_ARN,
+        containment: { autoContain: { deniedCalls: false, alarms: [DNS_ALARM_ENTRY] } },
+      });
+      expect(Object.keys(autoContainRules(template))).toHaveLength(1);
+      expect(Object.keys(alarmRules(template))).toEqual([DNS_ALARM]);
+      expect(warnings(stack, 'matches denied calls by the referenced execution role')).toHaveLength(0);
+      expect(warnings(stack, 'Containment targets the referenced execution role')).toHaveLength(1);
+    });
+  });
+
+  describe('Runtime with an existing autoContain block and none of the new fields', () => {
+    test('deniedCalls: true changes nothing', () => {
+      const before = synth({ containment: { autoContain: { approvers: [APPROVER] } } }).template.toJSON();
+      const explicit = synth({ containment: { autoContain: { approvers: [APPROVER], deniedCalls: true } } });
+      expect(explicit.template.toJSON()).toEqual(before);
+    });
+
+    test('creates the same auto-contain resources, under the same logical IDs, as before the other signals', () => {
+      const { template } = synth({
+        alarms: { throttleCountThreshold: 100, createNotificationTopic: true },
+        containment: { autoContain: {} },
+      });
+      const autoContainIds = Object.keys(template.toJSON().Resources)
+        .filter(id => id.includes('AutoContainment'))
+        .sort((a, b) => a.localeCompare(b));
+      expect(autoContainIds).toEqual(EXISTING_AUTO_CONTAIN_LOGICAL_IDS);
+      const description = properties(template, 'AWS::IAM::Role', TARGET_ROLE).Description;
+      expect(description).toBe(
+        'Lets the auto-contain rule of Bedrock AgentCore Runtime auto-runtime start its contain runbook',
+      );
+      expect(JSON.stringify(targets(template)[1].InputTransformer)).toContain(
+        'runtime auto-runtime was denied a listed call',
+      );
+    });
+  });
+
   describe('Synth failures', () => {
     test('autoContain with containment.enabled: false names both properties', () => {
       expect(() => synth({ containment: { enabled: false, autoContain: {} } })).toThrow(
@@ -488,6 +958,90 @@ describe('Runtime auto-containment', () => {
     test('an empty eventSources list fails', () => {
       expect(() => synth({ containment: { autoContain: { eventSources: [] } } })).toThrow(
         /must list at least one event source/,
+      );
+    });
+
+    test('deniedCalls: false with neither guardDuty nor alarms fails naming all three', () => {
+      expect(() => synth({ containment: { autoContain: { deniedCalls: false } } })).toThrow(
+        /autoContain\.deniedCalls is false and neither containment\.autoContain\.guardDuty nor containment\.autoContain\.alarms is set/,
+      );
+    });
+
+    test('eventSources with deniedCalls: false fails, since nothing would read it', () => {
+      expect(() =>
+        synth({
+          containment: { autoContain: { deniedCalls: false, eventSources: ['ec2.amazonaws.com'], guardDuty: {} } },
+        }),
+      ).toThrow(/eventSources applies only to the denied-calls signal.*deniedCalls: false/);
+    });
+
+    test('guardDuty on a referenced roleArn fails, pointing to the README example', () => {
+      expect(() => synth({ roleArn: EXISTING_ROLE_ARN, containment: { autoContain: { guardDuty: {} } } })).toThrow(
+        /containment\.autoContain\.guardDuty .*roleArn.*"Example EventBridge trigger"/,
+      );
+    });
+
+    test.each([
+      ['guardDuty', { guardDuty: {} }],
+      ['alarms', { alarms: [DNS_ALARM_ENTRY] }],
+    ])('%s with containment.enabled: false names both properties', (_signal, signal) => {
+      expect(() => synth({ containment: { enabled: false, autoContain: { deniedCalls: false, ...signal } } })).toThrow(
+        /containment\.autoContain.*containment\.enabled: false/,
+      );
+    });
+
+    test.each([['11112222333'], ['1111222233334'], ['11112222333a'], [' 111122223333']])(
+      'an alarms account of %p fails naming the entry',
+      account => {
+        expect(() => synth({ containment: { autoContain: { alarms: [{ account, alarmName: DNS_ALARM }] } } })).toThrow(
+          /containment\.autoContain\.alarms\[0\]\.account must be a 12-digit AWS account ID/,
+        );
+      },
+    );
+
+    test('an alarms account YAML read as a number fails', () => {
+      const alarms = [{ account: 111122223333 as unknown as string, alarmName: DNS_ALARM }];
+      expect(() => synth({ containment: { autoContain: { alarms } } })).toThrow(/alarms\[0\]\.account must be/);
+    });
+
+    test.each([[''], ['  ']])('an alarmName of %p fails naming the entry', alarmName => {
+      expect(() =>
+        synth({ containment: { autoContain: { alarms: [DNS_ALARM_ENTRY, { account: NETWORK_ACCOUNT, alarmName }] } } }),
+      ).toThrow(/containment\.autoContain\.alarms\[1\]\.alarmName must name the alarm/);
+    });
+
+    test(`more than ${MAX_AUTO_CONTAIN_ALARMS} alarms fails, since the target role's trust policy would be too long`, () => {
+      const alarms = Array.from({ length: MAX_AUTO_CONTAIN_ALARMS + 1 }, (_, i) => ({
+        account: NETWORK_ACCOUNT,
+        alarmName: `alarm-${i}`,
+      }));
+      expect(() => synth({ containment: { autoContain: { alarms } } })).toThrow(
+        /alarms lists 11 alarms; at most 10 are allowed/,
+      );
+    });
+
+    test('an alarmName YAML read as a number fails, printing the value', () => {
+      const alarms = [{ account: NETWORK_ACCOUNT, alarmName: 404 as unknown as string }];
+      expect(() => synth({ containment: { autoContain: { alarms } } })).toThrow(
+        'containment.autoContain.alarms[0].alarmName must name the alarm; received 404.',
+      );
+    });
+
+    test('a repeated alarms entry fails', () => {
+      expect(() =>
+        synth({ containment: { autoContain: { alarms: [DNS_ALARM_ENTRY, { ...DNS_ALARM_ENTRY }] } } }),
+      ).toThrow(`containment.autoContain.alarms lists alarm ${DNS_ALARM} in account ${NETWORK_ACCOUNT} more than once`);
+    });
+
+    test('an empty alarms list fails', () => {
+      expect(() => synth({ containment: { autoContain: { deniedCalls: false, alarms: [] } } })).toThrow(
+        /alarms must list at least one alarm/,
+      );
+    });
+
+    test.each([[0], [0.5], [10.5], [Number.NaN]])('guardDuty.minSeverity %p fails', minSeverity => {
+      expect(() => synth({ containment: { autoContain: { guardDuty: { minSeverity } } } })).toThrow(
+        /guardDuty\.minSeverity must be a number from 1 to 10/,
       );
     });
   });
@@ -627,6 +1181,100 @@ describe('Runtime auto-containment', () => {
           'ec2.:Describe*',
         ]),
       ).not.toThrow();
+    });
+  });
+  describe('validateAutoContainSignals', () => {
+    test.each([
+      [{}],
+      [{ deniedCalls: false, guardDuty: {} }],
+      [{ deniedCalls: false, alarms: [DNS_ALARM_ENTRY] }],
+      [{ deniedCalls: true, eventSources: ['ec2.amazonaws.com'] }],
+    ])('accepts %p on a created role', autoContain => {
+      expect(() => validateAutoContainSignals(autoContain, { referencedExecutionRole: false })).not.toThrow();
+    });
+
+    test('accepts alarms on a referenced role', () => {
+      expect(() =>
+        validateAutoContainSignals({ alarms: [DNS_ALARM_ENTRY] }, { referencedExecutionRole: true }),
+      ).not.toThrow();
+    });
+
+    test('rejects guardDuty on a referenced role', () => {
+      expect(() => validateAutoContainSignals({ guardDuty: {} }, { referencedExecutionRole: true })).toThrow(
+        /not known at synth for a roleArn role/,
+      );
+    });
+
+    test('rejects deniedCalls: false alone', () => {
+      expect(() => validateAutoContainSignals({ deniedCalls: false }, { referencedExecutionRole: false })).toThrow(
+        /would start contain on nothing/,
+      );
+    });
+  });
+
+  describe('resolveAutoContainGuardDutyMinSeverity', () => {
+    test.each([
+      [undefined, 7],
+      [1, 1],
+      [4, 4],
+      [8.5, 8.5],
+      [10, 10],
+    ])('resolves %p to %p', (minSeverity, expected) => {
+      expect(resolveAutoContainGuardDutyMinSeverity(minSeverity)).toBe(expected);
+    });
+
+    test.each([[0.99], [10.01], [-1], [Number.POSITIVE_INFINITY], ['7' as unknown as number]])(
+      'rejects %p',
+      minSeverity => {
+        expect(() => resolveAutoContainGuardDutyMinSeverity(minSeverity)).toThrow(/from 1 to 10/);
+      },
+    );
+  });
+
+  describe('validateAutoContainAlarms', () => {
+    test.each([[undefined], [[DNS_ALARM_ENTRY]], [[DNS_ALARM_ENTRY, OTHER_ALARM_ENTRY]]])('accepts %p', alarms => {
+      expect(() => validateAutoContainAlarms(alarms)).not.toThrow();
+    });
+
+    test('accepts one alarm name in two accounts', () => {
+      expect(() =>
+        validateAutoContainAlarms([DNS_ALARM_ENTRY, { account: OTHER_ALARM_ENTRY.account, alarmName: DNS_ALARM }]),
+      ).not.toThrow();
+    });
+
+    test.each([
+      [[], /at least one alarm/],
+      [[{ account: '1234', alarmName: DNS_ALARM }], /alarms\[0\]\.account/],
+      [[{ account: NETWORK_ACCOUNT, alarmName: '' }], /alarms\[0\]\.alarmName/],
+      [[OTHER_ALARM_ENTRY, DNS_ALARM_ENTRY, DNS_ALARM_ENTRY], /more than once/],
+    ])('rejects %p', (alarms, message) => {
+      expect(() => validateAutoContainAlarms(alarms)).toThrow(message);
+    });
+  });
+  describe('RuntimeAutoContainment', () => {
+    test('refuses to be created without a signal', () => {
+      const testApp = new MdaaTestApp();
+      const runtime = new BedrockAgentcoreRuntimeL3Construct(testApp.testStack, 'runtime', {
+        agentRuntimeName: 'auto-runtime',
+        agentRuntimeArtifact: {
+          containerConfiguration: { containerUri: '123456789012.dkr.ecr.us-east-1.amazonaws.com/my-runtime:latest' },
+        },
+        networkConfiguration: { securityGroups: ['sg-12345678'], subnets: ['subnet-12345678'] },
+        naming: testApp.naming,
+        roleHelper: new MdaaRoleHelper(testApp.testStack, testApp.naming),
+      });
+      const containment = runtime.containment;
+      if (!containment) {
+        throw new Error('Expected the default containment runbooks');
+      }
+      expect(
+        () =>
+          new RuntimeAutoContainment(testApp.testStack, 'no-signal', {
+            naming: testApp.naming,
+            runtimeName: 'auto-runtime',
+            containment,
+          }),
+      ).toThrow('Internal error: RuntimeAutoContainment needs at least one signal.');
     });
   });
 });
