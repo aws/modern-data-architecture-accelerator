@@ -55,7 +55,7 @@ echo "Bumped $PREVIOUS_VERSION -> $EXPECTED_VERSION."
 # 2. Materialized rather than expanded inline in the `for` list: a failing command
 #    substitution there does not trip `set -e`, and npm writes its JSON error object to stdout
 #    where jq renders it as "null" and exits 0.
-echo "--- Checking workspace and installer versions ---"
+echo "--- Checking workspace versions ---"
 WORKSPACE_DIRS=$(npm query .workspace --package-lock-only --expect-results | jq -r '.[].location')
 WORKSPACE_COUNT=$(printf '%s\n' "$WORKSPACE_DIRS" | grep -c . || true)
 if [ "$WORKSPACE_COUNT" -lt "$MIN_ENUMERATION_FLOOR" ]; then
@@ -68,19 +68,16 @@ while IFS= read -r pkg_dir; do
   if [ "$pkg_version" != "$EXPECTED_VERSION" ]; then
     note_problem "$pkg_dir/package.json is at ${pkg_version:-none}, expected $EXPECTED_VERSION"
   fi
-done < <(printf '%s\ninstaller\n' "$WORKSPACE_DIRS")
+done < <(printf '%s\n' "$WORKSPACE_DIRS")
 
 # 2b. `npm ci` accepts a lockfile whose version disagrees with its package.json, so the
 #     install cannot be relied on to catch this.
 echo "--- Checking lockfile versions ---"
-for lock in package-lock.json installer/package-lock.json; do
-  [ -f "$lock" ] || continue
-  for field in '.version' '.packages[""].version'; do
-    lock_version=$(jq -r "$field // empty" "$lock")
-    if [ "$lock_version" != "$EXPECTED_VERSION" ]; then
-      note_problem "$lock $field is ${lock_version:-none}, expected $EXPECTED_VERSION"
-    fi
-  done
+for field in '.version' '.packages[""].version'; do
+  lock_version=$(jq -r "$field // empty" package-lock.json)
+  if [ "$lock_version" != "$EXPECTED_VERSION" ]; then
+    note_problem "package-lock.json $field is ${lock_version:-none}, expected $EXPECTED_VERSION"
+  fi
 done
 
 # 3. A spec left on the old version resolves the published predecessor from CodeArtifact
@@ -143,26 +140,19 @@ count_pinned() {
   esac
   printf '%s' "$count"
 }
-for lock in package-lock.json installer/package-lock.json; do
-  [ -f "$lock" ] || continue
-  if ! pinned_now=$(count_pinned < "$lock"); then
-    echo "ERROR: could not count pinned entries in $lock; it is not readable JSON." >&2
-    exit 1
-  fi
-  if ! git cat-file -e "HEAD:$lock" 2>/dev/null; then
-    echo "WARNING: $lock is absent from HEAD; skipping the pinning comparison." >&2
-    continue
-  fi
-  if ! pinned_before=$(git show "HEAD:$lock" | count_pinned); then
-    echo "ERROR: could not count pinned entries in HEAD:$lock." >&2
-    exit 1
-  fi
-  if [ "$pinned_now" -lt "$pinned_before" ]; then
-    note_problem "$lock has $pinned_now entries with resolved+integrity, down from $pinned_before; the version bump must not regenerate the lockfile from scratch"
-  else
-    echo "$lock: $pinned_now pinned entries (was $pinned_before)."
-  fi
-done
+if ! pinned_now=$(count_pinned < package-lock.json); then
+  echo "ERROR: could not count pinned entries in package-lock.json; it is not readable JSON." >&2
+  exit 1
+fi
+if ! pinned_before=$(git show HEAD:package-lock.json | count_pinned); then
+  echo "ERROR: could not count pinned entries in HEAD:package-lock.json." >&2
+  exit 1
+fi
+if [ "$pinned_now" -lt "$pinned_before" ]; then
+  note_problem "package-lock.json has $pinned_now entries with resolved+integrity, down from $pinned_before; the version bump must not regenerate the lockfile from scratch"
+else
+  echo "package-lock.json: $pinned_now pinned entries (was $pinned_before)."
+fi
 
 # 5. version_release.sh stamps these by substitution and cannot report what it produced.
 echo "--- Checking version-stamped files ---"
@@ -181,7 +171,7 @@ if [ -n "$PROBLEMS" ]; then
   echo "must be re-synced by hand on main before re-running the release." >&2
   exit 1
 fi
-echo "Checked $WORKSPACE_COUNT workspaces plus the installer, both lockfiles, and the @aws-mdaa"
+echo "Checked $WORKSPACE_COUNT workspaces, the lockfile, and the @aws-mdaa"
 echo "specs in $SPEC_FILE_COUNT package.json files: all at $EXPECTED_VERSION."
 
 # 6. `find`, not a `**` glob: globstar is off by default and would miss the nested
@@ -190,17 +180,11 @@ echo "--- Removing any pre-existing node_modules and nx state for a clean instal
 find . -name node_modules -type d -prune -exec rm -rf {} +
 rm -rf .nx
 
-# 7. installer/ is outside the workspaces and the nx graph, so build:all/test:all skip it. Its
-#    jest snapshot pins the release/v<version> branch default derived from the root
-#    package.json, which is how a missed bump surfaces here.
-echo "--- Validating the installer (strict npm ci, build, test) ---"
-./scripts/test/test_installer.sh
-
-# 8. `npm ci` fails, unlike `npm install`, when package.json and the lockfile disagree.
+# 7. `npm ci` fails, unlike `npm install`, when package.json and the lockfile disagree.
 echo "--- Running strict npm ci from the committed package-lock.json ---"
 npm ci
 
-# 9-11. build:all / test:all are the repo's full-graph scripts, so the NX_RUN_ALL mechanism
+# 8-10. build:all / test:all are the repo's full-graph scripts, so the NX_RUN_ALL mechanism
 #       stays defined in package.json. Under CI=true test_repo.sh runs the TS suite only; the
 #       Python and starter-kit suites are their own jobs. The heap cap matches
 #       release_version_package (BUILD_CONCURRENCY is capped in the job definition).

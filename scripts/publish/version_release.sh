@@ -64,37 +64,6 @@ find ./ -type f -name "package.json" | grep -v node_modules | xargs -n1 -I{} sed
 # Update the version field in every workspace package.json
 find ./ -type f -name "package.json" | grep -v node_modules | xargs -n1 -I{} sed -i  "s/\"version\": \"${CURRENT_VERSION}\"/\"version\": \"${NEW_VERSION}\"/" {}
 
-# installer/ is a standalone package, not an npm workspace, so the root `npm install`
-# below regenerates only the root lockfile and nothing else bumps the installer's.
-#
-# `npm version` sets package.json and both lockfile version fields absolutely. A
-# `sed` here would instead match every "version" field in the lockfile, including
-# third-party deps pinned at the same number, producing a version/resolved mismatch
-# that breaks `npm ci`.
-if [ -f "installer/package.json" ]; then
-  echo "Setting installer version to $NEW_VERSION"
-  ( cd installer && npm version "$NEW_VERSION" --no-git-tag-version --allow-same-version )
-fi
-
-# The installer's jest snapshot pins the release/v<version> branch default that
-# mdaa-installer-stack.ts derives from the ROOT version, so it has to move with the bump.
-INSTALLER_SNAPSHOT="installer/test/__snapshots__/mdaa-installer.snapshot.test.ts.snap"
-if [ -f "$INSTALLER_SNAPSHOT" ]; then
-  echo "Restamping installer snapshot branch default to release/v$NEW_VERSION"
-  sed -i "s|release/v${CURRENT_VERSION}|release/v${NEW_VERSION}|g" "$INSTALLER_SNAPSHOT"
-  if grep -q "release/v${CURRENT_VERSION}" "$INSTALLER_SNAPSHOT"; then
-    echo "ERROR: $INSTALLER_SNAPSHOT still references release/v${CURRENT_VERSION}." >&2
-    exit 1
-  fi
-  # A snapshot already off CURRENT_VERSION makes the sed a no-op, which the residue check
-  # above cannot see.
-  if ! grep -q "release/v${NEW_VERSION}" "$INSTALLER_SNAPSHOT"; then
-    echo "ERROR: $INSTALLER_SNAPSHOT does not pin release/v${NEW_VERSION}; regenerate it on main with" >&2
-    echo "  ( cd installer && npm ci && npm run test:snapshot:update )" >&2
-    exit 1
-  fi
-fi
-
 # Update version in solution-manifest.yaml
 if [ -f "solution-manifest.yaml" ]; then
   echo "Updating solution-manifest.yaml version from v$CURRENT_VERSION to v$NEW_VERSION"
@@ -144,9 +113,8 @@ npm install
 # CURRENT_VERSION and exits 0 whether or not it substituted, so a package that had
 # already drifted is skipped silently and can never self-correct.
 #
-# Scoped to npm workspaces plus the standalone installer: sample_customizations/*,
-# deployment/cdk-solution-helper, and the custom_aspect test fixture carry
-# deliberately independent versions. Runs after `npm install` so the lockfile that
+# Scoped to npm workspaces: sample_customizations/* and the custom_aspect test fixture
+# carry deliberately independent versions. Runs after `npm install` so the lockfile that
 # `npm query --package-lock-only` reads already reflects the bump.
 # Materialized rather than expanded inline in the `for` list: a failing command substitution
 # there does not trip `set -e`, and npm writes its JSON error object to stdout where jq renders
@@ -164,12 +132,12 @@ while IFS= read -r pkg_dir; do
   if [ "$pkg_version" != "$NEW_VERSION" ]; then
     STALE_PACKAGES="${STALE_PACKAGES} ${pkg_dir}(${pkg_version:-none})"
   fi
-done < <(printf '%s\ninstaller\n' "$WORKSPACE_DIRS")
+done < <(printf '%s\n' "$WORKSPACE_DIRS")
 if [ -n "$STALE_PACKAGES" ]; then
   echo "ERROR: these packages were not bumped to ${NEW_VERSION}:${STALE_PACKAGES}" >&2
   echo "The version sed is keyed on the current version string, so a package that had" >&2
   echo "already drifted cannot self-correct and must be re-synced manually." >&2
   exit 1
 fi
-echo "Verified ${WORKSPACE_COUNT} workspace packages and the installer are at ${NEW_VERSION}."
+echo "Verified ${WORKSPACE_COUNT} workspace packages are at ${NEW_VERSION}."
 

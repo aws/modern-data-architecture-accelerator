@@ -42,7 +42,6 @@ artifacts:
     - package.json
     - package-lock.json
     - packages/**/*
-    - installer/**/*
     - starter_kits/**/*
     - sample_customizations/**/*
     - schemas/**/*

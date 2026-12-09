@@ -37,15 +37,3 @@ if [ -f "package-lock.json" ]; then
   # Update the root-level version field (line 3 of package-lock.json)
   sed -i "3s/\"version\": \"${CURRENT_VERSION}\"/\"version\": \"${NEW_VERSION}\"/" package-lock.json
 fi
-
-# installer/ is a standalone package, not an npm workspace, so it is not covered by
-# the root package-lock.json handling above.
-#
-# `npm version` sets package.json and both lockfile version fields absolutely. Unlike
-# the root lockfile edit above (anchored to line 3), an unanchored `sed` here would
-# match every "version" field in the file, including third-party deps pinned at the
-# same number, producing a version/resolved mismatch that breaks `npm ci`.
-if [ -f "installer/package.json" ]; then
-  echo "Setting installer version to $NEW_VERSION"
-  ( cd installer && npm version "$NEW_VERSION" --no-git-tag-version --allow-same-version )
-fi

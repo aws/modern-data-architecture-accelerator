@@ -101,6 +101,10 @@
 
 - **RDS Constructs `scaling` prop, removal target v1.12.0**: the `scaling` prop of `MdaaRdsServerlessCluster` (CDK's Serverless v1 `ServerlessScalingOptions`) is deprecated in favor of the new `minCapacity`, `maxCapacity` and `autoPauseDuration` props. Using it emits a synth warning, and combining it with the new props fails at synth. MDAA modules already use the new props, so module configs need no change; only code that builds `MdaaRdsServerlessCluster` directly has to migrate.
 
+### Removed
+
+- **MDAA Installer removed**: the installer (`installer/`), published as the `MdaaInstallerStack.template` CloudFormation template, has been deleted, and MDAA no longer publishes a CloudFormation template. Deploy with the `mdaa` CLI instead: scaffold a config with `npx @aws-mdaa/cli init <directory>` (see the [CLI README](packages/cli/README.md)) and deploy it as described in [DEPLOYMENT.md](DEPLOYMENT.md). `Upgrade impact:` existing installer stacks are left as they are and get no further updates. To keep managing the module stacks an installer deployed, use its `OrgName` and starter kit in your CLI config; otherwise `mdaa deploy` creates a second set of stacks. Then delete the installer stack, whose CodeBuild role has `AdministratorAccess`: this removes only its build resources, not the module stacks, and leaves its KMS key to be scheduled for deletion by hand. **Breaking change** for anyone deploying from the installer template.
+
 ### General Changes
 
 - Updated `@aws-cdk/aws-redshift-alpha` to 2.274.0-alpha.0 to address CVE-2026-115418, along with `aws-cdk-lib` 2.274.0 and the `aws-cdk` CLI 2.1145.0; a globally installed `aws-cdk` CLI must be 2.1145.0 or later. `Upgrade impact:` redeploying updates Data Warehouse audit logging and the default Step Functions roles of the SageMaker Ground Truth and SageMaker Model Monitoring modules in place; no resources are replaced.

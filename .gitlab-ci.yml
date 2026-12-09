@@ -310,26 +310,6 @@ feature_validate_dependencies:
   script:
     - ./scripts/quality/validate_dependencies.sh
 
-# Build and test installer/, which is outside the nx graph so feature_merge_build_test skips it.
-# Same script as step 7 of validate_release_commit.sh, so installer failures surface on the MR
-# instead of at release.
-feature_merge_installer_test:
-  extends:
-    - .size_medium
-    - .retry_on_infra_failure
-  interruptible: true
-  tags:
-    - arch:amd64
-  only:
-    - merge_requests
-  stage: build
-  dependencies: []
-  needs:
-    - feature_merge_base_image
-  allow_failure: false
-  script:
-    - ./scripts/test/test_installer.sh
-
 # Build and run TypeScript/JavaScript tests
 feature_merge_build_test:
   extends:
@@ -1001,9 +981,6 @@ feature_version:
       - package.json
       - package-lock.json
       - packages
-      # installer is a standalone (non-workspace) package whose version is bumped
-      # here; it must travel with the artifacts or the bump is lost.
-      - installer
       - starter_kits
       - target
       - schemas
@@ -1248,9 +1225,6 @@ prerelease_version:
       - package.json
       - package-lock.json
       - packages
-      # installer is a standalone (non-workspace) package whose version is bumped
-      # here; it must travel with the artifacts or the bump is lost.
-      - installer
       - starter_kits
       - target
       - schemas
@@ -1545,11 +1519,6 @@ release_version_package:
       - package.json
       - package-lock.json
       - packages
-      # installer is a standalone package (not an npm workspace) whose version
-      # version_release.sh bumps. Without it here the bump is discarded when the
-      # release commit is rebuilt from artifacts, silently leaving the installer
-      # a release behind.
-      - installer
       # starter_kits is an npm workspace (@aws-mdaa/starter-kits) whose version is
       # bumped by version_release.sh and pinned in package-lock.json. It must travel
       # with the release artifacts or a clean `npm ci` downstream (validate_release_commit)
@@ -2104,7 +2073,6 @@ cornerstone_package_artifact:
         package.json
         package-lock.json
         packages
-        installer
         starter_kits
         sample_customizations
         schemas
@@ -2151,8 +2119,8 @@ cornerstone_package_artifact:
       done
       # Unquoted on purpose: the list is newline-separated and no path contains a
       # space, so word-splitting is what turns it into arguments. node_modules is
-      # excluded because cornerstone_build_distributions runs `npm install` in
-      # installer/ and ships the result through its untracked artifacts.
+      # excluded because cornerstone_build_distributions restores it from the release
+      # cache and ships it through its untracked artifacts.
       # shellcheck disable=SC2086
       zip -q -r artifact.zip $ARTIFACT_PATHS -x '*/node_modules/*'
     - echo "Archive created successfully ($(du -h artifact.zip | cut -f1))"
